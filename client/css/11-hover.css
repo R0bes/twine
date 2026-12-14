@@ -1,0 +1,15 @@
+.it:not(.sel):not(.exp):hover{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--pc,var(--ink)) 35%,transparent),0 4px 16px #0000001c}
+.r-zeitpunkt:not(.exp):hover,.secw>.r-abschnitt:not(.exp):hover{box-shadow:none!important}
+.secw:not(.sel):hover{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ink) 18%,transparent)}
+.rg .rvis{transition:stroke-width .1s}
+.rg:hover .rvis,.rg.hov .rvis{stroke-width:3.6px}.pill{cursor:grab;pointer-events:all}.vh{pointer-events:all;cursor:grab}.vh circle{fill:var(--card);stroke:var(--acc);stroke-width:2}.vh::before{content:none}.vh .hit{fill:transparent;stroke:none}.vh:hover circle:not(.hit),.vh:hover rect{stroke-width:3;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--acc) 60%,transparent))}
+#vp.redit #flow .it,#vp.redit #lhit,#vp.redit .pill:not(.psel),#vp.redit #rail,#vp.redit .ins{pointer-events:none}
+.vhl{stroke:var(--acc);stroke-width:1.2;stroke-dasharray:3 3;fill:none;opacity:.8}.vh.te rect{fill:var(--card);stroke:var(--acc);stroke-width:2}.vh.end circle{fill:var(--acc);stroke:var(--card)}.vh.add circle.hit{fill:transparent;stroke:none}.vh.add circle{stroke-dasharray:2 2;stroke-width:1.5}.vh.add path{stroke:var(--acc);stroke-width:1.6;stroke-linecap:round}.vh:hover circle{fill:color-mix(in srgb,var(--acc) 18%,var(--card))}.pill.hov rect,.pill.psel rect{stroke-width:2px}
+.rg:hover .rdot{transform:scale(1.2)}
+#cmts .cb:not(.csel):hover{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--pc) 45%,transparent),0 4px 14px #0000001a}
+.ins{z-index:5}
+.ins button{min-width:28px;min-height:28px;width:28px;height:28px;z-index:6;box-shadow:var(--sh);border-color:color-mix(in srgb,var(--acc) 55%,transparent)!important;color:var(--acc)}
+.ins button .i{stroke-width:2.4}
+.ins button .i{width:16px;height:16px}
+.menu .fc{margin-left:auto;padding-left:12px;color:var(--mute);font-variant-numeric:tabular-nums;font-size:12.5px}
+.cb{padding-bottom:6px}

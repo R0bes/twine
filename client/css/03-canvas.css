@@ -1,0 +1,26 @@
+#vp{position:fixed;inset:0;overflow:hidden;touch-action:none;background-color:var(--bg);background-image:radial-gradient(var(--dot) 1.2px,transparent 1.3px)}
+#vp.pan{cursor:grab}#vp.panonly #world{pointer-events:none}#vp.panonly{cursor:grab}#vp.panonly.panning{cursor:grabbing}
+#zoom button.on{color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent)}#vp.panning{cursor:grabbing}#vp.mk{cursor:crosshair}
+#world{position:absolute;left:0;top:0;width:1px;height:1px;transform-origin:0 0}
+#rail{position:absolute;left:0;top:0}
+#rail{z-index:2}#rail .rcon{position:absolute;height:10px;margin-top:-5px;pointer-events:auto}#rail .rcon::after{content:'';position:absolute;left:0;right:0;top:50%;margin-top:-.75px;border-top:1.5px dashed color-mix(in srgb,var(--cc,var(--mute)) 60%,transparent)}
+#rail .rcon.lk::after{border-top-color:var(--cc,var(--ink));border-top-style:solid}#rail .rd.end{width:8px;height:8px;left:80px;border-radius:2px}#rail .rd{pointer-events:auto}#rail .rd.lk{border-color:var(--ink);transform:translateY(-50%) scale(1.3)}
+#flow .it.lk{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ink) 35%,transparent),var(--sh)}
+#rail .ln{position:absolute;left:83px;width:2px;background:var(--line)}
+.rd{position:absolute;display:block;left:79px;width:10px;height:10px;border-radius:50%;background:var(--card);border:2px solid var(--mute);transform:translateY(-50%)}
+.rd.t{border-color:var(--ink)}
+.rd.m{left:76px;width:16px;height:16px;border-color:var(--mute);background:color-mix(in srgb,var(--mute) 30%,var(--card))}
+.rd.rn{border-color:var(--acc);background:var(--acc)}
+.tk{position:absolute;left:80px;width:8px;height:1px;background:var(--mute);opacity:.6}
+.tl{position:absolute;right:calc(100% - 72px);transform:translateY(-50%);white-space:nowrap;color:var(--mute);line-height:1;font-variant-numeric:tabular-nums}
+.tl.h{color:color-mix(in srgb,var(--ink) 70%,var(--mute))}
+.tl.d{color:var(--ink);font-weight:600}
+.tl.a{color:var(--ink);font-weight:600}
+.tl.m{color:var(--ink);font-weight:700}
+.tl.n{color:var(--acc);font-weight:600}
+.tl.c{color:color-mix(in srgb,var(--ink) 75%,var(--mute));font-weight:500}
+.tl.ap{opacity:.6}
+#flow{position:absolute;left:120px;top:60px;width:930px}
+#free{position:absolute;left:0;top:0}
+#lines{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+#curs{position:absolute;left:0;top:0;pointer-events:none}

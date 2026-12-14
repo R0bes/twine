@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twine</title>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/01-base.css">
+<link rel="stylesheet" href="css/02-chrome.css">
+<link rel="stylesheet" href="css/03-canvas.css">
+<link rel="stylesheet" href="css/04-cards.css">
+<link rel="stylesheet" href="css/05-zoom-minimap.css">
+<link rel="stylesheet" href="css/06-panel.css">
+<link rel="stylesheet" href="css/07-agreement.css">
+<link rel="stylesheet" href="css/08-cards-expanded.css">
+<link rel="stylesheet" href="css/09-bars.css">
+<link rel="stylesheet" href="css/10-cards-compact.css">
+<link rel="stylesheet" href="css/11-hover.css">
+<link rel="stylesheet" href="css/12-insert.css">
+</head>
+<body>
+
+<header id="top">
+  <div id="lcol">
+  <div id="bbox" class="bar">
+    <div id="btitle"><input id="bt" data-key="bt" aria-label="Board-Titel" placeholder="Ohne Titel"><button data-act="bmenu" id="bmb" aria-expanded="false" aria-haspopup="true" title="Boards" aria-label="Boards"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
+    <div id="bmenu" class="fl" style="position:absolute" hidden>
+      <ul id="blist" aria-label="Boards"></ul>
+      <div class="brow">
+        <button data-act="bnew" title="Neues Board" aria-label="Neues Board"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button data-act="exp" title="Als JSON speichern" aria-label="Als JSON speichern"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
+        <button data-act="imp" title="JSON laden (als neues Board)" aria-label="JSON laden"><svg class="i" viewBox="0 0 24 24"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg></button>
+        <input type="file" id="impf" accept=".json,application/json" hidden>
+        <button data-act="bdel" id="bdel" title="Board löschen" aria-label="Board löschen"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <div id="ctlw"><div id="ctl1" class="ctl bar" aria-label="Verlauf"></div><div id="ctl2" class="ctl bar" aria-label="Ansicht"></div><div id="ctl3" class="ctl bar" aria-label="Zustimmungen und Löschanträge"></div></div>
+  </div>
+  <div class="bar"><span id="ppl"></span></div>
+</header>
+<div id="cfg" class="fl" hidden>
+  <div class="pr"><button class="pdotb" data-act="palopen" data-p="a" aria-label="Farbe Person 1 wählen"></button><input type="text" data-key="pn-a" data-pn="a" aria-label="Name Person 1" placeholder="Name"></div>
+  <div class="pal" data-pal="a" hidden></div>
+  <div class="pr"><button class="pdotb" data-act="palopen" data-p="b" aria-label="Farbe Person 2 wählen"></button><input type="text" data-key="pn-b" data-pn="b" aria-label="Name Person 2" placeholder="Name"></div>
+  <div class="pal" data-pal="b" hidden></div>
+  <div class="pr thr"><button class="thl" data-act="thopen" data-k="neu"><i class="pdotb thd" data-k="neu"></i>Grundton</button><button class="thl" data-act="thopen" data-k="acc"><i class="pdotb thd" data-k="acc"></i>Akzent</button></div>
+  <div class="pal" data-pal="th" hidden></div>
+</div>
+
+
+<div id="vp" class="pan" aria-label="Arbeitsfläche">
+  <div id="world"><div id="rail"></div><div id="cmts"></div><div id="rpop"></div><svg id="tmpl"></svg><svg id="lhit"></svg><div id="flow"></div><div id="free"></div><svg id="lines"></svg><div id="curs"></div></div>
+</div>
+
+<div id="mini" class="bar" aria-label="Übersicht"><canvas id="minic"></canvas></div>
+<div id="zoom">
+  <button data-act="zout" title="Verkleinern" aria-label="Verkleinern"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="zl" data-act="z100" title="100 %">100%</button>
+  <button data-act="zin" title="Vergrößern" aria-label="Vergrößern"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-act="pan" id="panb" title="Verschieben (Strg halten)" aria-label="Verschieben-Modus"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button>
+  <button data-act="mini" id="minib" title="Übersichtskarte ein/aus" aria-label="Übersichtskarte ein- oder ausblenden"><svg class="i" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button>
+  <button data-act="fit" title="Alles zeigen (nochmal: zurück)" aria-label="Alles zeigen"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</div>
+
+
+
+
+
+
+
+<aside id="panel" class="fl" hidden></aside>
+<div id="selbar" class="fl" hidden></div>
+<div id="pop" class="fl" hidden></div>
+<div id="toast" role="status"></div>
+<div id="tip" hidden></div>
+<aside id="agp" class="fl" hidden aria-label="Zustimmungen"></aside>
+<div id="empty" class="fl" hidden style="left:50%;top:50%;transform:translate(-50%,-50%);padding:6px"><button data-act="bnew" style="padding:0 16px;gap:8px;display:inline-flex;align-items:center"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Neues Board</button></div>
+<script src="js/net.js"></script>
+<script src="js/01-icons.js"></script>
+<script src="js/02-helpers.js"></script>
+<script src="js/03-state.js"></script>
+<script src="js/04-local-fallback-store.js"></script>
+<script src="js/05-data-model-migration.js"></script>
+<script src="js/06-writes-undo-redo.js"></script>
+<script src="js/07-agreement-primitive.js"></script>
+<script src="js/08-time-resolution.js"></script>
+<script src="js/09-derived.js"></script>
+<script src="js/10-render-cards.js"></script>
+<script src="js/11-render-time-rail.js"></script>
+<script src="js/12-render-comments-beside-cards.js"></script>
+<script src="js/13-render-lines.js"></script>
+<script src="js/14-render-chrome.js"></script>
+<script src="js/15-render-panel.js"></script>
+<script src="js/16-render-all.js"></script>
+<script src="js/17-view.js"></script>
+<script src="js/18-actions.js"></script>
+<script src="js/19-json-export-import.js"></script>
+<script src="js/20-events-clicks.js"></script>
+<script src="js/21-events-canvas.js"></script>
+<script src="js/22-drag.js"></script>
+<script src="js/23-text-selection.js"></script>
+<script src="js/24-events-inputs.js"></script>
+<script src="js/25-boards-and-data.js"></script>
+</body>
+</html>

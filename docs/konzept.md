@@ -2,46 +2,58 @@
 
 ## Grundidee
 
-Zwei Personen (A und B) arbeiten auf einem Board. Alles, was eingetragen wird, gehört einer Person und braucht die **Zustimmung** der anderen. So entsteht Schritt für Schritt eine gemeinsame Sicht auf eine Situation.
+Zwei Personen arbeiten auf einem Board. Alles, was eingetragen wird, gehört einer Person (der **Sprecher:in**) und braucht die **Zustimmung** der anderen. So entsteht Schritt für Schritt eine gemeinsame Sicht auf eine Situation – oder ein gemeinsames Protokoll eines laufenden Gesprächs.
 
 ## Board
 
 - Vertikale **Zeitleiste** links, Karten im Fluss rechts daneben.
-- Zeit wird aus expliziten Angaben (Datum, Uhrzeit, ungefähr) und der Reihenfolge abgeleitet. Widersprüche zwischen Zeit und Reihenfolge werden markiert; Verschieben, das neue Widersprüche erzeugt, wird abgelehnt.
-- Längere Pausen (> 6 h) bekommen etwas Abstand, gedämpft und nach oben begrenzt. Ein Datum steht über dem ersten Eintrag eines neuen Tages.
-- Zoom, Verschieben (auch Verschieben-Modus bzw. Strg), Minimap, „Alles zeigen“.
+- Zeit wird aus expliziten Angaben (Datum, Uhrzeit, jeweils auch „ungefähr“) und der Reihenfolge abgeleitet. Widersprüche zwischen Zeit und Reihenfolge werden markiert; Verschieben, das neue Widersprüche erzeugt, wird abgelehnt.
+- Längere Pausen (> 6 h) bekommen etwas Abstand; ein Datum steht über dem ersten Eintrag eines neuen Tages.
+- Zoom, Verschieben (Verschieben-Modus bzw. Strg), Minimap.
 
-## Einträge
+## Arten
 
-| Art | Zweck |
+| Art | Verhalten |
 |---|---|
-| Karte | Aussage, Gedanke, Gefühl, Ereignis … (frei wählbares Symbol) |
-| Frage | hat genau eine Antwort (Antwort-Referenz) |
-| Regel / Übereinkunft | gemeinsam beschlossene Regel |
-| Merken | offener oder erledigter Punkt |
-| Zeitpunkt | markiert einen Moment auf der Zeitleiste |
-| Zeitraum | fasst einen Abschnitt zusammen, einfärbbar |
+| Aussage | Standard |
+| Frage | wartet auf eine Antwort; Ring gestrichelt, bis beantwortet |
+| Antwort | entsteht automatisch, wenn eine Karte als Antwort auf eine Frage angelegt oder verknüpft wird (nicht von Hand wählbar) |
+| Bitte | wartet auf eine Reaktion; Ring gestrichelt, bis beantwortet |
+| Reaktion | Gegenstück zur Bitte, ebenfalls automatisch |
+| Vereinbarung | gilt erst, wenn beide zugestimmt haben (Rand gestrichelt → durchgezogen) |
+| Zeit | ein Zeitpunkt; über Karten gezogen wird er zum Zeitraum, zurückgezogen wieder zum Zeitpunkt |
 
-- **Live-Einträge** („jetzt“) haben eine feste Zeit und sind nicht verschiebbar. Der erste Live-Eintrag einer Sitzung öffnet automatisch einen Sitzungs-Zeitraum.
-- Karten tragen links die Farbe der Person; optional einen Themen-Hintergrund aus einer Pastell-Palette.
+**Markierungen** kommen zu jeder Art dazu: *Wichtig*, *Schlüsselmoment*, *Merken*. Sie hängen als kleine Bänder von der Oberkante der Karte.
+
+Farben: nur Zeitpunkte und Zeiträume bekommen eine Hintergrundfarbe (zum Strukturieren, nie Personenfarben). Karten tragen die Farbe ihrer Sprecher:in am linken Rand und die Farbe ihrer Art im Art-Symbol.
+
+## Live
+
+- Einträge über das „jetzt“-Feld haben eine feste Zeit und sind nicht verschiebbar. Der erste Live-Eintrag einer Sitzung öffnet automatisch einen Zeitraum „Twine Session“.
+- Über den Punkt links im Feld kann man **für die andere Person mitschreiben**: Die Karte gehört dann ihr, ihre Zustimmung ist offen; wer getippt hat, steht als „erfasst von“ in der History.
 
 ## Bezüge
 
-- **Referenzen** gehen in eine Richtung: von Karte, Markierung oder Referenz zu Karte, Markierung, Referenz oder Zeitpunkt.
-- Farbe: die des Ausgangspunkts (Markierung, Themenfarbe oder Person), auf Wunsch eigene Farbe.
-- **Markierungen** sind farbige Textstellen in Karten; sie können selbst Referenzen tragen.
-- Ziehen vom Referenz-Anker setzt eine Referenz; Klicken legt einen neuen Eintrag mit Bezug an. Loslassen mit Strg oder auf dem Ausgangspunkt hält die Linie, sodass ein neues Ziel markiert werden kann.
-- Sichtbarkeit wählbar: zwischen Karten, an Markierungen, nur bei Auswahl.
+- **Referenzen** gehen in eine Richtung: von Karte oder Markierung zu Karte, Markierung, Referenz oder Zeitpunkt. Referenzen selbst können Ziel sein, aber nicht Quelle.
+- **Markierungen** (Textstellen) sind eigene Anker für Referenzen.
+- Klick auf eine Linie öffnet die Pille; ein zweiter Klick schaltet in die Pfeil-Bearbeitung (Stützpunkte, Tangenten; Doppelklick entfernt einen Stützpunkt).
+- Referenzzähler im Kartenkopf: Drüberfahren hebt die Linien hervor, Klick zeigt nur die Referenzen dieser Karte.
 
 ## Zustimmung
 
-- Jedes Element hat eine Version; jede Person hat einer Version zugestimmt oder nicht.
-- Zustände: beidseitig zugestimmt · offen · geändert (Zustimmung zur neuen Fassung fehlt).
-- Frühere Fassungen werden erst gezählt, wenn der Änderung zugestimmt wurde.
+- Jedes Element hat eine Version; jede Person hat einer Version zugestimmt, sie **abgelehnt** oder noch nichts gesagt. Ein Klick auf das Yin-Yang schaltet weiter: offen → zugestimmt → abgelehnt → offen.
+- Offene Änderungen werden im Text gezeigt; wer geändert hat, kann zurücknehmen, die andere Person zustimmen.
 - Löschen von etwas, an dem die andere Person beteiligt ist, wird zum **Löschantrag**.
+- Beidseitig zugestimmt: Yin-Yang leuchtet leicht in beiden Personenfarben. Abgelehnt: schwarzer Schimmer an Symbol und Karte.
 
 ## Gestaltung
 
 - Icon-first, wenig Text, keine Hilfstexte.
-- Orange ist der App vorbehalten („jetzt“, aktive Werkzeuge, Hervorhebungen); Personenfarben kommen aus einer eigenen, klar unterscheidbaren Palette.
-- Einheitliche Tooltips; Zustandsangaben beider Personen untereinander in Personenfarben.
+- Die Akzentfarbe (Standard Orange) ist der App vorbehalten: „jetzt“, aktive Werkzeuge, Hover. Grundton und Akzent sind im Personenmenü einstellbar und gelten für beide.
+- Neutrale Bedienelemente: grau in Ruhe, Akzent beim Drüberfahren, eingeschaltete Schalter bleiben Akzent.
+- Einheitliche Tooltips, Zustandsangaben beider Personen in Personenfarben.
+
+## Später (V2)
+
+- **Analyse-Ebene**: nach dem Sortieren Aussagen z. B. nach Schulz von Thun (vier Seiten) oder GFK (Beobachtung, Gefühl, Bedürfnis, Bitte) einordnen – eher an Textstellen als an ganzen Karten.
+- **KI-Unterstützung**: Karten formulieren helfen, nächste Fragen vorschlagen; Vorschläge erscheinen als Karten, denen man zustimmt oder die man ablehnt. Grundlage ist der JSON-Export.

@@ -1,0 +1,81 @@
+'use strict';
+/* WebSocket protocol between browser and store.
+
+   client -> server
+     { t:'sub',   id, kind:'doc',   path }
+     { t:'sub',   id, kind:'query', col, where:[[field,value],…], order:[field,'asc'|'desc']|null }
+     { t:'unsub', id }
+     { t:'write', id, op:'set'|'update'|'delete', path, data }
+     { t:'presence', data:{…} }
+   server -> client
+     { t:'hello', id }                         connection accepted
+     { t:'snap',  id, path, data }             current state of a subscribed document (data null = missing)
+     { t:'snap',  id, docs:[{id,data}] }       current result of a subscribed query
+     { t:'ack',   id, ok, error? }             result of a write
+     { t:'peers', peers:[{id,presence}] }      everyone connected, sent on every presence change */
+const crypto = require('crypto');
+
+class Hub {
+  constructor(store){
+    this.store = store;
+    this.clients = new Set();
+    store.on('change', p => this.changed(p));
+  }
+
+  attach(ws){
+    const c = { ws, id: crypto.randomBytes(6).toString('hex'), subs: new Map(), presence: {} };
+    this.clients.add(c);
+    this.send(c, { t: 'hello', id: c.id });
+    this.broadcastPeers();
+    ws.on('message', raw => {
+      let m;
+      try{ m = JSON.parse(raw) }catch(e){ return }
+      try{ this.handle(c, m) }catch(e){ if(m && m.t === 'write') this.send(c, { t: 'ack', id: m.id, ok: false, error: e.code || 'failed' }) }
+    });
+    ws.on('close', () => { this.clients.delete(c); this.broadcastPeers() });
+  }
+
+  handle(c, m){
+    switch(m.t){
+      case 'sub': {
+        const spec = m.kind === 'doc' ? { kind: 'doc', path: String(m.path) }
+          : { kind: 'query', col: String(m.col), where: Array.isArray(m.where) ? m.where : [], order: Array.isArray(m.order) ? m.order : null };
+        c.subs.set(m.id, spec);
+        this.push(c, m.id, spec);
+        break;
+      }
+      case 'unsub': c.subs.delete(m.id); break;
+      case 'write':
+        this.store.write(m.op, m.path, m.data);
+        this.send(c, { t: 'ack', id: m.id, ok: true });
+        break;
+      case 'presence':
+        c.presence = m.data && typeof m.data === 'object' ? m.data : {};
+        this.broadcastPeers();
+        break;
+    }
+  }
+
+  // send the current state of one subscription
+  push(c, id, spec){
+    if(spec.kind === 'doc') this.send(c, { t: 'snap', id, path: spec.path, data: this.store.get(spec.path) });
+    else this.send(c, { t: 'snap', id, docs: this.store.query(spec.col, spec.where, spec.order) });
+  }
+
+  // a document changed: refresh every subscription that can see it
+  changed(p){
+    const col = p.slice(0, p.lastIndexOf('/'));
+    for(const c of this.clients)
+      for(const [id, spec] of c.subs)
+        if(spec.kind === 'doc' ? spec.path === p : spec.col === col) this.push(c, id, spec);
+  }
+
+  broadcastPeers(){
+    const peers = [...this.clients].map(c => ({ id: c.id, presence: c.presence }));
+    for(const c of this.clients) this.send(c, { t: 'peers', peers });
+  }
+
+  send(c, m){ if(c.ws.readyState === 1) c.ws.send(JSON.stringify(m)) }
+}
+
+module.exports = { Hub };

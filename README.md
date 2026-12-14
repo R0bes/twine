@@ -4,24 +4,47 @@ Ein gemeinsames, zoombares Board, auf dem zwei Menschen eine Situation zusammen 
 
 > Zwei Fäden, verdreht, halten mehr als jeder allein.
 
-## Status
+## Starten
 
-Frühe Phase. Das UX-Konzept steht (siehe [`docs/konzept.md`](docs/konzept.md)); als Nächstes folgt das Refactoring in eine saubere Code-Struktur mit eigenem, schlankem Backend (siehe [`docs/architektur.md`](docs/architektur.md)).
+Voraussetzung: Node.js ≥ 18.
 
-## Ziele
+```sh
+npm install
+npm start
+```
 
-- **Selbst gehostet:** ein kleiner HTTP-/WebSocket-Server, erreichbar z. B. über einen Cloudflare Quick Tunnel.
-- **Ohne Build-Kette im Client:** schlankes HTML/CSS/JS, keine Framework-Abhängigkeit.
-- **Echtzeit für zwei:** Änderungen, Präsenz und Bearbeitungssperren live bei beiden.
-- **Daten gehören euch:** Speicherung als einfache Dateien, Export/Import als JSON.
+Der Server gibt einen **Einladungslink** aus (`http://127.0.0.1:8787/?k=…`). Diesen Link öffnen beide; beim ersten Besuch wählt jede Person Namen und Farbe.
 
-## Struktur (geplant)
+### Von außen erreichbar machen (Cloudflare Quick Tunnel)
+
+```sh
+npm run tunnel        # = cloudflared tunnel --url http://localhost:8787
+```
+
+`cloudflared` zeigt eine Adresse wie `https://irgendwas.trycloudflare.com`. Der Einladungslink ist dann `https://irgendwas.trycloudflare.com/?k=<schlüssel>` – den Schlüssel findest du in der Server-Ausgabe oder in `data/invite-key`.
+
+### Daten
+
+Alles liegt in `data/twine.json` (beim Beenden und kurz nach jeder Änderung gespeichert). Sicherung = Datei kopieren. Einzelne Boards lassen sich zusätzlich in der App als JSON exportieren und importieren.
+
+## Entwicklung
+
+```sh
+npm test              # Server-Tests
+```
+
+Ohne laufenden Server (z. B. `client/index.html` direkt geöffnet) startet die App im Vorschaumodus mit Speicher im Browser; dort kann man zum Testen zwischen beiden Personen wechseln.
+
+## Struktur
 
 ```
-client/   statische Web-App (HTML, CSS, JS-Module)
+client/   statische Web-App (HTML, CSS, JS) – kein Build-Schritt
 server/   HTTP + WebSocket, Speicherung, Präsenz
-docs/     Konzept, Architektur, Datenformat
+docs/     Konzept, Architektur
+test/     Server-Tests
 ```
+
+Details: [`docs/konzept.md`](docs/konzept.md), [`docs/architektur.md`](docs/architektur.md).
 
 ## Lizenz
 
