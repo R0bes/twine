@@ -39,7 +39,7 @@ class Hub {
     switch(m.t){
       case 'sub': {
         const spec = m.kind === 'doc' ? { kind: 'doc', path: String(m.path) }
-          : { kind: 'query', col: String(m.col), where: Array.isArray(m.where) ? m.where : [], order: Array.isArray(m.order) ? m.order : null };
+          : { kind: 'query', col: String(m.col), where: Array.isArray(m.where) ? m.where.filter(w => Array.isArray(w) && w.length === 2) : [], order: Array.isArray(m.order) ? m.order : null };
         c.subs.set(m.id, spec);
         this.push(c, m.id, spec);
         break;
@@ -62,12 +62,15 @@ class Hub {
     else this.send(c, { t: 'snap', id, docs: this.store.query(spec.col, spec.where, spec.order) });
   }
 
-  // a document changed: refresh every subscription that can see it
+  // a document changed: refresh every subscription that can see it.
+  // One failing subscription must not stop the others or fail the write that triggered it.
   changed(p){
     const col = p.slice(0, p.lastIndexOf('/'));
     for(const c of this.clients)
       for(const [id, spec] of c.subs)
-        if(spec.kind === 'doc' ? spec.path === p : spec.col === col) this.push(c, id, spec);
+        if(spec.kind === 'doc' ? spec.path === p : spec.col === col){
+          try{ this.push(c, id, spec) }catch(e){ console.error('push failed', id, e.message) }
+        }
   }
 
   broadcastPeers(){

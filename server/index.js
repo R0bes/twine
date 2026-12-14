@@ -30,8 +30,10 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if(url.pathname === '/health'){ res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok') }
-  let file = path.normalize(path.join(CLIENT, decodeURIComponent(url.pathname)));
-  if(!file.startsWith(CLIENT)){ res.writeHead(403); return res.end() }
+  let rel;
+  try{ rel = decodeURIComponent(url.pathname) }catch(e){ res.writeHead(400); return res.end() }
+  let file = path.normalize(path.join(CLIENT, rel));
+  if(file !== CLIENT && !file.startsWith(CLIENT + path.sep)){ res.writeHead(403); return res.end() }
   if(url.pathname === '/' || url.pathname.endsWith('/')) file = path.join(file, 'index.html');
   fs.readFile(file, (err, buf) => {
     if(err){ res.writeHead(404); return res.end('not found') }
