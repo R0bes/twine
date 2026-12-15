@@ -1,0 +1,1341 @@
+{
+  "format": "timeline-whiteboard",
+  "version": 3,
+  "exportedAt": "2026-03-16T09:00:00.000Z",
+  "board": {
+    "id": "beispiel",
+    "title": "Beispiel: Der verpasste Filmabend",
+    "date": "2026-03-14"
+  },
+  "people": {
+    "a": {
+      "n": "Mira",
+      "c": "#d6336c",
+      "cl": false
+    },
+    "b": {
+      "n": "Kai",
+      "c": "#1c7ed6",
+      "cl": false
+    }
+  },
+  "items": [
+    {
+      "id": "b3-L1",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "a",
+      "live": true,
+      "mode": "flow",
+      "ord": 28,
+      "role": "",
+      "text": "Wir gehen das Wochenende mit etwas Abstand nochmal durch.",
+      "title": "",
+      "ts": 1797236908732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-L2",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "a",
+      "live": true,
+      "mode": "flow",
+      "ord": 29,
+      "role": "frage",
+      "text": "Was hätte mir am Samstag um 22 Uhr geholfen?",
+      "title": "",
+      "ts": 1797237448732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-L3",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "b",
+      "live": true,
+      "mode": "flow",
+      "ord": 30,
+      "role": "",
+      "text": "Eine kurze Nachricht von mir – auch nur „wird später, alles gut“. Ich stelle mir ab jetzt einen Wecker, wenn ich weiß, dass ich auf Feiern die Zeit vergesse.",
+      "title": "",
+      "ts": 1797237988732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-L4",
+      "acc": {
+        "a": 1
+      },
+      "by": "a",
+      "live": true,
+      "mode": "flow",
+      "ord": 31,
+      "role": "frage",
+      "text": "Wie sprechen wir es an, wenn sich eine*r von uns im Ton vergreift?",
+      "title": "",
+      "ts": 1797238528732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-L5",
+      "acc": {
+        "b": 1
+      },
+      "by": "b",
+      "flags": [
+        "merken"
+      ],
+      "live": true,
+      "mode": "flow",
+      "ord": 32,
+      "role": "",
+      "text": "Beim nächsten Mal zuerst sagen, wie es mir geht – und erst dann, was der andere falsch gemacht hat.",
+      "title": "",
+      "ts": 1797239068732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-L6",
+      "acc": {
+        "b": 1
+      },
+      "by": "b",
+      "flags": [
+        "merken"
+      ],
+      "live": true,
+      "mode": "flow",
+      "ord": 32.5,
+      "role": "",
+      "text": "• Kurze Nachrichten statt Funkstille\n• Erst sagen, wie es mir geht – dann, was mich stört\n  • auch wenn es schwerfällt\n• Pausen sind okay, wenn wir sie ankündigen\n\nNächste Schritte:\n1. Dienstag Filmabend\n2. Sonntag kurz zusammen nachspüren, wie es uns damit geht",
+      "title": "Was wir mitnehmen",
+      "ts": 1797245700000,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-L7",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "a",
+      "live": true,
+      "mode": "flow",
+      "ord": 32.7,
+      "role": "",
+      "text": "Wecker-Idee gleich im Handy einrichten",
+      "title": "",
+      "ts": 1797245760000,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-c01",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "b",
+      "mode": "flow",
+      "ord": 2,
+      "role": "",
+      "text": "Kai macht sich auf den Weg zum Geburtstag von Timo. Wir sprechen kurz ab, dass Kai gegen 21 Uhr zurück ist – wir wollten danach noch zusammen einen Film schauen.",
+      "title": "",
+      "ts": 1797147868732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": true,
+        "cad": false,
+        "d": "",
+        "tm": "18:30"
+      }
+    },
+    {
+      "id": "b3-c02",
+      "acc": {
+        "a": 1,
+        "b": 2
+      },
+      "by": "a",
+      "eb": "b",
+      "hist": [
+        {
+          "by": "a",
+          "dur": null,
+          "label": "",
+          "role": "",
+          "text": "Ich freue mich auf den Abend und kaufe noch Snacks ein. Für mich ist das ein fester Plan, keine grobe Idee.",
+          "title": "",
+          "ts": 1797242493127,
+          "v": 1,
+          "when": {
+            "ca": false,
+            "cad": false,
+            "d": "",
+            "tm": ""
+          }
+        }
+      ],
+      "mode": "flow",
+      "ord": 3,
+      "role": "",
+      "text": "Ich freue mich auf den Abend zu zweit und kaufe noch Snacks ein. Für mich ist das ein fester Plan, keine grobe Idee.",
+      "title": "",
+      "ts": 1797148048732,
+      "type": "card",
+      "v": 2,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-c03",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "b",
+      "mode": "flow",
+      "ord": 4,
+      "role": "",
+      "text": "Die Stimmung auf der Feier ist gut, ich verliere die Zeit komplett aus dem Blick. Aufs Handy schaue ich den ganzen Abend nicht.",
+      "title": "",
+      "ts": 1797148228732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": true,
+        "cad": false,
+        "d": "",
+        "tm": "21:10"
+      }
+    },
+    {
+      "id": "b3-c04",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "a",
+      "mode": "flow",
+      "ord": 5,
+      "role": "",
+      "text": "„Kommst du noch? Alles okay bei dir?“ – meine Nachricht bleibt ungelesen.",
+      "title": "",
+      "ts": 1797148408732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": "21:40"
+      }
+    },
+    {
+      "id": "b3-c05",
+      "acc": {
+        "a": 1
+      },
+      "by": "a",
+      "mode": "flow",
+      "ord": 6,
+      "role": "",
+      "text": "Ab 22 Uhr mache ich mir ernsthaft Sorgen. Gleichzeitig werde ich wütend, weil ich nicht weiß, ob etwas passiert ist oder ich einfach vergessen wurde.\nIch rufe zweimal an, niemand geht ran.",
+      "title": "",
+      "ts": 1797148588732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-c06",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "b",
+      "flags": [
+        "schluessel"
+      ],
+      "mode": "flow",
+      "ord": 7,
+      "role": "",
+      "text": "Ich komme gegen halb eins nach Hause. Mira liegt schon im Bett, das Licht ist aus. Ich denke, das klären wir morgen.",
+      "title": "",
+      "ts": 1797148768732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": true,
+        "cad": false,
+        "d": "",
+        "tm": "00:30"
+      }
+    },
+    {
+      "id": "b3-c07",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "a",
+      "mode": "flow",
+      "ord": 9,
+      "role": "",
+      "text": "„Schön, dass du auch mal Bescheid sagst.“ Mehr sage ich beim Frühstück nicht.",
+      "title": "",
+      "ts": 1797149128732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-c08",
+      "acc": {
+        "b": 1
+      },
+      "by": "b",
+      "mode": "flow",
+      "ord": 10,
+      "role": "",
+      "text": "Ich fühle mich sofort in die Ecke gedrängt. Ich weiß, dass es spät war – aber der Ton macht es mir schwer, mich einfach zu entschuldigen.",
+      "title": "",
+      "ts": 1797149308732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-c09",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "b",
+      "mode": "flow",
+      "ord": 11,
+      "role": "",
+      "text": "Ich gehe früher als geplant zum Training, um der Stimmung zu entkommen.",
+      "title": "",
+      "ts": 1797149488732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": true,
+        "cad": false,
+        "d": "",
+        "tm": "11:40"
+      }
+    },
+    {
+      "id": "b3-c10",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "b",
+      "mode": "flow",
+      "ord": 14,
+      "role": "",
+      "text": "„Es tut mir leid wegen gestern. Können wir reden?“\nIch rufe nach dem Training an, weil ich das nicht so stehen lassen will.",
+      "title": "",
+      "ts": 1797150028732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-c11",
+      "acc": {
+        "a": 2,
+        "b": 1
+      },
+      "by": "a",
+      "eb": "a",
+      "hist": [
+        {
+          "by": "a",
+          "label": "",
+          "role": "",
+          "text": "„Es geht nicht um die eine Nachricht. Du hältst dich nie an Absprachen.“",
+          "title": "",
+          "ts": 1797230308732,
+          "v": 1,
+          "when": {
+            "ca": false,
+            "cad": false,
+            "d": "",
+            "tm": ""
+          }
+        }
+      ],
+      "mode": "flow",
+      "ord": 15,
+      "role": "",
+      "text": "„Es geht nicht um die eine Nachricht. Es geht darum, dass ich mich gerade nicht auf dich verlassen kann.“",
+      "title": "",
+      "ts": 1797150208732,
+      "type": "card",
+      "v": 2,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-c12",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "b",
+      "mode": "flow",
+      "ord": 16,
+      "role": "",
+      "text": "Das „nie“ trifft mich. Ich fange an, mich zu verteidigen, und zähle auf, wann ich zuverlässig war. Wir reden aneinander vorbei.",
+      "title": "",
+      "ts": 1797150388732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-c13",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "a",
+      "mode": "flow",
+      "ord": 17,
+      "role": "",
+      "text": "Ich sage, dass ich gerade nicht weiterreden kann, und lege auf.",
+      "title": "",
+      "ts": 1797150568732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": true,
+        "cad": false,
+        "d": "",
+        "tm": "16:00"
+      }
+    },
+    {
+      "id": "b3-c13b",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "a",
+      "del": {
+        "by": "a",
+        "ts": 1797238708732
+      },
+      "mode": "flow",
+      "ord": 18,
+      "role": "",
+      "text": "Ich schreibe einer Freundin und heule mich kurz aus.",
+      "title": "",
+      "ts": 1797150748732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-c14",
+      "acc": {
+        "a": 1,
+        "b": 2
+      },
+      "by": "a",
+      "eb": "b",
+      "fmt": [
+        {
+          "e": 81,
+          "k": "s",
+          "quote": "und habe mir",
+          "s": 69
+        }
+      ],
+      "hist": [
+        {
+          "by": "a",
+          "dur": null,
+          "label": "",
+          "role": "",
+          "text": "Ich rufe zurück. Ich will nicht, dass wir den Sonntag so verbringen, und habe mir in der Zwischenzeit überlegt, was mich eigentlich so getroffen hat.",
+          "title": "",
+          "ts": 1797242267563,
+          "v": 1,
+          "when": {
+            "ca": false,
+            "cad": false,
+            "d": "",
+            "tm": ""
+          }
+        }
+      ],
+      "mode": "flow",
+      "ord": 20,
+      "role": "",
+      "text": "Ich rufe zurück. Ich will nicht, dass wir den Sonntag so verbringen, und habe mir überlegt, was mich eigentlich so getroffen hat.",
+      "title": "",
+      "ts": 1797151108732,
+      "type": "card",
+      "v": 2,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-c15",
+      "acc": {
+        "a": 2,
+        "b": 2
+      },
+      "by": "a",
+      "eb": "a",
+      "hist": [
+        {
+          "by": "a",
+          "label": "",
+          "role": "",
+          "text": "Mir geht es um Verlässlichkeit.",
+          "title": "Kern",
+          "ts": 1797169108732,
+          "v": 1,
+          "when": {
+            "ca": false,
+            "cad": false,
+            "d": "",
+            "tm": ""
+          }
+        }
+      ],
+      "mode": "flow",
+      "ord": 21,
+      "role": "",
+      "text": "Mir geht es um Verlässlichkeit. Wenn sich ein Plan ändert, will ich es wissen – dann kann ich damit umgehen.\nDas Warten ohne Information ist das, was mich fertig macht.",
+      "title": "Kern",
+      "ts": 1797151288732,
+      "type": "card",
+      "v": 2,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-c16",
+      "acc": {
+        "b": 1
+      },
+      "by": "b",
+      "mode": "flow",
+      "ord": 22,
+      "role": "",
+      "text": "Bei mir zu Hause wurde nie Bescheid gesagt – man kam halt, wenn man kam. Mir war nicht klar, wie sehr das für Mira einen Unterschied macht.",
+      "title": "Hintergrund",
+      "ts": 1797151468732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-c17",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "b",
+      "mode": "flow",
+      "ord": 23,
+      "role": "",
+      "text": "„Ich hätte dir um neun schreiben müssen. Und heute Morgen wollte ich mich entschuldigen, aber ich hab mich angegriffen gefühlt und bin abgehauen.“",
+      "title": "",
+      "ts": 1797151648732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-c18",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "a",
+      "mode": "flow",
+      "ord": 24,
+      "role": "",
+      "text": "Ich merke, wie die Anspannung nachlässt. Ich erzähle, dass ich mir wirklich Sorgen gemacht habe und nicht nur sauer war.",
+      "title": "",
+      "ts": 1797151828732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-c19",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "b",
+      "mode": "flow",
+      "ord": 25,
+      "role": "regel",
+      "text": "Wenn sich ein vereinbarter Zeitpunkt um mehr als 30 Minuten verschiebt, schreibt die Person kurz Bescheid – ein Satz reicht.",
+      "title": "Neue Regel",
+      "ts": 1797152008732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-c20",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "a",
+      "fmt": [
+        {
+          "e": 13,
+          "k": "b",
+          "quote": "Filmabend",
+          "s": 4
+        }
+      ],
+      "mode": "flow",
+      "ord": 26,
+      "role": "",
+      "text": "Den Filmabend holen wir am Dienstag nach. Kai kocht.\n☑ Film aussuchen\n☐ Einkaufen\n☐ Handys in die Schublade",
+      "title": "Film nachholen",
+      "ts": 1797152188732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-h1",
+      "by": "a",
+      "c": 0,
+      "e": 40,
+      "on": "b3-c05",
+      "quote": "Sorgen",
+      "s": 34,
+      "ts": 1797153448732,
+      "type": "hl"
+    },
+    {
+      "id": "b3-h2",
+      "by": "a",
+      "c": 3,
+      "e": 71,
+      "on": "b3-c05",
+      "quote": "wütend",
+      "s": 65,
+      "ts": 1797153628732,
+      "type": "hl"
+    },
+    {
+      "id": "b3-h3",
+      "by": "a",
+      "c": 2,
+      "e": 98,
+      "on": "b3-c11",
+      "quote": "nicht auf dich verlassen",
+      "s": 74,
+      "ts": 1797153808732,
+      "type": "hl"
+    },
+    {
+      "id": "b3-h4",
+      "by": "b",
+      "c": 3,
+      "e": 9,
+      "on": "b3-c12",
+      "quote": "„nie“",
+      "s": 4,
+      "ts": 1797153988732,
+      "type": "hl"
+    },
+    {
+      "id": "b3-h5",
+      "by": "a",
+      "c": 0,
+      "e": 30,
+      "on": "b3-c15",
+      "quote": "Verlässlichkeit",
+      "s": 15,
+      "ts": 1797154168732,
+      "type": "hl"
+    },
+    {
+      "id": "b3-h6",
+      "by": "b",
+      "c": 2,
+      "e": 42,
+      "on": "b3-c16",
+      "quote": "nie Bescheid gesagt",
+      "s": 23,
+      "ts": 1797154348732,
+      "type": "hl"
+    },
+    {
+      "id": "b3-h7",
+      "by": "b",
+      "c": 1,
+      "e": 118,
+      "on": "b3-c17",
+      "quote": "angegriffen",
+      "s": 107,
+      "ts": 1797154528732,
+      "type": "hl"
+    },
+    {
+      "id": "b3-h8",
+      "by": "b",
+      "c": 1,
+      "e": 102,
+      "on": "b3-L3",
+      "quote": "Wecker",
+      "s": 96,
+      "ts": 1797154708732,
+      "type": "hl"
+    },
+    {
+      "id": "b3-r1",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "bi": false,
+      "by": "a",
+      "c": 0,
+      "dst": {
+        "id": "b3-c06"
+      },
+      "kind": "",
+      "label": "Reaktion auf",
+      "src": {
+        "id": "b3-c07"
+      },
+      "ts": 1797154888732,
+      "type": "ref",
+      "v": 1
+    },
+    {
+      "id": "b3-r10",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "bi": false,
+      "by": "a",
+      "c": 0,
+      "dst": {
+        "id": "b3-c01"
+      },
+      "kind": "",
+      "label": "nachholen",
+      "src": {
+        "id": "b3-c20"
+      },
+      "ts": 1797156508732,
+      "type": "ref",
+      "v": 1
+    },
+    {
+      "id": "b3-r11",
+      "acc": {
+        "b": 1
+      },
+      "bend": null,
+      "bi": false,
+      "by": "b",
+      "c": 0,
+      "dst": {
+        "id": "b3-h7"
+      },
+      "kind": "",
+      "label": "",
+      "src": {
+        "id": "b3-L5"
+      },
+      "t1": {
+        "dx": 42,
+        "dy": 32
+      },
+      "ts": 1797156688732,
+      "type": "ref",
+      "v": 1
+    },
+    {
+      "id": "b3-r2",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "bi": false,
+      "by": "b",
+      "c": 0,
+      "dst": {
+        "id": "b3-c07"
+      },
+      "kind": "",
+      "label": "",
+      "src": {
+        "id": "b3-c08"
+      },
+      "ts": 1797155068732,
+      "type": "ref",
+      "v": 1
+    },
+    {
+      "id": "b3-r3",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "bi": false,
+      "by": "b",
+      "c": 0,
+      "dst": {
+        "id": "b3-h3"
+      },
+      "kind": "",
+      "label": "trifft",
+      "src": {
+        "id": "b3-h4"
+      },
+      "ts": 1797155248732,
+      "type": "ref",
+      "v": 1
+    },
+    {
+      "id": "b3-r4",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "bi": false,
+      "by": "a",
+      "c": 0,
+      "dst": {
+        "id": "b3-h1"
+      },
+      "kind": "",
+      "label": "Kern des Ganzen",
+      "src": {
+        "id": "b3-h5"
+      },
+      "ts": 1797155428732,
+      "type": "ref",
+      "v": 1
+    },
+    {
+      "id": "b3-r5",
+      "acc": {
+        "b": 1
+      },
+      "bi": false,
+      "by": "b",
+      "c": 0,
+      "dst": {
+        "id": "b3-c03"
+      },
+      "kind": "",
+      "label": "erklärt",
+      "src": {
+        "id": "b3-h6"
+      },
+      "ts": 1797155608732,
+      "type": "ref",
+      "v": 1
+    },
+    {
+      "id": "b3-r6",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "bi": false,
+      "by": "b",
+      "c": 0,
+      "dst": {
+        "id": "b3-c09"
+      },
+      "kind": "",
+      "label": "Entschuldigung für",
+      "src": {
+        "id": "b3-c17"
+      },
+      "ts": 1797155788732,
+      "type": "ref",
+      "v": 1
+    },
+    {
+      "id": "b3-r7",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "bi": false,
+      "by": "b",
+      "c": 0,
+      "dst": {
+        "id": "b3-r4"
+      },
+      "kind": "",
+      "label": "Antwort darauf",
+      "src": {
+        "id": "b3-c19"
+      },
+      "ts": 1797155968732,
+      "type": "ref",
+      "v": 1
+    },
+    {
+      "id": "b3-r8",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "bend": null,
+      "bi": false,
+      "by": "a",
+      "c": 0,
+      "dst": {
+        "id": "b3-L3"
+      },
+      "kind": "ans",
+      "label": "",
+      "src": {
+        "id": "b3-L2"
+      },
+      "t0": {
+        "dx": 227,
+        "dy": 194
+      },
+      "ts": 1797156148732,
+      "type": "ref",
+      "v": 1
+    },
+    {
+      "id": "b3-r9",
+      "acc": {
+        "b": 1
+      },
+      "bend": null,
+      "bi": false,
+      "by": "b",
+      "bz": {
+        "P": {
+          "fx": 0.56,
+          "fy": 0
+        },
+        "Q": {
+          "fx": 1,
+          "fy": 0.75
+        },
+        "nodes": [
+          {
+            "dx": 412.46731490348094,
+            "dy": 8.404046678811028,
+            "ix": -96.50000276617442,
+            "iy": 92.15626798542735,
+            "ox": 96.50000276617436,
+            "oy": -92.1562679854269
+          }
+        ],
+        "t0": {
+          "dx": 19,
+          "dy": -59
+        },
+        "t1": {
+          "dx": 99.5,
+          "dy": 9
+        }
+      },
+      "c": 0,
+      "dst": {
+        "id": "b3-c19"
+      },
+      "kind": "",
+      "label": "Umsetzung",
+      "pt": 0.82,
+      "src": {
+        "id": "b3-h8"
+      },
+      "t0": null,
+      "t1": null,
+      "ts": 1797156328732,
+      "type": "ref",
+      "v": 1,
+      "via": null,
+      "vias": null
+    },
+    {
+      "id": "b3-s1",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "a",
+      "color": "#a5d8ff",
+      "endOrd": 7,
+      "mode": "flow",
+      "ord": 1,
+      "role": "abschnitt",
+      "text": "",
+      "title": "Samstagabend",
+      "ts": 1797147688732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": true,
+        "cad": false,
+        "d": "",
+        "tm": "18:30"
+      }
+    },
+    {
+      "id": "b3-s2",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "b",
+      "color": "#ffe066",
+      "endOrd": 12,
+      "mode": "flow",
+      "ord": 8,
+      "role": "abschnitt",
+      "text": "",
+      "title": "Sonntagmorgen",
+      "ts": 1797148948732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": true,
+        "cad": false,
+        "d": "2026-03-15",
+        "tm": "11:00"
+      }
+    },
+    {
+      "id": "b3-s3",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "b",
+      "color": "#fcc2d7",
+      "dur": 60,
+      "endOrd": 18,
+      "mode": "flow",
+      "ord": 13,
+      "role": "abschnitt",
+      "text": "",
+      "title": "1. Telefonat",
+      "ts": 1797149848732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": true,
+        "cad": false,
+        "d": "",
+        "tm": "15:00"
+      }
+    },
+    {
+      "id": "b3-s4",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "a",
+      "color": "#b2f2bb",
+      "dur": 360,
+      "endOrd": 26,
+      "mode": "flow",
+      "ord": 19,
+      "role": "abschnitt",
+      "text": "",
+      "title": "2. Telefonat",
+      "ts": 1797150928732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": true,
+        "cad": false,
+        "d": "",
+        "tm": "16:50"
+      }
+    },
+    {
+      "id": "b3-s5",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "a",
+      "endOrd": 32.7,
+      "live": true,
+      "mode": "flow",
+      "ord": 27,
+      "role": "abschnitt",
+      "session": true,
+      "text": "",
+      "title": "Twine Session",
+      "ts": 1797236908732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-w1",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "a",
+      "mode": "flow",
+      "ord": 25.5,
+      "role": "wunsch",
+      "text": "Wenn du merkst, dass es später wird, schreib mir bitte – auch wenn es dir unwichtig vorkommt. Für mich ist es das nicht.",
+      "title": "Bitte",
+      "ts": 1797152100000,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": false,
+        "cad": false,
+        "d": "",
+        "tm": ""
+      }
+    },
+    {
+      "id": "b3-z1",
+      "acc": {
+        "a": 1,
+        "b": 1
+      },
+      "by": "b",
+      "mode": "flow",
+      "ord": 12,
+      "role": "zeitpunkt",
+      "text": "Die Tür fällt lauter ins Schloss als gewollt.",
+      "title": "Kai geht",
+      "ts": 1797149668732,
+      "type": "card",
+      "v": 1,
+      "when": {
+        "ca": true,
+        "cad": false,
+        "d": "",
+        "tm": "11:45"
+      }
+    },
+    {
+      "id": "mxn3pueiidl4w4",
+      "acc": {
+        "b": 1
+      },
+      "bend": null,
+      "bi": false,
+      "by": "b",
+      "bz": {
+        "P": {
+          "fx": 1,
+          "fy": 0.46
+        },
+        "Q": {
+          "fx": 1,
+          "fy": 0.61
+        },
+        "nodes": [
+          {
+            "dx": 401,
+            "dy": 138,
+            "ix": -36.67,
+            "iy": 21.91,
+            "ox": 36.67,
+            "oy": -21.91
+          },
+          {
+            "dx": 480,
+            "dy": 8,
+            "ix": 5.83,
+            "iy": 45,
+            "ox": -5.83,
+            "oy": -45
+          },
+          {
+            "dx": 366,
+            "dy": -132,
+            "ix": -29.4689322370486,
+            "iy": 32.305778628725825,
+            "ox": 31.000421841878392,
+            "oy": -33.98469810052211
+          }
+        ],
+        "t0": {
+          "dx": 47,
+          "dy": -0.22
+        },
+        "t1": {
+          "dx": 35.34,
+          "dy": 0.44
+        }
+      },
+      "c": 0,
+      "dst": {
+        "id": "b3-L1"
+      },
+      "kind": "ans",
+      "label": "",
+      "pt": 0.38,
+      "src": {
+        "id": "b3-L4"
+      },
+      "t0": null,
+      "t1": null,
+      "ts": 1797242393898,
+      "type": "ref",
+      "v": 1,
+      "via": null,
+      "vias": null
+    }
+  ]
+}
