@@ -1,7 +1,9 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const os = require('os'), fs = require('fs'), path = require('path');
+const os = require('os'),
+  fs = require('fs'),
+  path = require('path');
 const { Store, merge, validPath } = require('../server/store');
 
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'twine-')), 'db.json');
@@ -18,12 +20,16 @@ test('paths must be collection/document pairs', () => {
 });
 
 test('set, update, query, delete and persistence', () => {
-  const f = tmp(), s = new Store(f);
+  const f = tmp(),
+    s = new Store(f);
   s.write('set', 'items/a', { bid: 'b1', ord: 2 });
   s.write('set', 'items/b', { bid: 'b1', ord: 1 });
   s.write('set', 'items/c', { bid: 'b2', ord: 0 });
   s.write('update', 'items/a', { acc: { a: 1 } });
-  assert.deepStrictEqual(s.query('items', [['bid', 'b1']], ['ord', 'asc']).map(d => d.id), ['b', 'a']);
+  assert.deepStrictEqual(
+    s.query('items', [['bid', 'b1']], ['ord', 'asc']).map(d => d.id),
+    ['b', 'a']
+  );
   assert.throws(() => s.write('update', 'items/zzz', { x: 1 }), { code: 'not_found' });
   s.write('delete', 'items/c');
   s.persist();
@@ -33,9 +39,13 @@ test('set, update, query, delete and persistence', () => {
 });
 
 test('change events carry before and after', () => {
-  const s = new Store(tmp()), seen = [];
+  const s = new Store(tmp()),
+    seen = [];
   s.on('change', (p, b, a) => seen.push([p, !!b, !!a]));
   s.write('set', 'boards/x', { title: '' });
   s.write('delete', 'boards/x');
-  assert.deepStrictEqual(seen, [['boards/x', false, true], ['boards/x', true, false]]);
+  assert.deepStrictEqual(seen, [
+    ['boards/x', false, true],
+    ['boards/x', true, false]
+  ]);
 });

@@ -1,8 +1,55 @@
-.ins.open::before,.ins.open button{opacity:1!important}
-.qrow{display:flex;justify-content:flex-end;gap:6px;margin-top:4px}
-.rh.on{border-color:var(--acc);color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent),var(--sh)}
-.qbtn{display:inline-grid;place-items:center;min-width:20px;min-height:20px;width:20px;height:20px;padding:0;border-radius:50%;border:1.5px dashed color-mix(in srgb,var(--acc) 55%,transparent);color:color-mix(in srgb,var(--acc) 85%,var(--ink));background:color-mix(in srgb,var(--acc) 6%,var(--card))}
-.qbtn .i{width:11px;height:11px;stroke-width:2.6}
-.qbtn:hover{border-style:solid;color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card))}
-.tconf{color:#e8590c;display:inline-grid;place-items:center}.tconf .i{width:15px;height:15px}
-.it.sel:hover,.it.exp:hover{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ink) 40%,transparent),0 10px 30px #0000002e}
+.ins.open::before,
+.ins.open button {
+  opacity: 1 !important;
+}
+.qrow {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+.rh.on {
+  border-color: var(--acc);
+  color: var(--acc);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--acc) 22%, transparent),
+    var(--sh);
+}
+.qbtn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  min-height: 20px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px dashed color-mix(in srgb, var(--acc) 55%, transparent);
+  color: color-mix(in srgb, var(--acc) 85%, var(--ink));
+  background: color-mix(in srgb, var(--acc) 6%, var(--card));
+}
+.qbtn .i {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.6;
+}
+.qbtn:hover {
+  border-style: solid;
+  color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 12%, var(--card));
+}
+.tconf {
+  color: #e8590c;
+  display: inline-grid;
+  place-items: center;
+}
+.tconf .i {
+  width: 15px;
+  height: 15px;
+}
+.it.sel:hover,
+.it.exp:hover {
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--ink) 40%, transparent),
+    0 10px 30px #0000002e;
+}

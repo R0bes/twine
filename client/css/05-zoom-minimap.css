@@ -1,4 +1,14 @@
-#zoom{right:10px;bottom:10px;display:flex;align-items:center;padding:2px}
-#zl{min-width:52px;font-size:13px;font-variant-numeric:tabular-nums}
-@media(max-width:640px){
+#zoom {
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+}
+#zl {
+  min-width: 52px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
 }

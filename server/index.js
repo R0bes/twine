@@ -15,29 +15,58 @@ const DATA = path.resolve(process.env.TWINE_DATA || path.join(__dirname, '..', '
 const CLIENT = path.resolve(__dirname, '..', 'client');
 
 const KEY = process.env.TWINE_KEY || loadKey();
-function loadKey(){
+function loadKey() {
   const f = path.join(DATA, 'invite-key');
-  try{ return fs.readFileSync(f, 'utf8').trim() }catch(e){}
+  try {
+    return fs.readFileSync(f, 'utf8').trim();
+  } catch (e) {}
   const k = crypto.randomBytes(12).toString('base64url');
   fs.mkdirSync(DATA, { recursive: true });
   fs.writeFileSync(f, k + '\n', { mode: 0o600 });
   return k;
 }
-const keyOk = k => typeof k === 'string' && k.length === KEY.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(KEY));
+const keyOk = k =>
+  typeof k === 'string' && k.length === KEY.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(KEY));
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon', '.png': 'image/png' };
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json',
+  '.ico': 'image/x-icon',
+  '.png': 'image/png'
+};
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
-  if(url.pathname === '/health'){ res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok') }
+  if (url.pathname === '/health') {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    return res.end('ok');
+  }
   let rel;
-  try{ rel = decodeURIComponent(url.pathname) }catch(e){ res.writeHead(400); return res.end() }
+  try {
+    rel = decodeURIComponent(url.pathname);
+  } catch (e) {
+    res.writeHead(400);
+    return res.end();
+  }
   let file = path.normalize(path.join(CLIENT, rel));
-  if(file !== CLIENT && !file.startsWith(CLIENT + path.sep)){ res.writeHead(403); return res.end() }
-  if(url.pathname === '/' || url.pathname.endsWith('/')) file = path.join(file, 'index.html');
+  if (file !== CLIENT && !file.startsWith(CLIENT + path.sep)) {
+    res.writeHead(403);
+    return res.end();
+  }
+  if (url.pathname === '/' || url.pathname.endsWith('/')) file = path.join(file, 'index.html');
   fs.readFile(file, (err, buf) => {
-    if(err){ res.writeHead(404); return res.end('not found') }
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+    if (err) {
+      res.writeHead(404);
+      return res.end('not found');
+    }
+    res.writeHead(200, {
+      'content-type': TYPES[path.extname(file)] || 'application/octet-stream',
+      'cache-control': 'no-cache',
+      'x-content-type-options': 'nosniff'
+    });
     res.end(buf);
   });
 });
@@ -48,14 +77,27 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 512 * 1024 });
 
 server.on('upgrade', (req, socket, head) => {
   const url = new URL(req.url, 'http://x');
-  if(url.pathname !== '/ws'){ socket.destroy(); return }
+  if (url.pathname !== '/ws') {
+    socket.destroy();
+    return;
+  }
   wss.handleUpgrade(req, socket, head, ws => {
-    if(!keyOk(url.searchParams.get('k') || '')){ ws.close(4001, 'invalid key'); return }
+    if (!keyOk(url.searchParams.get('k') || '')) {
+      ws.close(4001, 'invalid key');
+      return;
+    }
     hub.attach(ws);
   });
 });
 
-function shutdown(){ try{ store.persist() }catch(e){ console.error(e) } process.exit(0) }
+function shutdown() {
+  try {
+    store.persist();
+  } catch (e) {
+    console.error(e);
+  }
+  process.exit(0);
+}
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
