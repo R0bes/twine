@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install start dev test check tunnel key backup clean
+.PHONY: help install start share dev test check tunnel key backup clean
 
 PORT ?= 8787
 DATA ?= data
@@ -15,6 +15,9 @@ install: node_modules ## Install dependencies (npm ci)
 
 start: node_modules ## Start the server (PORT=8787)
 	PORT=$(PORT) npm start
+
+share: node_modules ## Start server + tunnel and print the invite link (Ctrl+C stops both)
+	PORT=$(PORT) TWINE_DATA=$(DATA) bash scripts/share.sh
 
 dev: node_modules ## Start the server and restart it on file changes
 	PORT=$(PORT) node --watch-path=server server/index.js

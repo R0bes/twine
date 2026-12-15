@@ -17,11 +17,15 @@ Der Server gibt einen **Einladungslink** aus (`http://127.0.0.1:8787/?k=…`). D
 
 ### Von außen erreichbar machen (Cloudflare Quick Tunnel)
 
+Voraussetzung: [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/).
+
 ```sh
-npm run tunnel        # = cloudflared tunnel --url http://localhost:8787
+make share
 ```
 
-`cloudflared` zeigt eine Adresse wie `https://irgendwas.trycloudflare.com`. Der Einladungslink ist dann `https://irgendwas.trycloudflare.com/?k=<schlüssel>` – den Schlüssel findest du in der Server-Ausgabe oder in `data/invite-key`.
+Startet Server und Tunnel und gibt den fertigen Einladungslink aus (`https://irgendwas.trycloudflare.com/?k=…`). Strg+C beendet beides. Die Tunnel-Adresse ist bei jedem Start neu, der Schlüssel bleibt gleich (`data/invite-key`). Mit der neuen Adresse fragt die App einmal „Wer bist du?“ – jede Person wählt ihren Namen.
+
+Einzeln geht es auch: `make start` und in einem zweiten Terminal `make tunnel`; den Schlüssel zeigt `make key`. Alle Befehle: `make help`.
 
 ### Daten
 
