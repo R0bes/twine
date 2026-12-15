@@ -12,7 +12,11 @@ function maybeJoin(){if(me||!peopleLoaded||$('#join'))return;
   ov.addEventListener('click',e=>{const b=e.target.closest('[data-jp]');if(!b)return;me=b.dataset.jp;lsS('tw-me',me);ov.remove();room&&room.presence({p:me}).catch(()=>{});render()});return}
  const slot=free[0],oth=slot==='a'?'b':'a',taken=claimed(oth)?people[oth].c:null;let col=PCOLS.find(c=>c!==taken);
  const draw=()=>{ov.innerHTML=`<div class="jc"><div class="jt">Twine</div><input id="jn" placeholder="Name" maxlength="40" aria-label="Name"><div class="jrow">${PCOLS.map(c=>`<button class="jc1${c===col?' on':''}" data-jc="${c}" style="--hc:${c}" ${c===taken?'disabled aria-label="vergeben"':`aria-label="Farbe ${c}"`}></button>`).join('')}</div><button class="jgo" data-jgo="1" style="--pc:${col}">${ic('cr')}</button></div>`;setTimeout(()=>$('#jn')&&$('#jn').focus(),0)};
- const go=()=>{const n=($('#jn').value||'').trim();if(!n){$('#jn').focus();return}const np=clone(people);np[slot]={n,c:col,cl:true};me=slot;lsS('tw-me',me);if(db)w(db.doc('meta/people').set(np));people=np;ov.remove();room&&room.presence({p:me}).catch(()=>{});render()};
+ const go=()=>{const n=($('#jn').value||'').trim();if(!n){$('#jn').focus();return}
+  // decide the slot on submit, not when the dialog opened: the other person may have joined meanwhile
+  const fr=['a','b'].filter(x=>!claimed(x));if(!fr.length){ov.remove();maybeJoin();return}
+  const s=fr[0],o=s==='a'?'b':'a';if(claimed(o)&&people[o].c===col)col=PCOLS.find(c=>c!==people[o].c);
+  const np=clone(people);np[s]={n,c:col,cl:true};me=s;lsS('tw-me',me);if(db)w(db.doc('meta/people').set(np));people=np;ov.remove();room&&room.presence({p:me}).catch(()=>{});render()};
  draw();
  ov.addEventListener('click',e=>{const c=e.target.closest('[data-jc]');if(c&&!c.disabled){const n=$('#jn').value;col=c.dataset.jc;draw();$('#jn').value=n;return}if(e.target.closest('[data-jgo]'))go()});
  ov.addEventListener('keydown',e=>{if(e.key==='Enter')go()})}
