@@ -14,7 +14,7 @@ Browser B ─┘   HTTP: client/*            └─ data/invite-key  (Zugangssch
 | `store.js` | Dokumentspeicher: Pfad → JSON-Objekt, Abfragen, verzögertes atomares Schreiben nach `data/twine.json` |
 | `hub.js` | Protokoll: Abonnements, Schreibvorgänge, Präsenz |
 
-Einzige Abhängigkeit: `ws`. Konfiguration über Umgebungsvariablen:
+Einzige Abhängigkeit: `ws`. Konfiguration über Umgebungsvariablen; `make` liest sie aus einer lokalen `.env` (Vorlage `.env.example`):
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
