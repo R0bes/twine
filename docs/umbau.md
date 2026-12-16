@@ -1,6 +1,6 @@
 # Rework: boards, invites, colours
 
-Agreed concept for the next rework, written as the brief for a fresh session. Nothing in here is implemented yet, unless listed under "Starting point".
+Agreed concept for the rework. Step 1 of "Order of work" is implemented; steps 2-4 are open.
 
 ## Starting point
 
@@ -39,7 +39,7 @@ The session concept is being replaced. Delete what the new model makes obsolete 
 
 ## Invites
 
-Started from the empty seat at the top right of the board. The server picks the icons, out of 24. Single use; failed attempts are rate limited.
+Started from the empty seat at the top right of the board. The server picks the icons, out of 48. Single use; failed attempts are rate limited.
 
 | | Icons | Valid | Owner confirms |
 |---|---|---|---|
@@ -69,4 +69,4 @@ Groups are separated by lightness/chroma, colours within a group by hue (think m
 1. Implement the above locally. Migrate or deliberately keep a copy of existing data in `data/` (old main board in `twine.json`, sessions in `data/sessions/`); do not silently drop it.
 2. Robs uses it locally until it feels right.
 3. Only then deploy to `twine.robschwe.de` (Hetzner, k3s + Traefik + Let's Encrypt, config in `~/projects/HomePlattform/homelab-k8s`; wildcard DNS already points there). Needs: volume on `/data`, exactly 1 replica, `TWINE_ADMIN` as a secret (a longer one than the local test password), `TWINE_TRUST_PROXY=1`, no forward-auth on the ingress. Then a tile on the homepage.
-4. After the deploy works, remove `make share`, `scripts/share.sh` and everything Cloudflare.
+4. ~~After the deploy works, remove `make share`, `scripts/share.sh` and everything Cloudflare.~~ Done ahead of the deploy, together with `make stop`.

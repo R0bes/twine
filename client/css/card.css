@@ -1,0 +1,239 @@
+/* visiting card, shared by the start page and the board; all geometry comes from js/00-card.js */
+.vc {
+  position: fixed;
+  z-index: 95;
+  box-sizing: border-box;
+  background: var(--card);
+  color: var(--pc);
+}
+.vc[hidden] {
+  display: none;
+}
+/* the board gives all buttons a minimum touch size; here the geometry is exact */
+.vc button {
+  min-width: 0 !important;
+  min-height: 0 !important;
+}
+.vc:is([data-state='pill'], [data-state='stack']) {
+  cursor: pointer;
+}
+.vc-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vc-line {
+  stroke-width: 1.5;
+  stroke-dasharray: 1 1;
+  stroke-linecap: butt;
+  transition: stroke 0.25s;
+}
+.vc-line.own {
+  stroke: color-mix(in srgb, var(--pc) 45%, transparent);
+}
+.vc:has(.vc-name.own:focus) .vc-line.own {
+  stroke: var(--pc);
+}
+.vc-line.other {
+  stroke: color-mix(in srgb, var(--oc) 45%, transparent);
+}
+.vc-join circle {
+  fill: none;
+}
+.vc-join path {
+  stroke-width: 3;
+}
+.vc-dot {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  color: #fff;
+  font-family: Figtree, system-ui, sans-serif;
+  transition: background 0.25s;
+}
+.vc-dot b {
+  grid-area: 1 / 1;
+  font-weight: 600;
+  line-height: 1;
+}
+.vc-dot.own {
+  background: var(--pc);
+}
+.vc-dot.other {
+  background: var(--oc);
+}
+.vc:is([data-state='center'], [data-state='corner']) .vc-dot.other:not(.empty) {
+  cursor: default;
+}
+.vc-dot.other.empty {
+  background: transparent;
+}
+.vc-dot.other svg {
+  grid-area: 1 / 1;
+  display: none;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: color-mix(in srgb, var(--mute) 45%, transparent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  transition: stroke 0.2s;
+}
+.vc-dot.other.empty svg {
+  display: block;
+}
+.vc-cross {
+  stroke-width: 2;
+}
+.vc-dot.other.empty:hover svg,
+.vc-dot.other.empty:focus-visible svg {
+  stroke: var(--mute);
+}
+.vc-name {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: none;
+  font-family: Figtree, system-ui, sans-serif;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.25s;
+}
+.vc-name.own {
+  color: var(--pc);
+  caret-color: transparent;
+}
+.vc-name.other {
+  color: var(--oc);
+  pointer-events: none;
+}
+.vc-name:focus,
+.vc-name:focus-visible {
+  outline: 0;
+}
+.vc:is([data-state='pill'], [data-state='stack']) .vc-name {
+  pointer-events: none;
+}
+.vc-name::placeholder {
+  color: color-mix(in srgb, var(--pc) 40%, transparent);
+}
+.vc-plus {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--pc);
+  opacity: 0.45;
+  cursor: pointer;
+  transition:
+    opacity 0.2s,
+    background 0.2s;
+}
+.vc-plus.other {
+  color: var(--oc);
+}
+.vc-plus[hidden] {
+  display: none;
+}
+.vc-plus:hover,
+.vc-plus:focus-visible {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.vc-plus svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.vc-cols {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+}
+.vc-cols button {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--hc);
+  cursor: pointer;
+  transition: scale 0.2s;
+}
+.vc-cols button:hover,
+.vc-cols button:focus-visible {
+  scale: 1.15;
+}
+.vc-flyer {
+  position: fixed;
+  z-index: 100;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.vc-caret {
+  position: absolute;
+  z-index: 1;
+  border-radius: 1px;
+  background: var(--pc);
+  pointer-events: none;
+  animation: vc-blink 1.1s steps(1) infinite;
+}
+.vc-caret[hidden] {
+  display: none;
+}
+@keyframes vc-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.vc-time {
+  grid-area: 1 / 1;
+  align-self: stretch;
+  justify-self: stretch;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(transparent var(--gone, 0turn), var(--fill) 0);
+}
+.vc-time[hidden] {
+  display: none;
+}
+.vc-dot.own .vc-time,
+.vc-dot.other:not(.empty) .vc-time {
+  --fill: #fff;
+  mask: radial-gradient(closest-side, transparent 72%, #000 75%, #000 90%, transparent 93%);
+}
+.vc-dot.other.empty .vc-time {
+  --fill: var(--acc);
+}
+.vc-dot.other.empty.timing svg {
+  display: none;
+}
+.vc-dot.other.empty.timing {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 30%, transparent);
+}

@@ -16,11 +16,6 @@ document.addEventListener(
         S.removeAllRanges();
     }
     if (!e.target.closest('#pop,[data-act="focusm"],[data-act="refm"]')) $('#pop').hidden = true;
-    if (!e.target.closest('#bbox') && !$('#bmenu').hidden) {
-      $('#bmenu').hidden = true;
-      renderTop();
-    }
-    if (!e.target.closest('#cfg,.pp') && !$('#cfg').hidden) $('#cfg').hidden = true;
   },
   true
 );
@@ -41,8 +36,7 @@ document.addEventListener('click', e => {
   }
   const a = b.dataset.act,
     it = sel ? items.get(sel) : null;
-  if (confirmDel && a !== 'del' && a !== 'bdel') confirmDel = null;
-  if (a !== 'bmenu' && !b.closest('#bmenu')) $('#bmenu').hidden = true;
+  if (confirmDel && a !== 'del') confirmDel = null;
   switch (a) {
     case 'focusm': {
       const pop = $('#pop');
@@ -98,14 +92,6 @@ document.addEventListener('click', e => {
       focusEd = 'cm';
       render();
       break;
-    case 'bmenu':
-      $('#bmenu').hidden = !$('#bmenu').hidden;
-      renderTop();
-      break;
-    case 'bgo':
-      $('#bmenu').hidden = true;
-      goBoard(b.dataset.id);
-      break;
     case 'unans': {
       const rid = b.dataset.id,
         r0 = items.get(rid);
@@ -119,33 +105,8 @@ document.addEventListener('click', e => {
       }
       break;
     }
-    case 'me':
-      if (me === b.dataset.v) {
-        $('#cfg').hidden = !$('#cfg').hidden;
-      } else if (devMode()) {
-        me = b.dataset.v;
-        lsS('tw-me', me);
-        $('#cfg').hidden = true;
-        room && room.presence({ p: me }).catch(() => {});
-        render();
-      }
-      break;
-    case 'bnew':
-      $('#bmenu').hidden = true;
-      newBoard();
-      break;
-    case 'bren': {
-      renaming = b.dataset.id;
-      renderTop();
-      const t = $('#blist .bren');
-      t.focus();
-      t.select();
-      break;
-    }
-    case 'bdel':
-      if (confirmDel === 'board:' + b.dataset.id) delBoard(b.dataset.id);
-      else confirmDel = 'board:' + b.dataset.id;
-      renderTop();
+    case 'invite':
+      openInvite(b.dataset.v);
       break;
     case 'bdate': {
       const bd = boards.find(x => x.id === cur);
@@ -184,41 +145,6 @@ document.addEventListener('click', e => {
     case 'fit':
       fit();
       break;
-    case 'thopen': {
-      thOpen = thOpen === b.dataset.k ? null : b.dataset.k;
-      document.querySelectorAll('#cfg .pal').forEach(x => {
-        if (x.dataset.pal !== 'th') x.hidden = true;
-      });
-      applyTheme();
-      break;
-    }
-    case 'thcol': {
-      if (thOpen) {
-        theme[thOpen] = b.dataset.c === THC[thOpen][0] ? undefined : b.dataset.c;
-        lsS('tw-theme', JSON.stringify(theme));
-        applyTheme();
-        if (db) w(db.doc('meta/theme').set({ acc: theme.acc || '', neu: theme.neu || '' }));
-        render();
-      }
-      break;
-    }
-    case 'palopen': {
-      thOpen = null;
-      applyTheme();
-      const pl = document.querySelector(`[data-pal="${b.dataset.p}"]`);
-      const open = pl.hidden;
-      document.querySelectorAll('#cfg .pal').forEach(x => (x.hidden = true));
-      pl.hidden = !open;
-      renderTop();
-      break;
-    }
-    case 'pcol': {
-      if (!db) break;
-      const np = clone(people);
-      np[b.dataset.p].c = b.dataset.c;
-      w(db.doc('meta/people').set(np));
-      break;
-    }
     case 'pan':
       panMode = !panMode;
       applyPanMode();
@@ -306,7 +232,7 @@ document.addEventListener('click', e => {
           focusEd = 'ptitle';
         }
         render();
-      } else toast('Erst Text schreiben');
+      } else toast('Erst Text schreiben', 4000, true);
       break;
     }
     case 'close':
@@ -454,14 +380,14 @@ document.addEventListener('click', e => {
       break;
     case 'answer':
       if (answersOf(b.dataset.id || sel).length) {
-        toast('Die Frage hat schon eine Antwort.');
+        toast('Die Frage hat schon eine Antwort.', 4000, true);
         break;
       }
       newAnswer(b.dataset.id || sel);
       break;
     case 'linkans':
       if (answersOf(b.dataset.id || sel).length) {
-        toast('Die Frage hat schon eine Antwort.');
+        toast('Die Frage hat schon eine Antwort.', 4000, true);
         break;
       }
       sel = b.dataset.id || sel;

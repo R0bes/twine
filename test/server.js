@@ -7,7 +7,6 @@ const fs = require('fs'),
   path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const KEY = 'testkey';
 
 const freePort = () =>
   new Promise((res, rej) => {
@@ -29,8 +28,8 @@ async function startServer(env = {}) {
       PORT: String(port),
       HOST: '127.0.0.1',
       TWINE_DATA: data,
-      TWINE_KEY: KEY,
-      TWINE_SESSIONS: '',
+      TWINE_ADMIN: 'secret',
+      TWINE_JOIN_DELAY: '30',
       ...env
     }
   });
@@ -43,7 +42,6 @@ async function startServer(env = {}) {
   }
   return {
     url,
-    key: KEY,
     data,
     async stop() {
       if (proc.exitCode === null) {

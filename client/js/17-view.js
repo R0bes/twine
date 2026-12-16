@@ -1,5 +1,25 @@
 /* ================= view ================= */
+/* How far the board can be moved. Its starting position, with the header in place, is the top end. To the left
+   and right the content stays on the screen (or, if it is wider, covers it), and at the bottom it stops once the
+   last card is a little above the lower edge. */
+function clampView() {
+  const head = $('#head'),
+    top = parseFloat(head.style.top),
+    cl = document.body.classList;
+  if (isNaN(top) || cl.contains('entering') || cl.contains('leaving')) return;
+  const maxY = 80 - top * view.s,
+    b = contentBox();
+  if (!b) return void (view.y = Math.min(view.y, maxY));
+  view.y = clamp(view.y, Math.min(maxY, vp.clientHeight - 140 - b.y1 * view.s), maxY);
+  const h = wrect(head),
+    m = 24,
+    a = m - Math.min(b.x0, h.x) * view.s,
+    z = vp.clientWidth - m - b.x1 * view.s,
+    home = headHome().left - h.x * view.s;
+  view.x = clamp(view.x, Math.min(a, z, home), Math.max(a, z, home));
+}
 function apply() {
+  clampView();
   world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`;
   const g = 24 * view.s;
   vp.style.backgroundSize = `${g}px ${g}px`;
@@ -35,9 +55,12 @@ let miniBox = null,
 // the app name sits on the background, a bit above the board
 function placeBrand() {
   const b = contentBox();
-  // horizontally where the start page shows it (screen centre in the default view)
-  $('#brand').style.left = (innerWidth < 640 ? FX + FW / 2 : Math.min(FX + FW / 2, innerWidth / 2 - 70)) + 'px';
-  $('#brand').style.top = Math.min(b ? b.y0 : FY, FY) - 106 + 'px';
+  // centred over the board (screen centre in the default view), with some air above the first card
+  // the logo keeps its place whatever the title says
+  const head = $('#head');
+  head.style.left =
+    (innerWidth < 640 ? FX + FW / 2 - head.offsetWidth / 2 : Math.min(FX + FW / 2, innerWidth / 2 - 70) - 370) + 'px';
+  $('#head').style.top = Math.min(b ? b.y0 : FY, FY) - 160 + 'px';
 }
 function drawMini() {
   placeBrand();
@@ -54,7 +77,7 @@ function drawMini() {
   }
   const x0 = 40,
     x1 = Math.max(FX + FW + 30, b.x1),
-    br = wrect($('#brand')),
+    br = wrect($('#head')),
     y0 = Math.min(b.y0, br.y) - 10,
     y1 = b.y1 + 10;
   const tb = document.querySelector('#ctlw'),

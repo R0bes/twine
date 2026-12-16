@@ -12,18 +12,20 @@
      { t:'snap',  id, path, data }             current state of a subscribed document (data null = missing)
      { t:'snap',  id, docs:[{id,data}] }       current result of a subscribed query
      { t:'ack',   id, ok, error? }             result of a write
+     { t:'seat',  seat, kind, seats, invites, joined }   own seat and invites (sent by boards.js)
      { t:'peers', peers:[{id,presence}] }      everyone connected, sent on every presence change */
 const crypto = require('crypto');
 
 class Hub {
-  constructor(store) {
+  constructor(store, writable = () => true) {
+    this.writable = writable;
     this.store = store;
     this.clients = new Set();
     store.on('change', p => this.changed(p));
   }
 
-  attach(ws) {
-    const c = { ws, id: crypto.randomBytes(6).toString('hex'), subs: new Map(), presence: {} };
+  attach(ws, token) {
+    const c = { ws, token, id: crypto.randomBytes(6).toString('hex'), subs: new Map(), presence: {} };
     this.clients.add(c);
     this.send(c, { t: 'hello', id: c.id });
     this.broadcastPeers();
@@ -44,6 +46,7 @@ class Hub {
       this.clients.delete(c);
       this.broadcastPeers();
     });
+    return c;
   }
 
   handle(c, m) {
@@ -66,6 +69,7 @@ class Hub {
         c.subs.delete(m.id);
         break;
       case 'write':
+        if (!this.writable(m.op, m.path)) throw Object.assign(new Error('forbidden'), { code: 'forbidden' });
         this.store.write(m.op, m.path, m.data);
         this.send(c, { t: 'ack', id: m.id, ok: true });
         break;

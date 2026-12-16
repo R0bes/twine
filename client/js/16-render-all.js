@@ -407,11 +407,9 @@ function render() {
   if (!cur) {
     ['#flow', '#free', '#lines', '#rail', '#cmts', '#rpop'].forEach(s => ($(s).innerHTML = ''));
     ag.hidden = true;
-    $('#empty').hidden = !bLoaded;
     rendering = false;
     return;
   }
-  $('#empty').hidden = true;
   if (sel && !items.has(sel)) sel = null;
   if (sel !== lastSelR) {
     const pv = items.get(lastSelR);

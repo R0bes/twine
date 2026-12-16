@@ -84,7 +84,7 @@ function panelHTML() {
     h += `<div class="rolepop">${Object.keys(ROLES)
       .map(
         r =>
-          `<button data-act="role" data-r="${r}" title="${ROLES[r]}" aria-label="${ROLES[r]}" aria-pressed="${(it.role || '') === r}" style="--rk:${RK[r] || 'var(--ink)'}">${ic(r === 'aufgabe' ? 'k_aufgabe' : r || 'card')}</button>`
+          `<button data-act="role" data-r="${r}" title="${ROLES[r]}" aria-label="${ROLES[r]}" aria-pressed="${(it.role || '') === r}" style="--rk:${AK[r] || 'var(--ink)'}">${ic(r === 'aufgabe' ? 'k_aufgabe' : r || 'card')}</button>`
       )
       .join('')}</div>`;
   if (k === 'card') {
@@ -114,7 +114,7 @@ function panelHTML() {
   }
   if (k === 'ref') {
     h += `<input class="ptitle" data-key="rl" data-pf="label" value="${esc(it.label)}" placeholder="Beschriftung" aria-label="Beschriftung"${ro}>`;
-    h += `<div class="prow">${[0, 1, 2, 3, 4, 5].map(c => `<button class="sw${num(it.c) === c ? ' on' : ''}" style="--hc:${c ? HC[c % HC.length] : 'var(--mute)'}" data-act="rcol" data-c="${c}" aria-label="Farbe ${c + 1}"></button>`).join('')}<span class="sp"></span>${me ? btn('dir', it.bi ? 'bi' : 'arrow', it.bi ? 'Beidseitig – auf gerichtet umstellen' : 'Gerichtet – auf beidseitig umstellen') : ''}</div>`;
+    h += `<div class="prow">${[0, 1, 2, 3, 4, 5].map(c => `<button class="sw${num(it.c) === c ? ' on' : ''}" style="--hc:${c ? TINT_LINES[c % TINT_LINES.length] : 'var(--mute)'}" data-act="rcol" data-c="${c}" aria-label="Farbe ${c + 1}"></button>`).join('')}<span class="sp"></span>${me ? btn('dir', it.bi ? 'bi' : 'arrow', it.bi ? 'Beidseitig – auf gerichtet umstellen' : 'Gerichtet – auf beidseitig umstellen') : ''}</div>`;
     h += `<ul class="pl"><li>${ic('out')}<span class="x">${esc(excerpt(it.src && it.src.id))}</span><button data-act="go" data-id="${esc(it.src && it.src.id)}" title="Zur Quelle" aria-label="Zur Quelle">${ic('go')}</button></li><li>${ic('inn')}<span class="x">${esc(excerpt(it.dst && it.dst.id))}</span><button data-act="go" data-id="${esc(it.dst && it.dst.id)}" title="Zum Ziel" aria-label="Zum Ziel">${ic('go')}</button></li>${refGeo(id) ? '' : `<li class="brk">${ic('broken')}<span class="x">Anker nicht auflösbar</span></li>`}</ul>`;
   }
   if (k === 'hl') {

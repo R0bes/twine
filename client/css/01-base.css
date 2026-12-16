@@ -34,7 +34,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font:
-    15px/1.5 Geist,
+    15px/1.5 Figtree,
     system-ui,
     sans-serif;
 }
@@ -1614,8 +1614,12 @@ button:disabled {
     0 0 0 2px light-dark(#111, #000),
     0 0 22px 5px light-dark(#0007, #000) !important;
 }
-.it.exp {
+.it.exp:has(.picker) {
   z-index: 7 !important;
+}
+/* below #lines (5): references stay in front of the selected card; an open menu lifts the card above them */
+.it.exp {
+  z-index: 4 !important;
 }
 .zpw {
   position: relative;

@@ -4,9 +4,9 @@ async function w(p) {
     await p;
   } catch (e) {
     const c = e && e.code;
-    if (c === 'denied') toast('Keine Schreibrechte – ist der Einladungslink vollständig?', 6000);
-    else if (c === 'too_large') toast('Eintrag zu groß zum Speichern.', 6000);
-    else toast('Speichern fehlgeschlagen.');
+    if (c === 'denied') toast('Keine Schreibrechte – ist der Einladungslink vollständig?', 6000, true);
+    else if (c === 'too_large') toast('Eintrag zu groß zum Speichern.', 6000, true);
+    else toast('Speichern fehlgeschlagen.', 4000, true);
   }
 }
 const ref = id => db.doc('items/' + id);

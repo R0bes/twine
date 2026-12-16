@@ -3,99 +3,27 @@ let db = null,
   room = null,
   dlNS = null,
   local = false;
-// switching to the other person is only for local testing (no server) or with localStorage tw-dev=1
-const devMode = () => local || lsG('tw-dev') === '1';
-let me = ab(lsG('tw-me'));
-let people = { a: { n: 'Person A', c: '#d6336c' }, b: { n: 'Person B', c: '#1c7ed6' } },
-  peopleLoaded = false;
-// first visit via the invite link: pick a name and a colour the other person doesn't use
-const claimed = x => !!(people[x].cl || (people[x].n && !/^Person [AB]$/.test(people[x].n)));
-function maybeJoin() {
-  if (me || !peopleLoaded || $('#join')) return;
-  const free = ['a', 'b'].filter(x => !claimed(x)),
-    ov = document.createElement('div');
-  ov.id = 'join';
-  document.body.appendChild(ov);
-  if (!free.length) {
-    ov.innerHTML = `<div class="jc"><div class="jt">Wer bist du?</div><div class="jrow">${['a', 'b'].map(x => `<button class="jp" data-jp="${x}" style="--pc:${pc(x)}"><i></i>${esc(pname(x))}</button>`).join('')}</div></div>`;
-    ov.addEventListener('click', e => {
-      const b = e.target.closest('[data-jp]');
-      if (!b) return;
-      me = b.dataset.jp;
-      lsS('tw-me', me);
-      ov.remove();
-      room && room.presence({ p: me }).catch(() => {});
-      render();
-    });
-    return;
+let me = '',
+  seatInfo = null; // { seat, kind, seats, invites, joined }, pushed by the server
+const DEFAULT_PEOPLE = { a: { n: 'Person A', c: PERSON_COLORS[5] }, b: { n: 'Person B', c: PERSON_COLORS[3] } };
+let people = clone(DEFAULT_PEOPLE);
+const claimed = x => !!(seatInfo && seatInfo.seats[x]);
+// write this browser's name and colour into its seat, unless another device of the same person has newer ones
+let adopt = false;
+function syncProfile() {
+  const p = getProfile();
+  if (!me || !p || !db || !peopleLoaded) return;
+  const s = people[me];
+  if (s.t && (adopt || s.t > p.t)) {
+    adopt = false;
+    if (PERSON_COLORS.includes(s.c)) return setProfile(s.n, s.c, s.t);
   }
-  const slot = free[0],
-    oth = slot === 'a' ? 'b' : 'a',
-    taken = claimed(oth) ? people[oth].c : null;
-  // the second person is offered the colour 120° away from the first one
-  const sug = taken ? rotateHue(taken, 120) : null,
-    opts = sug ? [sug, ...PCOLS.filter(c => c !== sug)] : PCOLS;
-  let col = opts.find(c => c !== taken);
-  ov.innerHTML = `<div class="jc"><div class="jline"><i class="jdot"></i><input id="jn" placeholder="Name" maxlength="40" aria-label="Name"><button class="jgo" data-jgo="1" title="Los" aria-label="Los">${ic('cr')}</button></div><div class="jpal">${opts.map(c => `<button data-jc="${c}" style="--hc:${c}" ${c === taken ? 'disabled aria-label="vergeben"' : `aria-label="Farbe ${c}"`}></button>`).join('')}<label title="Beliebige Farbe"><input type="color" id="jcol" value="${col}" aria-label="Beliebige Farbe"></label></div></div>`;
-  const tint = () => {
-    ov.style.setProperty('--pc', col);
-    ov.querySelectorAll('[data-jc]').forEach(b => b.classList.toggle('on', b.dataset.jc === col));
-  };
-  const go = () => {
-    const n = ($('#jn').value || '').trim();
-    if (!n) {
-      $('#jn').focus();
-      return;
-    }
-    // decide the slot on submit, not when the dialog opened: the other person may have joined meanwhile
-    const fr = ['a', 'b'].filter(x => !claimed(x));
-    if (!fr.length) {
-      ov.remove();
-      maybeJoin();
-      return;
-    }
-    const s = fr[0],
-      o = s === 'a' ? 'b' : 'a';
-    if (claimed(o) && people[o].c === col) col = PCOLS.find(c => c !== people[o].c);
-    const np = clone(people);
-    np[s] = { n, c: col, cl: true };
-    me = s;
-    lsS('tw-me', me);
-    if (db) w(db.doc('meta/people').set(np));
-    // suggestion accepted: the third corner of the triad becomes the accent, unless one was chosen already
-    if (col === sug && !theme.acc) {
-      theme = { ...theme, acc: rotateHue(taken, 240) };
-      lsS('tw-theme', JSON.stringify(theme));
-      applyTheme();
-      if (db) w(db.doc('meta/theme').set(JSON.parse(JSON.stringify(theme))));
-    }
-    people = np;
-    ov.remove();
-    room && room.presence({ p: me }).catch(() => {});
-    render();
-  };
-  tint();
-  setTimeout(() => $('#jn') && $('#jn').focus(), 0);
-  ov.addEventListener('input', e => {
-    if (e.target.id !== 'jcol') return;
-    if (isGrey(e.target.value)) return toast('Grau gehört der App');
-    col = e.target.value;
-    tint();
-  });
-  ov.addEventListener('click', e => {
-    const c = e.target.closest('[data-jc]');
-    if (c && !c.disabled) {
-      col = c.dataset.jc;
-      tint();
-    }
-    if (e.target.closest('[data-jgo]')) go();
-  });
-  ov.addEventListener('keydown', e => {
-    if (e.key === 'Enter') go();
-  });
+  if (s.n === p.n && s.c === p.c && s.t === p.t) return;
+  people[me] = { n: p.n, c: p.c, t: p.t };
+  w(db.doc('meta/people').set(people));
 }
-let renaming = null,
-  boards = [],
+let peopleLoaded = false;
+let boards = [],
   bLoaded = false,
   cur = null,
   items = new Map(),
@@ -171,7 +99,13 @@ let pending = false,
   online = { a: false, b: false };
 const vp = $('#vp'),
   world = $('#world');
-const pc = p => okColor(people[p] && people[p].c) || '#888';
+// everybody appears in the colour they chose; if both chose the same, the other one is shown in the opposite colour
+const pc = p => {
+  if (!people[p]) return '#888';
+  const own = x => (PERSON_COLORS.includes(people[x].c) ? people[x].c : DEFAULT_PEOPLE[x].c),
+    c = own(p);
+  return me && p !== me && c === own(me) ? PERSON_COLORS[(PERSON_COLORS.indexOf(c) + 3) % 6] : c;
+};
 const pname = p => (p ? (people[p] && people[p].n) || '?' : '');
 const initials = n => {
   const w = String(n).trim().split(/\s+/).filter(Boolean);

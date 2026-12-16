@@ -1,59 +1,90 @@
 'use strict';
-/* Twine server: serves the client and keeps everyone in sync over one WebSocket per browser.
-   Access is protected by an invite key that is part of the link (?k=…). */
+/* Twine server: serves the client, a small JSON API for boards and invites,
+   and keeps everyone on a board in sync over one WebSocket per browser. */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
-const { Store } = require('./store');
-const { Hub } = require('./hub');
-const { Sessions } = require('./sessions');
+const { Boards } = require('./boards');
+const { migrate } = require('./migrate');
 
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA = path.resolve(process.env.TWINE_DATA || path.join(__dirname, '..', 'data'));
 const CLIENT = path.resolve(__dirname, '..', 'client');
+const TRUST_PROXY = process.env.TWINE_TRUST_PROXY === '1';
 
-const KEY = process.env.TWINE_KEY || loadKey();
-function loadKey() {
-  const f = path.join(DATA, 'invite-key');
-  try {
-    return fs.readFileSync(f, 'utf8').trim();
-  } catch (e) {}
-  const k = crypto.randomBytes(12).toString('base64url');
-  fs.mkdirSync(DATA, { recursive: true });
-  fs.writeFileSync(f, k + '\n', { mode: 0o600 });
-  return k;
-}
-const keyOk = k =>
-  typeof k === 'string' && k.length === KEY.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(KEY));
+fs.mkdirSync(DATA, { recursive: true });
+const migrated = migrate(DATA);
+if (migrated)
+  console.log(`${migrated} Boards übernommen, die alten Dateien liegen in ${path.join(DATA, 'pre-rework')}`);
+const boards = new Boards(DATA);
 
-// TWINE_SESSIONS=1: visitors get a start page where they can create their own sessions
-const sessions = process.env.TWINE_SESSIONS === '1' ? new Sessions(path.join(DATA, 'sessions')) : null;
 // behind a reverse proxy the client address is the last entry the proxy appended
 const clientIp = req =>
-  (process.env.TWINE_TRUST_PROXY === '1' && (req.headers['x-forwarded-for'] || '').split(',').pop().trim()) ||
-  req.socket.remoteAddress;
+  (TRUST_PROXY && (req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress;
+const tokenOf = req => (/(?:^|;\s*)twine=([A-Za-z0-9_-]{43})(?:;|$)/.exec(req.headers.cookie || '') || [])[1] || '';
+const cookie = (req, token) =>
+  `twine=${token}; Path=/; Max-Age=34560000; HttpOnly; SameSite=Lax` +
+  (TRUST_PROXY && req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
+// browsers send Origin on websockets and on every non-GET request
+const sameOrigin = req => {
+  try {
+    return !req.headers.origin || new URL(req.headers.origin).host === req.headers.host;
+  } catch (e) {
+    return false;
+  }
+};
 
-function createSession(req, res) {
-  let body = '';
-  req.on('data', c => {
-    body += c;
-    if (body.length > 4096) req.destroy();
+/* Trying a code takes a while, and all attempts take their turn one after the other: that, more than anything the
+   page does, is what makes guessing slow. One attempt per address at a time, and only a short queue. */
+const JOIN_DELAY = Number(process.env.TWINE_JOIN_DELAY || 2000);
+const trying = new Set();
+let joinFree = 0;
+async function join(token, ip, body) {
+  const busy = trying.has(ip) || joinFree - Date.now() > 10 * JOIN_DELAY;
+  if (busy || boards.fails.full(ip) || boards.allFails.full('all')) return { status: 429, error: 'rate_limited' };
+  trying.add(ip);
+  joinFree = Math.max(Date.now(), joinFree) + JOIN_DELAY;
+  try {
+    await new Promise(r => setTimeout(r, joinFree - Date.now()));
+    return boards.join(token, ip, body.icons, body.name, body.c);
+  } finally {
+    trying.delete(ip);
+  }
+}
+
+async function api(req, res, url, body) {
+  const token = tokenOf(req) || crypto.randomBytes(32).toString('base64url'),
+    ip = clientIp(req),
+    m = req.method;
+  const [what, id, sub, iid] = url.pathname.slice(5).split('/');
+  let out = { status: 404, error: 'not_found' };
+  if (what === 'me' && m === 'GET') out = { status: 200, admin: boards.isAdmin(token), boards: boards.list(token) };
+  else if (what === 'admin' && m === 'POST') out = boards.setAdmin(token, ip, String(body.password || ''));
+  else if (what === 'admin' && m === 'DELETE') out = boards.setAdmin(token, ip, null);
+  else if (what === 'join' && m === 'POST') out = await join(token, ip, body);
+  else if (what === 'join' && m === 'GET') out = boards.joinState(url.searchParams.get('b'), token);
+  else if (what === 'join' && m === 'DELETE') out = boards.cancelJoin(url.searchParams.get('b'), token);
+  else if (what === 'import' && m === 'POST') out = boards.import(token, ip, body);
+  else if (what === 'boards' && !id && m === 'POST') out = boards.create(token, ip);
+  else if (what === 'boards' && sub === 'export' && m === 'GET') out = boards.export(id, token);
+  else if (what === 'boards' && id && !sub && m === 'DELETE') out = boards.remove(id, token);
+  else if (what === 'boards' && sub === 'seat' && m === 'POST') out = boards.claim(id, token, body.seat);
+  else if (what === 'boards' && sub === 'seat' && m === 'GET') out = boards.names(id, token);
+  else if (what === 'boards' && sub === 'seen' && m === 'POST') out = boards.seen(id, token);
+  else if (what === 'boards' && sub === 'invites' && !iid && m === 'POST') out = boards.invite(id, token, body.seat);
+  else if (what === 'boards' && sub === 'invites' && iid && m === 'POST')
+    out = boards.answer(id, token, iid, body.accept === true);
+  else if (what === 'boards' && sub === 'invites' && iid && m === 'DELETE') out = boards.answer(id, token, iid, null);
+  const { status, ...json } = out;
+  res.writeHead(status, {
+    'content-type': 'application/json',
+    'cache-control': 'no-store',
+    'set-cookie': cookie(req, token)
   });
-  req.on('end', () => {
-    let out;
-    try {
-      out = sessions.create(clientIp(req), String(JSON.parse(body || '{}').password || ''));
-    } catch (e) {
-      console.error(e);
-      out = { status: 400, error: 'failed' };
-    }
-    const { status, ...json } = out;
-    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    res.end(JSON.stringify(json));
-  });
+  res.end(JSON.stringify(json));
 }
 
 const TYPES = {
@@ -66,13 +97,51 @@ const TYPES = {
   '.png': 'image/png'
 };
 
+// the request target comes from a stranger and need not be a URL
+const urlOf = req => {
+  try {
+    return new URL(req.url, 'http://x');
+  } catch (e) {
+    return null;
+  }
+};
+
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url, 'http://x');
+  const url = urlOf(req);
+  if (!url) {
+    res.writeHead(400);
+    return res.end();
+  }
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'text/plain' });
     return res.end('ok');
   }
-  if (sessions && url.pathname === '/api/sessions' && req.method === 'POST') return createSession(req, res);
+  if (url.pathname.startsWith('/api/')) {
+    if (!sameOrigin(req)) {
+      res.writeHead(403);
+      return res.end();
+    }
+    const max = url.pathname === '/api/import' ? 20e6 : 4096,
+      chunks = [];
+    let size = 0;
+    req.on('data', c => {
+      chunks.push(c);
+      if ((size += c.length) > max) req.destroy();
+    });
+    return req.on('end', () => {
+      const bad = e => {
+        console.error(e);
+        if (!res.headersSent) res.writeHead(400);
+        res.end();
+      };
+      try {
+        const body = JSON.parse(Buffer.concat(chunks).toString() || '{}');
+        api(req, res, url, body && typeof body === 'object' ? body : {}).catch(bad);
+      } catch (e) {
+        bad(e);
+      }
+    });
+  }
   let rel;
   try {
     rel = decodeURIComponent(url.pathname);
@@ -86,7 +155,7 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
   if (url.pathname === '/' || url.pathname.endsWith('/')) file = path.join(file, 'index.html');
-  if (sessions && url.pathname === '/' && !url.searchParams.has('s') && !url.searchParams.has('k'))
+  if (url.pathname === '/' && !(url.searchParams.has('b') && url.searchParams.has('frame')))
     file = path.join(CLIENT, 'start.html');
   fs.readFile(file, (err, buf) => {
     if (err) {
@@ -103,28 +172,20 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const store = new Store(path.join(DATA, 'twine.json'));
-const hub = new Hub(store);
 const wss = new WebSocketServer({ noServer: true, maxPayload: 512 * 1024 });
-
 server.on('upgrade', (req, socket, head) => {
-  const url = new URL(req.url, 'http://x');
-  if (url.pathname !== '/ws') {
-    socket.destroy();
-    return;
-  }
+  const url = urlOf(req);
+  if (!url || url.pathname !== '/ws' || !sameOrigin(req)) return socket.destroy();
   wss.handleUpgrade(req, socket, head, ws => {
-    const k = url.searchParams.get('k') || '';
-    if (keyOk(k)) return hub.attach(ws);
-    if (sessions && k && sessions.attach(k, ws)) return;
-    ws.close(4001, 'invalid key');
+    // invalid or oversized frames: ws closes the connection itself, but without a listener the error is fatal
+    ws.on('error', () => {});
+    boards.attach(url.searchParams.get('b'), tokenOf(req), ws);
   });
 });
 
 function shutdown() {
   try {
-    store.persist();
-    if (sessions) sessions.persistAll();
+    boards.persistAll();
   } catch (e) {
     console.error(e);
   }
@@ -135,6 +196,4 @@ process.on('SIGTERM', shutdown);
 
 server.listen(PORT, HOST, () => {
   console.log(`Twine läuft auf http://${HOST}:${PORT}`);
-  console.log(`Einladungslink: http://${HOST}:${PORT}/?k=${KEY}`);
-  console.log('Über einen Tunnel ersetzt du nur den Host-Teil, ?k=… bleibt gleich.');
 });

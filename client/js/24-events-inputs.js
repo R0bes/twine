@@ -74,15 +74,6 @@ document.addEventListener('change', e => {
     commitField(t);
     return;
   }
-  if (t.dataset.pn || t.dataset.pc) {
-    const np = clone(people);
-    if (t.dataset.pn) np[t.dataset.pn].n = t.value.trim() || (t.dataset.pn === 'a' ? 'Person A' : 'Person B');
-    if (t.dataset.pc && okColor(t.value)) {
-      if (isGrey(t.value)) return toast('Grau gehört der App');
-      np[t.dataset.pc].c = t.value;
-    }
-    w(db.doc('meta/people').set(np));
-  }
 });
 document.addEventListener('input', e => {
   {
@@ -252,10 +243,7 @@ document.addEventListener('keydown', e => {
     render();
     return;
   }
-  if (
-    ((t.classList && t.classList.contains('pin')) || (t.classList && t.classList.contains('bren'))) &&
-    e.key === 'Enter'
-  ) {
+  if (t.classList && t.classList.contains('pin') && e.key === 'Enter') {
     t.blur();
     return;
   }
@@ -308,7 +296,6 @@ document.addEventListener('keydown', e => {
       render();
     }
     $('#pop').hidden = true;
-    $('#cfg').hidden = true;
     return;
   }
   if ((e.key === 'Delete' || e.key === 'Backspace') && sel) {
@@ -330,16 +317,3 @@ document.addEventListener('keydown', e => {
 new ResizeObserver(relayoutSoon).observe($('#flow'));
 addEventListener('resize', relayoutSoon);
 setInterval(relayoutSoon, 60000);
-
-document.addEventListener('focusout', e => {
-  const t = e.target;
-  if (!t.classList || !t.classList.contains('bren')) return;
-  const id = t.dataset.bren,
-    v = t.value.trim();
-  renaming = null;
-  if (boards.some(x => x.id === id && (x.title || '') !== v)) {
-    boards = boards.map(x => (x.id === id ? { ...x, title: v } : x));
-    w(db.doc('boards/' + id).update({ title: v }));
-  }
-  setTimeout(renderTop);
-});

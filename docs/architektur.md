@@ -1,38 +1,41 @@
 # Architektur
 
 ```
-Browser A ─┐                         ┌─ data/twine.json   (alle Dokumente)
-           ├── WebSocket /ws?k=… ── server ─┤
-Browser B ─┘   HTTP: client/*            └─ data/invite-key  (Zugangsschlüssel)
+Browser A ─┐                              ┌─ data/boards/<kind>/<id>.json         (Inhalt)
+           ├── WebSocket /ws?b=<id> ── server ─┤
+Browser B ─┘   HTTP: client/*, /api/*         └─ data/boards/<kind>/<id>.access.json  (Plätze, Einladungen)
 ```
 
 ## Server (`server/`)
 
 | Datei | Aufgabe |
 |---|---|
-| `index.js` | HTTP (statische Auslieferung von `client/`), WebSocket-Upgrade, Zugangsschlüssel |
-| `store.js` | Dokumentspeicher: Pfad → JSON-Objekt, Abfragen, verzögertes atomares Schreiben nach `data/twine.json` |
-| `hub.js` | Protokoll: Abonnements, Schreibvorgänge, Präsenz |
+| `index.js` | HTTP (`client/` und JSON-API), Browser-Cookie, WebSocket-Upgrade |
+| `boards.js` | Boards, Plätze, Einladungen, Admin, Kontingente, Ablauf |
+| `store.js` | Dokumentspeicher eines Boards: Pfad → JSON-Objekt, verzögertes atomares Schreiben |
+| `hub.js` | Protokoll eines Boards: Abonnements, Schreibvorgänge, Präsenz |
+| `migrate.js` | einmalige Übernahme von `twine.json` und `sessions/` aus der Zeit vor dem Umbau |
 
 Einzige Abhängigkeit: `ws`. Konfiguration über Umgebungsvariablen; `make` liest sie aus einer lokalen `.env` (Vorlage `.env.example`):
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
 | `PORT` | `8787` | Port |
-| `HOST` | `127.0.0.1` | Adresse (über den Tunnel erreichbar, nicht direkt aus dem Netz) |
+| `HOST` | `127.0.0.1` | Adresse |
 | `TWINE_DATA` | `./data` | Datenverzeichnis |
-| `TWINE_KEY` | zufällig, in `data/invite-key` | Zugangsschlüssel für den Einladungslink |
+| `TWINE_ADMIN` | leer | Admin-Passwort für dauerhafte Boards |
+| `TWINE_TRUST_PROXY` | aus | `1` hinter einem Reverse Proxy (Client-IP, `Secure`-Cookie) |
+| `TWINE_TTL_DAYS`, `TWINE_MAX_MB`, `TWINE_MAX_BOARDS`, `TWINE_CREATE_PER_HOUR` | 7, 2, 200, 10 | Grenzen für kleine Boards |
 
-### Dokumente
+### Dokumente eines Boards
 
 | Pfad | Inhalt |
 |---|---|
-| `boards/<id>` | `{ title, date, ts }` |
+| `boards/<id>` | `{ title, date, ts, prop? }` – `prop:{title,by}` ist ein Titelvorschlag, den die andere Person noch bestätigen muss |
 | `items/<id>` | Karte, Referenz, Markierung, Kommentar – mit `bid` (Board) |
-| `meta/people` | `{ a:{n,c,cl}, b:{n,c,cl} }` – Namen, Farben, vergeben ja/nein |
-| `meta/theme` | `{ acc, neu }` – Akzent- und Grundton |
+| `meta/people` | `{ a:{n,c,t}, b:{n,c,t} }` – Name, Farbe, Zeitpunkt der letzten Änderung |
 
-`update` führt verschachtelte Objekte zusammen (z. B. `acc`), alles andere wird ersetzt.
+Andere Pfade lehnt der Server ab. `update` führt verschachtelte Objekte zusammen (z. B. `acc`), alles andere wird ersetzt.
 
 ### Protokoll
 
@@ -48,6 +51,7 @@ Server → Client
   { t:'snap', id, path, data }          Dokument (data null = gelöscht)
   { t:'snap', id, docs:[{id,data}] }    Abfrageergebnis
   { t:'ack',  id, ok, error? }
+  { t:'seat', seat, kind, seats, invites, joined }   eigener Platz und eigene Einladungen
   { t:'peers', peers:[{id,presence}] }
 ```
 
@@ -55,14 +59,18 @@ Jede Änderung schickt allen betroffenen Abonnements den neuen Stand. Bei zwei P
 
 ## Client (`client/`)
 
-Statische Dateien, kein Build-Schritt. `index.html` lädt die Stylesheets und Skripte in fester Reihenfolge; die Skripte teilen sich einen gemeinsamen Gültigkeitsbereich.
+Statische Dateien, kein Build-Schritt. Unter `/` liegt immer `start.html`: die Startseite und zugleich die Hülle um das Board. Ein Board (`/?b=<id>`) lädt als `index.html` in einem same-origin Frame (`/?frame&b=<id>`) darin und wird erst gezeigt, wenn es fertig ist. Logo-Kopf und Visitenkarte (`js/00-card.js`) gehören der Hülle und überleben so den Wechsel; das Board spricht sie über `parent.TwineShell` an.
+
+`index.html` lädt die Stylesheets und Skripte in fester Reihenfolge; die Skripte teilen sich einen gemeinsamen Gültigkeitsbereich.
 
 | Datei | Aufgabe |
 |---|---|
+| `js/00-card` | Visitenkarte, ein Element mit vier Formen (nur in der Hülle geladen) |
+| `js/00-colors` | alle Farbwerte, Profil des Browsers, Einladungs-Icons |
 | `js/net.js` | Verbindung zum Server: Dokument-API (`doc`, `collection().where().orderBy()`, `onSnapshot`, `set/update/delete`), Präsenz, Download |
 | `01-icons` | Icon-Pfade |
-| `02-helpers` | kleine Hilfsfunktionen, Farben, Arten (`KINDS`, `FLAGS`), Theme |
-| `03-state` | gemeinsamer Zustand (Auswahl, Ansicht, Personen) und Login-Dialog |
+| `02-helpers` | kleine Hilfsfunktionen, Farben, Arten (`KINDS`, `FLAGS`) |
+| `03-state` | gemeinsamer Zustand (Auswahl, Ansicht, Personen) |
 | `04-local-fallback-store` | Speicher im Browser, wenn kein Server erreichbar ist (Vorschau) |
 | `05-data-model` | Normalisierung geladener Daten |
 | `06-writes-undo-redo` | Schreiben, Transaktionen, Undo/Redo, kaskadierendes Löschen |
@@ -77,15 +85,15 @@ Statische Dateien, kein Build-Schritt. `index.html` lädt die Stylesheets und Sk
 | `16-render-all` | Gesamtaufbau, Datums- und Uhrzeit-Picker |
 | `17-view` | Zoom, Verschieben, Sichtbereich |
 | `18-actions` | Anlegen, Live-Einträge, Antworten |
-| `19-json-export-import` | Export/Import |
 | `20…24-events-*` | Klicks, Zeichenfläche, Ziehen, Textauswahl, Eingaben |
-| `25-boards-and-data` | Boards laden, Start |
+| `25-boards-and-data` | Board laden, Start |
+| `26-seats` | Einladen, Bestätigen, Platzwahl für Admins |
 
 CSS liegt in `client/css/` in Kaskadenreihenfolge (Basis → Leisten → Karten → Zustände).
 
 ## Zugang
 
-Wer den Einladungslink `…/?k=<schlüssel>` öffnet, bekommt Zugang; der Schlüssel wird im Browser gespeichert und aus der Adresszeile entfernt. Beim ersten Besuch wählt man Namen und eine Farbe, die die andere Person noch nicht hat. Ohne gültigen Schlüssel wird die Verbindung abgelehnt.
+Jeder Browser bekommt ein langes Zufallstoken als `HttpOnly`-Cookie; der Server speichert nur Hashes. Ein Board hat zwei Plätze (`a` = hat es angelegt, `b`), ein Platz kann mehrere Browser haben. Neue Browser kommen über eine einmalige Icon-Einladung dazu: 5 Icons, je eines aus jeder Spalte eines 5×5-Rasters, 3 Minuten gültig, die einladende Person bestätigt. Das Prüfen eines Codes dauert serverseitig 2 Sekunden, Versuche laufen nacheinander. Entsperrte Admins sehen alle dauerhaften Boards und können dort einen Platz einnehmen.
 
 ## Nächste Schritte
 

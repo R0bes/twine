@@ -6,113 +6,599 @@
 <title>Twine</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M4 26C12 26 20 6 28 6' stroke='%237048e8'/%3E%3Cpath d='M4 6C12 6 20 26 28 26' stroke='%231c7ed6'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/card.css">
 <style>
   /* same tokens as css/01-base.css */
-  :root { color-scheme: light dark; --bg: light-dark(#ecedef, #141517); --card: light-dark(#fff, #1e2024); --ink: light-dark(#121316, #eceef2); --mute: light-dark(#71747c, #8d9098); --line: light-dark(#dcdee3, #30333a); --acc: #ff4f00; --tone: color-mix(in srgb, var(--ink) 75%, var(--mute)); }
-  body { font: 15px/1.5 Geist, system-ui, sans-serif; color: var(--ink); display: grid; justify-items: center; align-content: start; padding-top: 180px; min-height: 100vh; min-height: 100dvh; margin: 0; background: var(--bg) radial-gradient(color-mix(in srgb, var(--mute) 25%, transparent) 1.2px, transparent 1.3px) 0 0 / 24px 24px; }
-  main { display: flex; flex-direction: column; align-items: center; width: min(340px, calc(100vw - 32px)); box-sizing: border-box; padding: 26px; border-radius: 22px; background: var(--card); box-shadow: 0 10px 40px #0003; }
-  #brand { position: absolute; top: 80px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 14px; height: 64px; font-size: 46px; font-weight: 600; color: var(--acc); }
+  :root { color-scheme: light dark; --bg: light-dark(#ecedef, #141517); --card: light-dark(#fff, #1e2024); --ink: light-dark(#121316, #eceef2); --mute: light-dark(#71747c, #8d9098); --line: light-dark(#dcdee3, #30333a); --acc: #ff4f00; --tone: color-mix(in srgb, var(--ink) 75%, var(--mute)); --pc: var(--acc); }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 Figtree, system-ui, sans-serif; color: var(--ink); display: grid; justify-items: center; align-content: start; padding: 215px 0 70px; min-height: 100vh; min-height: 100dvh; box-sizing: border-box; margin: 0; background: var(--bg) radial-gradient(color-mix(in srgb, var(--mute) 25%, transparent) 1.2px, transparent 1.3px) 0 0 / 24px 24px; }
+  main { width: min(360px, calc((100vw - 32px) / 1.1)); box-sizing: border-box; padding: 10px; border-radius: 22px; background: var(--card); box-shadow: 0 10px 40px #0003; zoom: 1.1; }
+  #head { position: absolute; top: 80px; left: max(16px, calc(50% - 370px)); display: flex; align-items: center; height: 64px; width: max-content; }
+  @media (max-width: 640px) { #head { left: 50%; translate: -50% 0; } }
+  #brand { display: flex; align-items: center; gap: 14px; height: 64px; font-size: 46px; font-weight: 600; color: var(--acc); }
+  #pv { width: 0; height: 64px; overflow: hidden; opacity: 0; transition: width .4s cubic-bezier(.4, 0, .2, 1), opacity .3s; }
+  #pv.on { opacity: 1; }
+  #pv.strike span { text-decoration: line-through; text-decoration-thickness: 5px; }
+  #pv span { display: block; width: max-content; max-width: min(680px, 48vw); box-sizing: border-box; padding: 0 12px 0 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 62px/63px Figtree, system-ui, sans-serif; color: var(--arm-me, var(--acc)); }
+  #pv span::before { content: '–'; display: inline-block; display: inline-block; margin: 0 25px; font-weight: 500; font-size: 48px; color: var(--acc); vertical-align: 5px; }
+  @media (max-width: 640px) { #pv { display: none; } }
+  main { transition: opacity .25s; }
+  main.leaving { opacity: 0; }
+  main.back { animation: back .5s ease; }
+  #board { position: fixed; z-index: 50; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; }
+  #board.ready { opacity: 1; pointer-events: auto; }
+  body.inboard { overflow: hidden; }
+  body.inboard #lockbox, body.shown #head { visibility: hidden; }
+  .coding #list { opacity: .35; pointer-events: none; }
+  #list { transition: opacity .25s; }
+  @keyframes back { from { opacity: 0; } }
   #brand svg { width: 64px; height: 64px; }
-  .note { margin: .5rem 0 0; font-size: .75rem; opacity: .55; }
-  p { opacity: .75; }
-  button, input { font: inherit; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--tone); box-sizing: border-box; height: 2.75rem; }
-  button { cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
-  form { width: 100%; }
-  .row { display: flex; gap: .5rem; }
-  #new { flex: 1; background: var(--acc); border-color: var(--acc); color: #fff; }
-  #lock { width: 2.75rem; display: grid; place-items: center; padding: 0; }
-  #lock:hover, #lock[aria-pressed=true] { color: var(--acc); border-color: var(--acc); }
-  #lock[aria-pressed=true] { background: color-mix(in srgb, var(--acc) 11%, transparent); }
-  #lock svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  #shackle { transition: transform .25s; transform-origin: 17px 11px; transform: rotate(32deg); }
-  [aria-pressed=true] #shackle { transform: none; }
-  #pwbox { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .25s, visibility .25s; }
-  #pwbox > div { overflow: hidden; }
-  .open #pwbox { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .25s; }
-  .note span { display: flex; align-items: center; gap: .4rem; }
-  .note svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .note .ico { width: 15px; height: 15px; }
-  .note .ico .big { stroke-width: 3; opacity: .25; transition: opacity .2s; }
-  .note .ico .on { stroke-width: 3; }
-  .open .note .ico .big { opacity: 1; }
-  .note .inf { width: 19px; height: 10px; display: none; }
-  .open .note .inf { display: block; }
-  .open .note .temp { display: none; }
-  main:not(:has(form.open)) li.keep, main:not(:has(form.open)) #recent:not(:has(li:not(.keep))) { display: none; }
-  #pw { width: 100%; margin-top: .5rem; padding: 0 .9rem; outline: none; }
-  #pw:focus { border-color: var(--acc); }
-  .note { display: flex; justify-content: center; gap: 1.2rem; margin: .7rem 0 0; font-size: .75rem; opacity: .55; }
+  button, input { font: inherit; border-radius: 12px; border: 1px solid transparent; background: transparent; color: var(--tone); box-sizing: border-box; outline: none; }
+  button { cursor: pointer; transition: background .2s, color .2s, border-color .2s, opacity .2s; }
+
+  /* logo: the arm from top left to bottom right carries on as the underline of the name, in the user's colour;
+     the other arm is orange until the second person is there */
+  #brand path { transition: stroke 0.35s; }
+  #brand path:first-child { stroke: var(--arm-other, #ff4f00); }
+  #brand path:last-child { stroke: var(--arm-me, #ff4f00); }
+  #brand span { position: relative; align-self: stretch; display: flex; align-items: center; padding-bottom: 13px; box-sizing: border-box; }
+  #brand span::after { content: ''; position: absolute; left: -22px; right: -18px; top: 48.8px; height: 6.4px; border-radius: 99px; background: var(--arm-me, #ff4f00); transition: background 0.35s; }
+  
+  svg.i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* list: size and lifetime left of the title, actions appear on the right while the row is hovered */
+  .line { display: flex; align-items: center; min-height: 2.75rem; border-radius: 12px; transition: background .2s; padding: 0 6px; }
+  .line:hover, .line:focus-within { background: color-mix(in srgb, var(--acc) 6%, transparent); }
+  .line .open { flex: 1; min-width: 0; align-self: stretch; padding: 0 10px; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .line:hover .open, .line .open:focus-visible { color: var(--acc); }
+  .sep { height: 1px; margin: 5px 12px; background: var(--line); opacity: .7; }
+  .meta, .acts { display: flex; flex: none; }
+  .meta .slot, .acts button { height: 2rem; display: grid; place-items: center; padding: 0; border-radius: 9px; border: 0; }
+  .meta .slot { width: 1.6rem; }
+  .acts button { width: 2rem; }
+  .meta svg.i, .acts svg.i { width: 16px; height: 16px; }
+  .meta { opacity: .5; transition: color .2s, opacity .2s; }
+  .line:hover .meta { color: var(--acc); opacity: .75; }
+  .meta .off { opacity: .25; }
+  .acts { opacity: 0; transform: translateX(4px); pointer-events: none; transition: opacity .22s ease, transform .22s ease; }
+  .acts button { opacity: .5; }
+  .acts button:hover, .acts button:focus-visible { opacity: 1; color: var(--acc); background: color-mix(in srgb, var(--acc) 10%, transparent); }
+  .acts button.del:hover, .acts button.warn { color: #e03131; background: #e0313115; opacity: 1; }
+  .line:hover .acts, .line:has(.acts :focus-visible) .acts { opacity: 1; transform: none; pointer-events: auto; }
+  @media (hover: none) { .acts { opacity: 1; transform: none; pointer-events: auto; } }
+  /* the code slots: small rings in the colours of the icon columns; while the grid is open, each stands over its column */
+  #join { display: flex; align-items: center; gap: 9px; transition: gap .3s, margin .3s, padding .3s; }
+  #join i { --col: #e03131; position: relative; width: 9px; height: 9px; flex: none; box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 0; border: 1.5px solid color-mix(in srgb, var(--col) 45%, transparent); transition: width .3s, height .3s, margin .3s, font-size .3s, background .25s, border-color .25s; }
+  #join i:nth-child(2) { --col: #e8a800; }
+  #join i:nth-child(3) { --col: #2f9e44; }
+  #join i:nth-child(4) { --col: #1c7ed6; }
+  #join i:nth-child(5) { --col: var(--ink); }
+  #join:hover i { border-color: color-mix(in srgb, var(--col) 85%, transparent); }
+  .coding #join { overflow: visible; gap: 8px; padding: 0; margin-left: calc((100% - 272px) / 2 - 3.2rem); }
+  .coding #join i { width: 40px; height: 40px; margin: 0 4px; font-size: 22px; border-style: dashed; }
+  .coding #join:hover i { border-color: color-mix(in srgb, var(--col) 45%, transparent); }
+  .coding #join i:not(.on)::before { content: '?'; font-size: 18px; font-weight: 500; color: color-mix(in srgb, var(--col) 55%, transparent); }
+  .coding #join i.on { border-style: solid; border-color: var(--acc); background: var(--card); }
+  .coding .line.first { background: transparent; }
+
+  .go { width: 2.75rem; height: 2.75rem; flex: none; display: grid; place-items: center; padding: 0; border: 0; color: var(--pc); opacity: .7; }
+  .go svg.i { width: 27px; height: 27px; transition: transform .2s; }
+  .go:hover:enabled, .go:focus-visible { opacity: 1; }
+  .go:hover:enabled svg.i, .go:focus-visible svg.i { transform: translateX(var(--nudge, 3px)); }
+  .go:disabled { opacity: .25; cursor: default; }
+
+
+  #pad { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .38s cubic-bezier(.4, 0, .2, 1), opacity .25s; }
+  .coding #pad { grid-template-rows: 1fr; opacity: 1; }
+  #padin { min-height: 0; overflow: hidden; }
+  #grid { padding: 6px 4px 0; }
+  #padin .sep { margin-top: 2px; }
+  #grid { display: grid; grid-template-columns: repeat(5, 48px); justify-content: center; gap: 8px; }
+  #grid button { aspect-ratio: 1; min-width: 0; padding: 0; font-size: 25px; border-radius: 50%; border: 0; background: color-mix(in srgb, var(--mute) 8%, transparent); box-shadow: inset 0 0 0 1.5px transparent; transition: background .2s, box-shadow .2s, scale .15s; }
+  #grid button:hover, #grid button:focus-visible { background: color-mix(in srgb, var(--acc) 16%, transparent); scale: 1.12; }
+  #grid button.on { background: color-mix(in srgb, var(--acc) 8%, transparent); box-shadow: inset 0 0 0 1.5px var(--acc); }
+  #grid { transition: opacity .25s; }
+  .checking #grid { opacity: .2; pointer-events: none; }
+  #join.ok i { border-color: #2f9e44 !important; background: #2f9e4418 !important; }
+  #join.bad i { border-color: #e03131 !important; background: #e0313130 !important; }
+  /* while the code is checked, a band in each column's colour runs once around its slot */
+  @property --run { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  .checking #join i.on { border-color: color-mix(in srgb, var(--col) 18%, transparent); }
+  .checking #join i.on::after, #join.ok i::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; pointer-events: none; background: conic-gradient(var(--col) var(--run), transparent 0); mask: radial-gradient(closest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); animation: run 2s cubic-bezier(.45, .05, .35, 1) forwards; }
+  #join.ok i::after { background: #2f9e44; animation: none; }
+  #join.ok.bad i::after { display: none; }
+  @keyframes run { to { --run: 360deg; } }
+  /* waiting to be let in: the card shrinks to the five icons and a way out */
+  main { transition: opacity .25s, width .4s cubic-bezier(.4, 0, .2, 1); }
+  #rest { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .4s cubic-bezier(.4, 0, .2, 1), opacity .25s; }
+  #restin { min-height: 0; overflow: hidden; }
+  main.pending { width: min(302px, calc((100vw - 32px) / 1.1)); }
+  .pending #rest { grid-template-rows: 0fr; opacity: 0; }
+  .pending .first .meta, .pending #new-acts { display: none; }
+  .coding.pending #join { flex: none; gap: 6px; margin-left: 0; }
+  .coding.pending #join i { margin: 0; }
+  #cancel { display: none; width: 36px; height: 36px; flex: none; margin-left: auto; place-items: center; padding: 0; border: 0; color: var(--mute); }
+  #cancel:hover, #cancel:focus-visible { color: var(--acc); background: color-mix(in srgb, var(--acc) 10%, transparent); }
+  .pending #cancel { display: grid; }
+  #join.bad { animation: shake .45s; }
+  @keyframes shake { 20% { translate: -7px 0; } 40% { translate: 6px 0; } 60% { translate: -4px 0; } 80% { translate: 2px 0; } }
+  .coding #new-acts { display: none; }
+  .first .meta { transition: opacity .2s; }
+  .coding .first .meta { opacity: 0; }
+
+  #lockbox { position: fixed; left: 12px; bottom: 12px; display: flex; align-items: center; width: 36px; height: 36px; border-radius: 18px; overflow: hidden; transition: width .35s cubic-bezier(.3, .7, .2, 1), background .2s; }
+  #lockbox:hover, #lockbox.typing { background: color-mix(in srgb, var(--mute) 16%, transparent); }
+  #lockbox.typing { width: min(250px, calc(100vw - 24px)); }
+  #lock { width: 36px; height: 36px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; color: var(--mute); opacity: .6; }
+  #lockbox:hover #lock, #lockbox.typing #lock, #lock:focus-visible, #lock[aria-pressed=true] { color: var(--acc); opacity: 1; }
+  #shackle { transition: transform .3s; transform-origin: 17px 11px; }
+  [aria-pressed=true] #shackle { transform: rotate(32deg); }
+  #field { position: relative; flex: 1; min-width: 0; height: 26px; margin: 0 16px 0 4px; border-bottom: 1px solid var(--acc); visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s; }
+  .typing #field { visibility: visible; opacity: 1; transition: opacity .25s .1s; }
+  #pw { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; border-radius: 0; opacity: 0; cursor: text; }
+  #stars { position: absolute; inset: 0; display: flex; align-items: center; overflow: hidden; pointer-events: none; color: var(--acc); font-size: 20px; letter-spacing: 3px; line-height: 1; white-space: pre; }
+  #stars span { padding-top: 6px; }
+  #field:focus-within #stars::after { content: ''; flex: none; width: 1px; height: 16px; background: var(--acc); animation: blink 1.1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* the same error pill as on the board (#toast.alert); a popover, so it is above open dialogs */
+  #toast { position: fixed; inset: auto auto 20px 50%; margin: 0; transform: translateX(-50%); align-items: center; gap: 8px; width: max-content; max-width: 90vw; box-sizing: border-box; padding: 8px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; background: #fff0f0; color: #c92a2a; border: 1px solid #ff8787; box-shadow: 0 0 0 3px rgba(250, 82, 82, .18); overflow: visible; }
+  #toast:popover-open { display: flex; }
+  #toast svg.i { width: 18px; height: 18px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-  #msg { color: #e03131; font-size: .8rem; }
-  #msg:not(:empty), #recent { margin-top: 14px; }
-  #recent { font-size: .8rem; color: var(--tone); }
-  ul { padding-left: 1.2rem; }
-  a { color: inherit; }
 </style>
 </head>
 <body>
-<div id="brand"><svg viewBox="0 0 32 32" fill="none" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M4 26C12 26 20 6 28 6" stroke="#7048e8"/><path d="M4 6C12 6 20 26 28 26" stroke="#1c7ed6"/></svg><span>Twine</span></div>
-<main>
-  <form>
-    <div class="row">
-      <button id="new">Neue Session</button>
-      <button id="lock" type="button" aria-pressed="false" aria-label="Feste Session" title="Feste Session">
-        <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path id="shackle" d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-      </button>
-    </div>
-    <div id="pwbox"><div><input id="pw" type="password" placeholder="Admin-Passwort" aria-label="Admin-Passwort"></div></div>
-    <p class="note">
-      <span title="Größe"><svg class="ico" viewBox="0 0 24 24"><path class="on" d="M5 20v-4"/><path class="big" d="M12 20v-10"/><path class="big" d="M19 20V4"/></svg><span id="size">2 MB</span></span>
-      <span id="ttl" title="Wird nach 7 Tagen ohne Besuch gelöscht"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="temp">7 d</span><svg class="inf" viewBox="0 0 32 16" aria-label="unbegrenzt"><path d="M16 8C12 2 4 1 4 8s8 6 12 0 12-7 12 0-8 6-12 0z"/></svg></span>
-    </p>
-  </form>
-  <div id="msg" role="alert"></div>
-  <div id="recent" hidden><b>In diesem Browser angelegt</b><ul></ul></div>
+<div id="head"><div id="brand"><svg viewBox="0 0 32 32" fill="none" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M4 26C12 26 20 6 28 6" stroke="#7048e8"/><path d="M4 6C12 6 20 26 28 26" stroke="#1c7ed6"/></svg><span>Twine</span></div><div id="pv"><span></span></div></div>
+<main hidden>
+  <div class="line first">
+    <span class="meta"></span>
+    <button id="join" class="open" aria-label="Boardcode eingeben"><i></i><i></i><i></i><i></i><i></i></button>
+    <span class="acts" id="new-acts">
+      <button id="imp" aria-label="Importieren"><svg class="i" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg></button>
+      <button id="plus" aria-label="Neues Board"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    </span>
+    <button id="cancel" type="button" aria-label="Abbrechen" tabindex="-1"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <input type="file" id="impf" accept=".json,application/json" hidden>
+  </div>
+  <div id="rest"><div id="restin">
+  <div class="sep"></div>
+  <div id="pad" inert><div id="padin"><div id="grid"></div><div class="sep"></div></div></div>
+  <div id="list"></div>
+  </div></div>
 </main>
+<div id="lockbox">
+  <button id="lock" type="button" aria-pressed="false" aria-label="Admin">
+    <svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path id="shackle" d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+  </button>
+  <div id="field"><input id="pw" type="password" aria-label="Admin-Passwort" autocomplete="off"><div id="stars"><span></span></div></div>
+</div>
+<div id="prof" data-state="center" hidden></div>
+<div id="toast" popover="manual" role="alert"></div>
+<script src="js/00-colors.js"></script>
+<script src="js/00-card.js"></script>
 <script>
-  const LS = 'tw-sessions';
-  let list = [];
-  try { list = JSON.parse(localStorage.getItem(LS)) || []; } catch (e) {}
-  const msg = document.querySelector('#msg');
+  const $ = s => document.querySelector(s);
   const ERR = {
-    rate_limited: 'Zu viele Versuche. Probier es in einer Stunde nochmal.',
+    rate_limited: 'Zu viele Versuche. Probier es später nochmal.',
     wrong_password: 'Das Passwort stimmt nicht.',
-    full: 'Gerade sind alle Test-Sessions belegt.'
+    full: 'Gerade sind alle Test-Boards belegt.',
+    bad_file: 'Das ist kein Twine-Export.',
+    too_large: 'Zu groß für dieses Board.',
+    no_invite: 'Diese Einladung gibt es nicht (mehr).',
+    already_in: 'Du bist in diesem Board schon drin.',
+    declined: 'Die Einladung wurde abgelehnt oder ist abgelaufen.'
   };
-  for (const s of list) {
-    const li = document.createElement('li'), a = document.createElement('a');
-    a.href = '/?s=' + encodeURIComponent(s.key);
-    li.className = s.kind === 'keep' ? 'keep' : '';
-    a.textContent = new Date(s.at).toLocaleString('de') + (s.kind === 'keep' ? ' (fest)' : '');
-    li.append(a);
-    document.querySelector('#recent ul').append(li);
+  const icon = d => `<svg class="i" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+  let toastT;
+  function fail(e) {
+    const t = $('#toast');
+    t.innerHTML = icon('M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 001.7 3h16.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z') + '<span></span>';
+    t.lastChild.textContent = ERR[e] || 'Das hat nicht geklappt.';
+    // re-opening puts it on top of any dialog that was opened in the meantime
+    if (t.matches(':popover-open')) t.hidePopover();
+    t.showPopover();
+    clearTimeout(toastT);
+    toastT = setTimeout(() => t.hidePopover(), 4000);
   }
-  document.querySelector('#recent').hidden = !list.length;
-  async function create(password) {
-    msg.textContent = '';
-    try {
-      const r = await fetch('/api/sessions', { method: 'POST', body: JSON.stringify({ password }) });
-      const d = await r.json();
-      if (!r.ok) throw d.error;
-      try { localStorage.setItem(LS, JSON.stringify([{ key: d.key, kind: d.kind, at: Date.now() }, ...list].slice(0, 20))); } catch (e) {}
-      location.href = '/?s=' + d.key;
-    } catch (e) {
-      msg.textContent = ERR[e] || 'Das hat nicht geklappt.';
+  const run = async f => {
+    try { await f(); } catch (e) { fail(e); }
+  };
+  const meta = keep => keep
+    ? `<span class="slot">${icon('M5 20v-4M12 20v-10M19 20V4')}</span><span class="slot">${icon('M12 12C9 7.5 2 7 2 12s7 4.5 10 0 10-5 10 0-7 4.5-10 0z')}</span>`
+    : `<span class="slot"><svg class="i" viewBox="0 0 24 24"><path d="M5 20v-4"/><path class="off" d="M12 20v-10M19 20V4"/></svg></span><span class="slot"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>`;
+  let admin = false, leavingPage = false, frame = null;
+  function preview(text, strike = false) {
+    if (leavingPage) return;
+    $('#pv').classList.toggle('strike', strike);
+    const pv = $('#pv'), span = pv.firstElementChild;
+    if (text) span.textContent = text;
+    pv.classList.toggle('on', !!text);
+    pv.style.width = text ? span.offsetWidth + 'px' : '0';
+  }
+  /* A board opens inside this page. The header and the visiting card stay what they are; the board loads in a
+     frame behind them and is shown once its own header sits exactly where this one is. */
+  function openBoard(id, title, push = true) {
+    if (frame) return;
+    if (title !== undefined) {
+      preview(title || '…');
+      try { sessionStorage.setItem('tw-enter', title || ''); } catch (e) {}
     }
+    leavingPage = true;
+    if (push) history.pushState(null, '', '/?b=' + encodeURIComponent(id));
+    $('main').classList.remove('back');
+    $('main').classList.add('leaving');
+    document.body.classList.add('inboard');
+    frame = document.createElement('iframe');
+    frame.id = 'board';
+    frame.title = 'Board';
+    frame.allow = 'microphone; clipboard-read; clipboard-write; fullscreen';
+    frame.src = '/?frame&b=' + encodeURIComponent(id);
+    document.body.append(frame);
+    const mine = frame;
+    // a board that has something to ask first (or cannot load) is shown anyway
+    setTimeout(() => mine === frame && TwineShell.ready(), 4000);
   }
-  const form = document.querySelector('form'), lock = document.querySelector('#lock'), pw = document.querySelector('#pw');
-  const locked = () => form.classList.contains('open');
-  lock.onclick = () => {
-    const on = form.classList.toggle('open');
-    lock.setAttribute('aria-pressed', on);
-    pw.required = on;
-    msg.textContent = '';
-    document.querySelector('#size').textContent = on ? '50 MB' : '2 MB';
-    document.querySelector('#ttl').title = on ? 'Wird nie gelöscht' : 'Wird nach 7 Tagen ohne Besuch gelöscht';
-    if (on) pw.focus();
-    else pw.value = '';
+  function closeBoard(title) {
+    if (!frame) return;
+    const pv = $('#pv');
+    leavingPage = false;
+    pv.style.transition = 'none';
+    if (title !== null) preview(title || '…');
+    pv.offsetWidth;
+    pv.style.transition = '';
+    frame.remove();
+    frame = TwineShell.board = null;
+    card.watching = false;
+    card.timer(null);
+    document.body.classList.remove('inboard', 'shown');
+    card.reset(stored());
+    if (card.state !== 'pill') card.go('pill');
+    const main = $('main');
+    main.classList.remove('leaving', 'back');
+    main.hidden = false;
+    main.offsetWidth;
+    main.classList.add('back');
+    setCoding(false);
+    requestAnimationFrame(() => preview(''));
+    run(load);
+  }
+  window.TwineShell = {
+    board: null, // set by the board: what the card does while it is shown
+    ready() {
+      if (!frame || frame.classList.contains('ready')) return;
+      frame.classList.add('ready');
+      document.body.classList.add('shown');
+      $('main').hidden = true;
+      frame.contentWindow.focus();
+    },
+    leave(title) {
+      history.pushState(null, '', '/');
+      closeBoard(title);
+    }
   };
-  form.onsubmit = e => { e.preventDefault(); create(locked() ? pw.value : undefined); };
+  addEventListener('popstate', () => {
+    const id = new URLSearchParams(location.search).get('b');
+    if (!id) return closeBoard(null);
+    if (!frame && getProfile()) openBoard(id, undefined, false);
+  });
+  const JOIN_TITLE = 'Klopf, klopf';
+  $('main').addEventListener('pointerover', e => {
+    if (coding()) return preview(JOIN_TITLE);
+    const row = e.target.closest('.board');
+    if (row) return preview(row.querySelector('.open').textContent, !!e.target.closest('.del'));
+    preview(e.target.closest('#plus') ? 'Board'
+      : e.target.closest('#imp') ? 'Imboard'
+      : e.target.closest('.first, #pad') ? JOIN_TITLE : '');
+  });
+  $('main').addEventListener('pointerleave', () => preview(coding() ? JOIN_TITLE : ''));
+  async function load() {
+    const d = await api('GET', 'me');
+    admin = d.admin;
+    $('#lock').setAttribute('aria-pressed', admin);
+    $('.first .meta').innerHTML = meta(admin);
+    $('#list').replaceChildren(...d.boards.map(boardRow));
+    $('main').hidden = card.state === 'center' || !!frame?.classList.contains('ready');
+  }
+  function boardRow(b) {
+    const el = document.createElement('div');
+    el.className = 'line board';
+    el.innerHTML = `<span class="meta">${meta(b.kind === 'keep')}</span><button class="open"></button><span class="acts"></span>`;
+    const open = el.querySelector('.open');
+    open.dataset.id = b.id;
+    open.textContent = b.title || '…';
+    open.onclick = () => openBoard(b.id, b.title);
+    const act = (label, d, fn) => {
+      const x = document.createElement('button');
+      x.setAttribute('aria-label', label);
+      x.innerHTML = icon(d);
+      x.onclick = () => fn(x);
+      el.querySelector('.acts').append(x);
+      return x;
+    };
+    act('Exportieren', 'M12 4v11M7 10l5 5 5-5M5 20h14', () => run(async () => {
+      const data = await api('GET', `boards/${b.id}/export`);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: ((b.title || '').replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'board') + '.json' });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }));
+    act(b.seat === 'b' && !(admin && b.kind === 'keep') ? 'Verlassen' : 'Löschen', 'M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3', x => {
+      if (!x.classList.contains('warn')) {
+        x.classList.add('warn');
+        el.onmouseleave = () => x.classList.remove('warn');
+        return;
+      }
+      run(async () => { await api('DELETE', 'boards/' + b.id); await load(); });
+    }).classList.add('del');
+    return el;
+  }
+  $('#imp').onclick = () => $('#impf').click();
+  $('#impf').onchange = e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (f) run(async () => {
+      let data;
+      try { data = JSON.parse(await f.text()); } catch (x) { throw 'bad_file'; }
+      await api('POST', 'import', data);
+      await load();
+    });
+  };
+  const setArm = c => document.documentElement.style.setProperty('--arm-me', c);
+  const prof = $('#prof');
+  const card = TwineCard.create(prof, {
+    onColor: c => {
+      setArm(c);
+      if (frame) TwineShell.board?.color(c);
+    },
+    onOpen: () => (frame ? TwineShell.board?.open() : editProfile()),
+    onPlus: which => TwineShell.board?.plus(which),
+    ids: { dot: 'pdot', input: 'pn' }
+  });
+  TwineShell.card = card;
+  // on a board, Enter and Escape belong to the open card, whether or not the name field has the focus
+  addEventListener(
+    'keydown',
+    e => {
+      if (!frame || (card.state !== 'corner' && !prof.contains(e.target))) return;
+      e.stopPropagation();
+      TwineShell.board?.key(e);
+    },
+    true
+  );
+  let leavingCard = false;
+  const stored = () => {
+    const p = getProfile();
+    return p ? { name: p.n, color: p.c } : { name: '', color: PERSON_COLORS[Math.floor(Math.random() * 6)] };
+  };
+  function showProfile() {
+    prof.hidden = false;
+    card.go('pill', false);
+    card.data(stored());
+  }
+  function editProfile() {
+    if (card.moving || leavingCard) return;
+    const fresh = !getProfile();
+    if (fresh) {
+      prof.hidden = true;
+      card.go('center', false);
+      card.data(stored());
+      prof.hidden = false;
+      card.go('center', false);
+      $('main').hidden = true;
+      return card.input.focus();
+    }
+    $('main').hidden = true;
+    card.go('center');
+  }
+  // an open colour picker folds back into its ring first, then the card leaves
+  async function leave() {
+    leavingCard = true;
+    await card.collapse();
+    const gone = card.go('pill');
+    $('main').hidden = false;
+    $('main').animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], 620);
+    await gone;
+    leavingCard = false;
+  }
+  // Enter or a click next to the card confirms, as soon as there is at least one letter
+  function confirmProfile() {
+    if (card.moving || leavingCard || card.state !== 'center' || card.flying) return;
+    const n = card.input.value.trim();
+    if (!/\p{L}/u.test(n)) return card.input.focus();
+    setProfile(n, card.color);
+    const next = new URLSearchParams(location.search).get('next');
+    card.input.value = n;
+    setArm(card.color);
+    if (next) {
+      history.replaceState(null, '', '/?b=' + encodeURIComponent(next));
+      card.go('pill');
+      return openBoard(next, undefined, false);
+    }
+    leave();
+  }
+  addEventListener('keydown', e => {
+    if (card.state !== 'center' || card.moving || leavingCard) return;
+    if (e.key === 'Enter' && !e.target.closest('#lockbox')) {
+      e.preventDefault();
+      confirmProfile();
+    }
+    if (e.key === 'Escape' && getProfile()) {
+      card.reset(stored());
+      leave();
+    }
+  });
+  addEventListener('pointerdown', e => {
+    if (!e.target.closest('#prof, #lockbox')) confirmProfile();
+  });
+  $('#plus').onclick = () => run(async () => {
+    openBoard((await api('POST', 'boards', {})).id, 'Board');
+  });
+  // admin lock: the field slides out of the icon and unlocks as soon as the password is right
+  let tryT, tried;
+  function closeField() {
+    clearTimeout(tryT);
+    $('#lockbox').classList.remove('typing');
+    $('#pw').value = tried = '';
+    $('#stars span').textContent = '';
+    $('#pw').blur();
+  }
+  async function unlock(explicit) {
+    clearTimeout(tryT);
+    const password = $('#pw').value;
+    if (!password || (!explicit && password === tried)) return;
+    tried = password;
+    try {
+      await api('POST', 'admin', { password });
+    } catch (e) {
+      if (explicit || e !== 'wrong_password') fail(e);
+      return;
+    }
+    closeField();
+    run(load);
+  }
+  $('#lock').onclick = () => {
+    if (admin) return run(async () => { await api('DELETE', 'admin'); await load(); });
+    if ($('#lockbox').classList.contains('typing')) return closeField();
+    $('#lockbox').classList.add('typing');
+    // the field only becomes focusable once it is visible
+    requestAnimationFrame(() => $('#pw').focus());
+  };
+  $('#pw').oninput = () => {
+    $('#stars span').textContent = '*'.repeat($('#pw').value.length);
+    $('#stars').scrollLeft = 1e6;
+    clearTimeout(tryT);
+    tryT = setTimeout(() => unlock(false), 500);
+  };
+  $('#pw').onkeydown = e => {
+    if (e.key === 'Enter') unlock(true);
+    if (e.key === 'Escape') closeField();
+  };
+  document.addEventListener('pointerdown', e => {
+    if (!e.target.closest('#lockbox') && $('#lockbox').classList.contains('typing')) closeField();
+  });
+  // code entry: the icons take the place of the board list, the dots become the slots
+  // one slot per column of the grid: picking an icon fills (or replaces) the slot of its column
+  const COLUMNS = 5, noCode = () => Array(COLUMNS).fill(null);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let code = noCode(), waiting = null, busy = false, attempt = 0;
+  const coding = () => $('main').classList.contains('coding');
+  function drawCode() {
+    document.querySelectorAll('#join i').forEach((s, k) => {
+      s.classList.toggle('on', code[k] !== null);
+      s.textContent = code[k] === null ? '' : INVITE_ICONS[code[k]];
+    });
+    document.querySelectorAll('#grid button').forEach((b, i) => b.classList.toggle('on', code[i % COLUMNS] === i));
+  }
+  function resetCode() {
+    attempt++;
+    clearInterval(waiting);
+    waiting = null;
+    busy = false;
+    code = noCode();
+    $('#join').classList.remove('ok', 'bad');
+    $('main').classList.remove('checking', 'pending');
+    $('#rest').inert = false;
+    drawCode();
+  }
+  function setCoding(on) {
+    $('main').classList.toggle('coding', on);
+    $('#pad').inert = !on;
+    $('#list').inert = on;
+    preview(on ? JOIN_TITLE : '');
+    resetCode();
+  }
+  // red, a short shake, and back to five empty slots
+  async function wrong(id) {
+    $('#join').classList.add('bad');
+    await sleep(900);
+    if (id === attempt) resetCode();
+  }
+  // the fifth icon sends the code off by itself: the slots run full, then they are green or red
+  async function tryCode() {
+    const id = ++attempt, p = getProfile();
+    busy = true;
+    $('main').classList.add('checking');
+    const answer = api('POST', 'join', { icons: code, name: p.n, c: p.c }).then(d => ({ d }), e => ({ e }));
+    const [{ d, e }] = await Promise.all([answer, sleep(2000)]);
+    if (id !== attempt) {
+      // called off while it was on its way
+      if (d?.pending) api('DELETE', 'join?b=' + d.id).catch(() => {});
+      return;
+    }
+    $('main').classList.remove('checking');
+    if (e) {
+      if (e !== 'no_invite') fail(e);
+      return wrong(id);
+    }
+    $('#join').classList.add('ok');
+    const enter = () => {
+      // a browser that joins an occupied seat is another device of that person: it takes over their name and colour
+      if (d.device) sessionStorage.setItem('tw-adopt', d.id);
+      openBoard(d.id, '');
+    };
+    if (!d.pending) return enter();
+    waiting = setInterval(async () => {
+      const s = await api('GET', 'join?b=' + d.id).catch(() => null);
+      if (!s || s.state === 'pending' || id !== attempt) return;
+      clearInterval(waiting);
+      if (s.state === 'in') return enter();
+      fail('declined');
+      wrong(id);
+    }, 1500);
+    pendingBoard = d.id;
+    await sleep(500);
+    if (id !== attempt) return;
+    $('main').classList.add('pending');
+    $('#rest').inert = true;
+  }
+  let pendingBoard = null;
+  function cancelJoin() {
+    if (waiting && pendingBoard) api('DELETE', 'join?b=' + pendingBoard).catch(() => {});
+    setCoding(false);
+  }
+  $('#cancel').onclick = cancelJoin;
+  INVITE_ICONS.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = s;
+    b.dataset.i = i;
+    b.onclick = () => {
+      if (busy) return;
+      code[i % COLUMNS] = i;
+      drawCode();
+      if (!code.includes(null)) tryCode();
+    };
+    $('#grid').append(b);
+  });
+  $('#join').onclick = e => {
+    if (!coding()) return setCoding(true);
+    if (waiting) return;
+    const k = [...document.querySelectorAll('#join i')].indexOf(e.target);
+    if (k < 0 || code[k] === null) return setCoding(false);
+    if (!busy) { code[k] = null; drawCode(); }
+  };
+  addEventListener('keydown', e => {
+    if (!coding()) return;
+    if (e.key === 'Escape') cancelJoin();
+    if (e.key === 'Backspace' && !busy) {
+      const k = code.findLastIndex(i => i !== null);
+      if (k >= 0) code[k] = null;
+      drawCode();
+    }
+  });
+  addEventListener('pointerdown', e => {
+    if (coding() && !waiting && !e.target.closest('main, #toast')) setCoding(false);
+  });
+  if (getProfile()) showProfile();
+  else editProfile();
+  run(load);
+  {
+    // opening the address of a board directly (or reloading it)
+    const id = new URLSearchParams(location.search).get('b');
+    if (id && getProfile()) openBoard(id, undefined, false);
+    else if (id) history.replaceState(null, '', '/?next=' + encodeURIComponent(id));
+  }
 </script>
 </body>
 </html>

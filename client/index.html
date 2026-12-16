@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
+<script>
+// a board lives inside the start page, which owns the logo's way in and out and the visiting card
+if (top === self) { const q = new URLSearchParams(location.search); q.delete('frame'); location.replace('/?' + q); }
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Twine</title>
@@ -23,34 +27,14 @@
 
 <header id="top">
   <div id="lcol">
-  <div id="bbox" class="bar">
-    <div id="btitle"><button data-act="bmenu" id="bmb" aria-expanded="false" aria-haspopup="true" aria-label="Boards"><span id="bt"></span><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
-    <div id="bmenu" class="fl" style="position:absolute" hidden>
-      <ul id="blist" aria-label="Boards"></ul>
-      <div class="brow">
-        <button data-act="bnew" title="Neues Board" aria-label="Neues Board"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button data-act="exp" title="Als JSON speichern" aria-label="Als JSON speichern"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
-        <button data-act="imp" title="JSON laden (als neues Board)" aria-label="JSON laden"><svg class="i" viewBox="0 0 24 24"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg></button>
-        <input type="file" id="impf" accept=".json,application/json" hidden>
-      </div>
-    </div>
-  </div>
   <div id="ctlw"><div id="ctl1" class="ctl bar" aria-label="Verlauf"></div><div id="ctl2" class="ctl bar" aria-label="Ansicht"></div><div id="ctl3" class="ctl bar" aria-label="Zustimmungen und Löschanträge"></div></div>
   </div>
-  <div class="bar"><span id="ppl"></span></div>
 </header>
-<div id="cfg" class="fl" hidden>
-  <div class="pr"><button class="pdotb" data-act="palopen" data-p="a" aria-label="Farbe Person 1 wählen"></button><input type="text" data-key="pn-a" data-pn="a" aria-label="Name Person 1" placeholder="Name"></div>
-  <div class="pal" data-pal="a" hidden></div>
-  <div class="pr"><button class="pdotb" data-act="palopen" data-p="b" aria-label="Farbe Person 2 wählen"></button><input type="text" data-key="pn-b" data-pn="b" aria-label="Name Person 2" placeholder="Name"></div>
-  <div class="pal" data-pal="b" hidden></div>
-  <div class="pr thr"><button class="thl" data-act="thopen" data-k="neu"><i class="pdotb thd" data-k="neu"></i>Grundton</button><button class="thl" data-act="thopen" data-k="acc"><i class="pdotb thd" data-k="acc"></i>Akzent</button></div>
-  <div class="pal" data-pal="th" hidden></div>
-</div>
+<div id="seat" class="fl" hidden></div>
 
 
 <div id="vp" class="pan" aria-label="Arbeitsfläche">
-  <div id="world"><div id="brand"><svg viewBox="0 0 32 32" fill="none" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M4 26C12 26 20 6 28 6" stroke="#7048e8"/><path d="M4 6C12 6 20 26 28 26" stroke="#1c7ed6"/></svg><span>Twine</span></div><div id="rail"></div><div id="cmts"></div><div id="rpop"></div><svg id="tmpl"></svg><svg id="lhit"></svg><div id="flow"></div><div id="free"></div><svg id="lines"></svg><div id="curs"></div></div>
+  <div id="world"><div id="head"><a id="brand" href="/" tabindex="-1" draggable="false"><svg viewBox="0 0 32 32" fill="none" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M4 26C12 26 20 6 28 6" stroke="#7048e8"/><path d="M4 6C12 6 20 26 28 26" stroke="#1c7ed6"/></svg><span>Twine</span></a><div id="btw" hidden><input id="bt" placeholder="…" maxlength="200" autocomplete="off" aria-label="Board-Titel"><div id="btp" hidden></div></div></div><div id="rail"></div><div id="cmts"></div><div id="rpop"></div><svg id="tmpl"></svg><svg id="lhit"></svg><div id="flow"></div><div id="free"></div><svg id="lines"></svg><div id="curs"></div></div>
 </div>
 
 <div id="mini" class="bar" aria-label="Übersicht"><canvas id="minic"></canvas></div>
@@ -75,7 +59,7 @@
 <div id="toast" role="status"></div>
 <div id="tip" hidden></div>
 <aside id="agp" class="fl" hidden aria-label="Zustimmungen"></aside>
-<div id="empty" class="fl" hidden style="left:50%;top:50%;transform:translate(-50%,-50%);padding:6px"><button data-act="bnew" style="padding:0 16px;gap:8px;display:inline-flex;align-items:center"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Neues Board</button></div>
+<script src="js/00-colors.js"></script>
 <script src="js/net.js"></script>
 <script src="js/01-icons.js"></script>
 <script src="js/02-helpers.js"></script>
@@ -95,13 +79,12 @@
 <script src="js/16-render-all.js"></script>
 <script src="js/17-view.js"></script>
 <script src="js/18-actions.js"></script>
-<script src="js/19-json-export-import.js"></script>
 <script src="js/20-events-clicks.js"></script>
 <script src="js/21-events-canvas.js"></script>
 <script src="js/22-drag.js"></script>
 <script src="js/23-text-selection.js"></script>
 <script src="js/24-events-inputs.js"></script>
 <script src="js/25-boards-and-data.js"></script>
-<script src="js/26-session.js"></script>
+<script src="js/26-seats.js"></script>
 </body>
 </html>

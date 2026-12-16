@@ -93,24 +93,39 @@
 }
 
 /* app base tone: menu icons rest in the colour of the board title */
-:where(#top .bar button:not(.pp), #ctlw button, #zoom button, #ppl .share):where(
+:where(#top .bar button:not(.pp), #ctlw button, #zoom button, #ppl .share, #cfg .share):where(
   :not(:hover, .on, .open, .warnb, [aria-pressed='true'])
 ),
 #zoom #minib.on:not(:hover) {
   color: color-mix(in srgb, var(--ink) 75%, var(--mute)) !important;
 }
-#ppl .share {
+#ppl .share,
+#cfg .share {
   display: grid;
   place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
   padding: 0;
-  border: 1px dashed var(--line);
-  background: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+#ppl .share:hover,
+#cfg .share:hover {
+  color: var(--acc);
 }
 
-#brand {
+#head {
   position: absolute;
-  left: 585px; /* centre of the card column */
-  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  height: 64px;
+  width: max-content;
+}
+#brand {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -118,9 +133,13 @@
   font-size: 46px;
   font-weight: 600;
   color: var(--acc);
-  opacity: 0.3;
-  pointer-events: none;
+  cursor: pointer;
+  text-decoration: none;
   user-select: none;
+  transition: opacity 0.25s;
+}
+#brand:hover {
+  opacity: 0.75;
 }
 #brand svg {
   width: 64px;
@@ -215,4 +234,165 @@
   border: 1px solid var(--acc);
   background: var(--card);
   outline: 0;
+}
+
+#top #bbox:has(#bt:empty) {
+  display: none;
+}
+#top #bbox #bt {
+  padding: 7px 12px;
+  max-width: min(360px, 55vw);
+}
+
+/* board title: written on the canvas under the logo, as quiet as the logo */
+#btw {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  height: 64px;
+  z-index: 6;
+}
+#btw::before {
+  content: '–';
+  margin: 0 19px 6px 25px;
+  font-size: 48px;
+  font-weight: 500;
+  line-height: 63px;
+  color: var(--acc);
+}
+#btw[hidden] {
+  display: none;
+}
+#bt {
+  field-sizing: content;
+  min-width: 2.5em;
+  max-width: 900px;
+  height: 63px;
+  padding: 0 12px 0 6px;
+  border: 0;
+  border-radius: 12px;
+  outline: 0;
+  background: transparent;
+  font:
+    600 62px/63px Figtree,
+    system-ui,
+    sans-serif;
+  text-align: left;
+  color: var(--arm-me, var(--acc));
+  transition:
+    opacity 0.25s,
+    background 0.25s;
+}
+#bt:hover:not(:read-only):not(:focus) {
+  opacity: 0.75;
+}
+#bt {
+  caret-color: var(--arm-me, var(--acc));
+}
+#bt::placeholder {
+  color: var(--arm-me, var(--acc));
+  opacity: 1;
+}
+#bt:focus:not(:read-only) {
+  color: var(--arm-me, var(--acc));
+}
+#bt:focus:not(:read-only)::placeholder {
+  color: transparent;
+}
+#bt.pending {
+  font-style: italic;
+}
+#btp {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 48px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 10px;
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: var(--sh);
+  font-size: 12px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+#btp b {
+  color: var(--ink);
+}
+#btp button {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+#btp button:hover {
+  color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 10%, transparent);
+}
+
+/* logo: the arm from top left to bottom right carries on as the underline of the name, in the user's colour;
+   the other arm is orange until the second person is there */
+#brand path {
+  transition: stroke 0.35s;
+}
+#brand path:first-child {
+  stroke: var(--arm-other, #ff4f00);
+}
+#brand path:last-child {
+  stroke: var(--arm-me, #ff4f00);
+}
+#brand span {
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding-bottom: 13px;
+  box-sizing: border-box;
+}
+#brand span::after {
+  content: '';
+  position: absolute;
+  left: -22px;
+  right: -18px;
+  top: 48.8px;
+  height: 6.4px;
+  border-radius: 99px;
+  background: var(--arm-me, #ff4f00);
+  transition: background 0.35s;
+}
+
+/* arriving from the start page: the header is already in place, everything else fades in */
+body.entering > :not(#vp):not(#toast):not(script),
+body.entering #world > :not(#head) {
+  opacity: 0 !important;
+}
+body.arriving > :not(#vp):not(#toast):not(script),
+body.arriving #world > :not(#head) {
+  transition: opacity 0.6s ease;
+}
+body.entering #brand {
+  opacity: 1;
+  transition: none;
+}
+body.arriving #brand {
+  transition: opacity 0.6s ease;
+}
+/* on the start page title and dash are at full strength: keep that until the board is there */
+body.entering #bt,
+body.entering #btw::before {
+  opacity: 1 !important;
+  transition: none;
+}
+body.arriving #btw::before {
+  transition: opacity 0.6s ease;
+}
+body.arriving #bt {
+  transition: opacity 0.6s ease;
+}
+body.entering #bcard {
+  opacity: 1 !important;
 }

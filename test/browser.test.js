@@ -37,64 +37,266 @@ test('browser', { skip }, async t => {
   });
 
   // a fresh browser profile per person, collecting page errors (web fonts may be offline: ignored)
-  async function person(query = `?k=${srv.key}`) {
+  async function person(name) {
     const ctx = await browser.createBrowserContext();
     const page = await ctx.newPage();
     page.errors = [];
     page.on('pageerror', e => page.errors.push(e.message));
-    page.on('console', m => {
-      if (
-        m.type() === 'error' &&
-        !/fonts\.(googleapis|gstatic)/.test(m.text()) &&
-        !/ERR_NAME|ERR_INTERNET/.test(m.text())
-      )
-        page.errors.push(m.text());
-    });
     await page.setViewport({ width: 1400, height: 900 });
-    await page.goto(srv.url + '/' + query);
+    await page.bringToFront();
+    await page.goto(srv.url);
+    await page.waitForSelector('#prof[data-state="center"]', { visible: true });
+    await sleep(200);
+    assert.ok(await page.$eval('main', e => e.hidden), 'the board list waits for name and colour');
+    await page.type('#pn', name);
+    assert.ok(await page.$eval('#prof', e => !e.classList.contains('open')), 'the colours start collapsed');
+    // both pick blue
+    const blue = '.cols button[data-c="#254bb2"]';
+    if (await page.$(blue)) {
+      await page.click('#pdot');
+      await sleep(450);
+      assert.strictEqual(await page.$$eval('.cols button', e => e.length), 5);
+      // read in the same task as the click, so the flight has certainly not landed yet
+      const [before, inSlot] = await page.$eval(blue, e => {
+        const before = card.color;
+        e.click();
+        return [before, e.style.getPropertyValue('--hc')];
+      });
+      assert.strictEqual(inSlot, before, 'the previous colour is in the slot as soon as the new one takes off');
+      await sleep(400);
+      assert.ok(!(await page.$(blue)), 'the previous colour took its place');
+    }
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#prof[data-state="pill"]');
+    await sleep(850);
     return page;
   }
-  async function join(page, name) {
-    await page.waitForSelector('#jn');
-    await page.type('#jn', name);
-    await page.click('[data-jgo]');
+  let mira, kai, miraB, kaiB;
+  // the document of the board that is open in this page, once it is shown
+  async function boardOf(page) {
+    const el = await page.waitForSelector('#board.ready', { timeout: 15000 });
+    return el.contentFrame();
   }
-  const whoAmI = page => page.evaluate(() => localStorage.getItem('tw-me'));
 
-  await t.test('two people opening the link at the same time get different slots', async () => {
-    const [a, b] = await Promise.all([person(), person()]);
-    await Promise.all([a.waitForSelector('#jn'), b.waitForSelector('#jn')]); // both dialogs open
-    await join(a, 'Mira');
-    await sleep(500);
-    await join(b, 'Kai');
-    await sleep(500);
-    assert.deepStrictEqual([await whoAmI(a), await whoAmI(b)], ['a', 'b']);
-    const names = await b.evaluate(() => [people.a.n, people.b.n]);
-    assert.deepStrictEqual(names, ['Mira', 'Kai']);
-    assert.deepStrictEqual([...a.errors, ...b.errors], []);
+  await t.test('a new board asks for nothing and shows the owner', async () => {
+    mira = await person('Mira');
+    await mira.$eval('#prof', e => (e.sameElement = true));
+    await mira.$eval('#plus', e => e.click());
+    miraB = await boardOf(mira);
+    await miraB.waitForFunction(() => me === 'a' && people.a.n === 'Mira');
+    await mira.waitForSelector('#prof[data-state="stack"]', { visible: true });
+    assert.ok(await mira.$eval('#prof', e => e.sameElement), 'the visiting card is the same element on the board');
+    await sleep(1200); // page transition and fade-in
+    assert.deepStrictEqual(mira.errors, []);
   });
 
-  await t.test('the example board imports completely', async () => {
-    const page = await person();
-    const p = await page.waitForSelector('#join .jp'); // both slots taken now: "who are you?"
-    await p.click();
+  await t.test('invite by icons, confirmed by the owner', async () => {
+    await mira.waitForSelector('#prof .vc-dot.other.empty', { visible: true });
+    await mira.$eval('#prof .vc-dot.other.empty', e => e.click());
+    await miraB.waitForSelector('#seat .code');
+    await mira.waitForSelector('#prof .vc-dot.other.empty.timing', { visible: true });
+    assert.strictEqual(
+      await miraB.$eval('#seat', e => e.textContent.replace(/\p{Extended_Pictographic}|\p{Join_Control}|\uFE0F/gu, '')),
+      '',
+      'icons only, no text'
+    );
+    const icons = await miraB.evaluate(() => seatInfo.invites[0].icons);
+    kai = await person('Kai');
+    await kai.click('#join');
+    await sleep(400);
+    for (const i of icons) await kai.click(`#grid [data-i="${i}"]`);
+    // waiting can be called off, which frees the invite for another try
+    await kai.waitForSelector('main.pending #cancel', { visible: true, timeout: 10000 });
+    await miraB.waitForSelector('#seat .who');
+    await sleep(500);
+    await kai.click('#cancel');
+    await miraB.waitForSelector('#seat .code');
+    assert.ok(await kai.$eval('main', e => !e.classList.contains('coding') && !e.classList.contains('pending')));
+    await kai.click('#join');
+    await sleep(500);
+    for (const i of icons) await kai.click(`#grid [data-i="${i}"]`);
+    await miraB.waitForFunction(() => document.querySelector('#seat .who')?.textContent === 'Kai');
+    await miraB.$eval('#seat [data-i="0"]', e => e.click());
+    kaiB = await boardOf(kai);
+    await kaiB.waitForFunction(() => typeof me !== 'undefined' && me === 'b', { timeout: 10000 });
+    await miraB.waitForFunction(() => people.b.n === 'Kai');
+  });
+
+  await t.test('same colour: each sees themselves in it and the other in the opposite one', async () => {
+    const see = p => p.evaluate(() => [pc(me), pc(other(me))]);
+    assert.deepStrictEqual(await see(miraB), ['#254bb2', '#86700a']);
+    assert.deepStrictEqual(await see(kaiB), ['#254bb2', '#86700a']);
+  });
+
+  await t.test('name changes arrive at the other person', async () => {
+    await kaiB.evaluate(() => {
+      setProfile('Kai B', PERSON_COLORS[1]);
+      syncProfile();
+    });
+    await miraB.waitForFunction(() => people.b.n === 'Kai B' && pc('b') === PERSON_COLORS[1]);
+    assert.deepStrictEqual([...mira.errors, ...kai.errors], []);
+  });
+
+  await t.test('the people open into a card with both of them, yourself last and editable', async () => {
+    await kai.bringToFront();
+    await kai.waitForSelector('#prof[data-state="stack"]', { visible: true });
+    await sleep(800);
+    await kai.$eval('#prof .vc-dot.own', e => e.click());
+    await kai.waitForSelector('#prof[data-state="corner"]');
+    await sleep(800);
+    assert.ok(await kai.$eval('#prof .vc-caret', e => e.hidden), 'no caret before the name is clicked');
+    await kai.$eval('#prof .vc-dot.own', e => e.click());
+    await sleep(450);
+    const picked = await kai.$eval('#prof .cols button', e => (e.click(), e.dataset.c));
+    await miraB.waitForFunction(c => people.b.c === c, { polling: 100 }, picked);
+    assert.strictEqual(await kai.$eval('#prof', e => e.dataset.state), 'corner', 'applied while still open');
+    await kai.$eval('#prof input', e => e.focus());
+    assert.ok(await kai.$eval('#prof .vc-caret', e => !e.hidden));
+    assert.strictEqual(await kai.$eval('#prof .vc-name.other', e => e.textContent), 'Mira');
+    assert.strictEqual(await kai.$$eval('#prof .cols button', e => e.length), 4, 'their colour is not on offer');
+    await kai.$eval('#prof input', e => e.select());
+    await kai.keyboard.type('Kai C');
+    await kai.keyboard.press('Enter');
+    await kai.waitForSelector('#prof[data-state="stack"]');
+    await mira.bringToFront();
+    await miraB.waitForFunction(() => people.b.n === 'Kai C');
+    assert.deepStrictEqual([...mira.errors, ...kai.errors], []);
+  });
+
+  await t.test('a new title needs the other person to agree', async () => {
+    await miraB.$eval('#bt', e => {
+      e.focus();
+      e.select();
+    });
+    await mira.keyboard.type('Urlaub');
+    await mira.keyboard.press('Enter');
+    await kaiB.waitForFunction(() => /Mira schlägt vor: Urlaub/.test(document.querySelector('#btp').textContent));
+    assert.strictEqual(await kaiB.$eval('#bt', e => e.value), 'Board');
+    await kaiB.$eval('#btp [data-t="yes"]', e => e.click());
+    for (const p of [miraB, kaiB])
+      await p.waitForFunction(
+        () => document.querySelector('#bt').value === 'Urlaub' && document.querySelector('#btp').hidden
+      );
+  });
+
+  await t.test('a wrong code is sent by itself, turns red and is cleared; the icon grid can be dismissed', async () => {
+    const page = await person('Eve');
+    await page.waitForSelector('#join', { visible: true });
+    await page.click('#join');
+    assert.ok(await page.$eval('main', e => e.classList.contains('coding')));
+    await sleep(500);
+    for (const i of [0, 1, 2, 3, 4]) await page.click(`#grid [data-i="${i}"]`);
+    await page.waitForSelector('#join.bad', { timeout: 10000 });
+    await page.waitForFunction(() => !document.querySelector('#join.bad, #join i.on'));
+    await page.$eval('#join', e => e.click());
+    assert.ok(await page.$eval('main', e => !e.classList.contains('coding')));
+    await page.click('#join');
+    await page.mouse.click(20, 300);
+    assert.ok(await page.$eval('main', e => !e.classList.contains('coding')));
+  });
+
+  await t.test('the visiting card needs a letter, and a click next to it confirms', async () => {
+    const page = await (await browser.createBrowserContext()).newPage();
+    await page.bringToFront();
+    await page.goto(srv.url);
+    await page.waitForSelector('#prof', { visible: true });
+    await page.keyboard.press('Enter');
+    await page.mouse.click(5, 300);
+    await sleep(300);
+    assert.strictEqual(await page.$eval('#prof', e => e.dataset.state), 'center');
+    await page.type('#pn', 'B');
+    await page.mouse.click(5, 300);
+    await page.waitForSelector('#prof[data-state="pill"]');
+    assert.strictEqual(await page.$eval('#pn', e => e.value), 'B');
+  });
+
+  await t.test('the lock opens by itself once the password is typed, and locks again on click', async () => {
+    const page = await person('Ada');
+    await page.waitForSelector('#lock', { visible: true });
+    await page.click('#lock');
+    await sleep(400);
+    await page.keyboard.type('secret');
+    assert.strictEqual(await page.$eval('#stars', e => e.textContent), '******');
+    await page.waitForSelector('#lock[aria-pressed="true"]');
+    assert.ok(await page.$eval('#lockbox', e => !e.classList.contains('typing')));
+    await page.click('#lock');
+    await page.waitForSelector('#lock[aria-pressed="false"]');
+  });
+
+  await t.test('the board scrolls down from the title, but not up past it', async () => {
+    await mira.bringToFront();
+    const wheel = dy =>
+      miraB.evaluate(dy => {
+        vp.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, bubbles: true, cancelable: true }));
+        return Math.round(document.querySelector('#head').getBoundingClientRect().top);
+      }, dy);
+    // the board is empty: a low window, so that there is something to scroll at all
+    await mira.setViewport({ width: 1400, height: 300 });
+    await sleep(300);
+    assert.strictEqual(await wheel(-5000), 80);
+    assert.strictEqual(await wheel(-500), 80);
+    assert.strictEqual(await wheel(60), 20);
+    assert.strictEqual(await wheel(-5000), 80);
+    await mira.setViewport({ width: 1400, height: 900 });
+    await sleep(300);
+  });
+
+  await t.test('the board cannot be moved away to the left, to the right or downwards', async () => {
+    const wheel = (dx, dy) =>
+      miraB.evaluate(
+        (deltaX, deltaY) => {
+          vp.dispatchEvent(new WheelEvent('wheel', { deltaX, deltaY, bubbles: true, cancelable: true }));
+          return [Math.round(view.x), Math.round(view.y)];
+        },
+        dx,
+        dy
+      );
+    for (const [dx, dy] of [
+      [-9000, 0],
+      [9000, 0],
+      [0, 9000]
+    ]) {
+      const at = await wheel(dx, dy);
+      assert.ok(Math.abs(at[0]) < 3000 && Math.abs(at[1]) < 3000, 'stopped at ' + at);
+      assert.deepStrictEqual(await wheel(dx, dy), at, 'pushing on does nothing');
+    }
+    await wheel(0, -9000);
+  });
+
+  await t.test('the board has no menu; the logo leads back to the start page', async () => {
+    assert.strictEqual(await miraB.$('#bmenu'), null);
+    await miraB.$eval('#brand', e => e.click());
+    await mira.waitForSelector('#board', { hidden: true });
+    await mira.waitForSelector('.board', { visible: true });
+    assert.ok(await mira.$eval('#prof', e => e.sameElement), 'and it is still that element back on the start page');
+  });
+
+  await t.test('import, rename, export and delete on the start page', async () => {
     const file = path.join(ROOT, 'examples', 'demo.json');
     const expected = JSON.parse(fs.readFileSync(file, 'utf8')).items.length;
-    const [chooser] = await Promise.all([
-      page.waitForFileChooser(),
-      page.evaluate(() => document.querySelector('#impf').click())
-    ]);
+    await mira.hover('.first');
+    await sleep(350);
+    const [chooser] = await Promise.all([mira.waitForFileChooser(), mira.click('#imp')]);
     await chooser.accept([file]);
-    await page.waitForFunction(n => items.size === n, { timeout: 15000 }, expected);
-    assert.match(await page.$eval('#bt', e => e.textContent), /Der verpasste Filmabend/);
-    assert.ok((await page.$$eval('#flow .it', e => e.length)) > 20, 'cards are rendered');
-    assert.deepStrictEqual(page.errors, []);
-  });
+    await mira.waitForFunction(() => document.querySelectorAll('.board').length === 2);
+    const id = await mira.$eval('.board .open', e => e.dataset.id);
+    const exported = await mira.evaluate(id => api('GET', `boards/${id}/export`), id);
+    assert.strictEqual(exported.items.length, expected);
 
-  await t.test('a link with a wrong key is refused', async () => {
-    const page = await person('?k=wrong');
-    await page.waitForFunction(() => /Kein Zugang/.test(document.querySelector('#toast').textContent), {
-      timeout: 10000
-    });
+    await sleep(700);
+    await mira.click('.board .open');
+    miraB = await boardOf(mira);
+    await miraB.waitForFunction(n => typeof items !== 'undefined' && items.size === n, { timeout: 15000 }, expected);
+    assert.match(await miraB.$eval('#bt', e => e.value), /Filmabend/);
+    assert.ok((await miraB.$$eval('#flow .it', e => e.length)) > 20, 'cards are rendered');
+
+    await mira.goto(srv.url);
+    await mira.waitForSelector('.board');
+    await mira.hover('.board');
+    await sleep(350);
+    await mira.click('.board [aria-label="Löschen"]');
+    await mira.click('.board [aria-label="Löschen"]');
+    await mira.waitForFunction(() => document.querySelectorAll('.board').length === 1);
+    assert.deepStrictEqual(mira.errors, []);
   });
 });

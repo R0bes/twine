@@ -2,28 +2,6 @@
    Exposes the small document API the app uses (doc / collection / where / orderBy / onSnapshot / set / update / delete),
    presence for "who is here", and a download helper. One WebSocket carries everything; it reconnects on its own. */
 (function () {
-  const KEY_LS = 'tw-key';
-
-  // The invite link carries the access key as ?k=…; it is remembered and removed from the address bar.
-  function inviteKey() {
-    const u = new URL(location.href);
-    // a session link (?s=…) stays in the address bar, so it can be shared and each tab keeps its session
-    if (u.searchParams.get('s')) return u.searchParams.get('s');
-    let k = u.searchParams.get('k');
-    if (k) {
-      try {
-        localStorage.setItem(KEY_LS, k);
-      } catch (e) {}
-      u.searchParams.delete('k');
-      history.replaceState(null, '', u.pathname + u.search + u.hash);
-    } else {
-      try {
-        k = localStorage.getItem(KEY_LS);
-      } catch (e) {}
-    }
-    return k || '';
-  }
-
   const docSnap = m => ({
     id: m.path.split('/').pop(),
     exists: !!m.data,
@@ -35,19 +13,18 @@
     return { docs, size: docs.length, empty: !docs.length, metadata: { fromCache: false } };
   };
 
-  function connect() {
+  function connect(board) {
     return new Promise((resolve, reject) => {
       const url =
-        (location.protocol === 'https:' ? 'wss://' : 'ws://') +
-        location.host +
-        '/ws?k=' +
-        encodeURIComponent(inviteKey());
+        (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws?b=' + encodeURIComponent(board);
       let ws = null,
         ready = false,
         seq = 0,
         myId = null,
         presence = {},
         peersCb = null,
+        seatCb = null,
+        seatMsg = null,
         retry = 500;
       const subs = new Map(),
         pending = new Map(),
@@ -94,6 +71,11 @@
             }
             return;
           }
+          if (m.t === 'seat') {
+            seatMsg = m;
+            if (seatCb) seatCb(m);
+            return;
+          }
           if (m.t === 'peers' && peersCb)
             peersCb({
               peers: m.peers.map(p => ({
@@ -106,9 +88,11 @@
         };
         ws.onclose = ev => {
           if (!ready) {
-            reject({ code: ev.code === 4001 ? 'denied' : 'unavailable' });
+            reject({ code: { 4001: 'denied', 4003: 'choose' }[ev.code] || 'unavailable' });
             return;
           }
+          // access was taken away or the board is gone
+          if (ev.code === 4001 || ev.code === 4003) return top.location.replace('/');
           for (const p of pending.values()) p.rej({ code: 'unavailable' });
           pending.clear();
           setTimeout(open, retry);
@@ -157,7 +141,18 @@
           peersCb = cb;
         }
       };
-      const api = { db, room };
+      const api = {
+        db,
+        room,
+        close: () => {
+          ws.onclose = null;
+          ws.close();
+        },
+        onSeat: cb => {
+          seatCb = cb;
+          if (seatMsg) cb(seatMsg);
+        }
+      };
       open();
     });
   }

@@ -1,7 +1,7 @@
 /* ================= actions ================= */
 function needMe() {
   if (!me) {
-    toast('Wähle oben rechts, wer du bist.');
+    toast('Wähle oben rechts, wer du bist.', 4000, true);
     return false;
   }
   return true;

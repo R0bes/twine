@@ -143,32 +143,26 @@ const ICONS = {
   ]
 };
 for (const [k, [, d]] of Object.entries(ICONS)) P['i_' + k] = d;
-// theme colours for sections and cards: soft pastels (orange stays reserved for "jetzt")
-const COLORS = [
-  '',
-  '#ffe066',
-  '#b2f2bb',
-  '#a5d8ff',
-  '#fcc2d7',
-  '#d0bfff',
-  '#96f2d7',
-  '#c5f6fa',
-  '#e9fac8',
-  '#eebefa',
-  '#dee2e6',
-  '#ffffff'
-];
+// surface colours for sections and cards; OLDC maps values stored by older versions
+const COLORS = ['', ...TINTS, '#dee2e6', '#ffffff'];
 const OLDC = {
-  '#ffd43b': '#ffe066',
-  '#69db7c': '#b2f2bb',
-  '#74c0fc': '#a5d8ff',
-  '#f783ac': '#fcc2d7',
-  '#ffa94d': '#ffe066',
-  '#b197fc': '#d0bfff',
+  '#ffd43b': TINTS[0],
+  '#ffe066': TINTS[0],
+  '#ffa94d': TINTS[0],
+  '#e9fac8': TINTS[1],
+  '#69db7c': TINTS[1],
+  '#b2f2bb': TINTS[1],
+  '#74c0fc': TINTS[2],
+  '#a5d8ff': TINTS[2],
+  '#f783ac': TINTS[3],
+  '#fcc2d7': TINTS[3],
+  '#b197fc': TINTS[4],
+  '#d0bfff': TINTS[4],
+  '#eebefa': TINTS[4],
+  '#96f2d7': TINTS[5],
+  '#c5f6fa': TINTS[5],
   '#868e96': '#dee2e6'
 };
-// person colours: clear, well separable, no orange
-const PCOLS = ['#7048e8', '#1c7ed6', '#0ca678', '#d6336c', '#37b24d', '#9c36b5', '#1098ad'];
 const colorOf = it => {
   const c = OLDC[it.color] || it.color;
   return COLORS.includes(c) ? c : '';

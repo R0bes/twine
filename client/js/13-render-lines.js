@@ -438,14 +438,14 @@ const shade = (hex, f) => {
 function entColor(id, depth = 0) {
   const it = items.get(id);
   if (!it) return '#888';
-  if (it.type === 'hl') return shade(HC[num(it.c) % HC.length], 0.12);
+  if (it.type === 'hl') return TINT_LINES[num(it.c) % TINT_LINES.length];
   if (it.type === 'ref') return depth > 4 ? pc(ab(it.by)) : refColor(it, depth + 1);
   const col = colorOf(it);
-  return col ? shade(col, 0.3) : pc(ab(it.by));
+  return col ? TINT_LINES[TINTS.indexOf(col)] || shade(col, 0.3) : pc(ab(it.by));
 }
 const refColor = (r, depth = 0) =>
   r.c
-    ? HC[num(r.c) % HC.length]
+    ? TINT_LINES[num(r.c) % TINT_LINES.length]
     : r.kind === 'ans'
       ? AK[kindOf(items.get(r.src && r.src.id) || {})] || AK.frage
       : entColor(r.src && r.src.id, depth);
@@ -512,7 +512,9 @@ function renderLines(tmp) {
     h += `<g class="rg${isSel ? ' rsel' : ''}" data-rid="${esc(r.id)}">`;
     if (ans)
       h += `<path d="${g.d}" fill="none" stroke="${col}" stroke-width="${sw + 6}" opacity="${op * 0.18}" stroke-linecap="round" mask="url(#mOut)"/>`;
-    h += line('mOut', op * al) + line('mIn', op * al * ali);
+    // over cards a line is pale already; the dimming for "not related to the selection" must not hide it there
+    const opIn = !delr && sel && !touch ? 0.75 : op;
+    h += line('mOut', op * al) + line('mIn', opIn * al * ali);
     h += `<path data-ref="${esc(r.id)}" class="rhit" data-rid="${esc(r.id)}" d="${g.d}" fill="none" stroke="transparent" stroke-width="16" data-tip="${esc(excerpt(r.id))}"></path></g>`;
     const pr = pillRect.get(r.id);
     if (!pr) continue;

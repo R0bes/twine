@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Start the server and a Cloudflare quick tunnel, print the invite link, stop both on Ctrl+C.
-# Env: PORT (default 8787), TWINE_DATA (default data), TWINE_KEY (optional fixed key)
+# Start the server and a Cloudflare quick tunnel, print the public address, stop both on Ctrl+C.
+# Env: PORT (default 8787), TWINE_DATA (default data), TWINE_ADMIN (optional)
 cd "$(dirname "$0")/.." || exit 1
 
 PORT="${PORT:-8787}"
@@ -27,7 +27,8 @@ trap 'stopping=1' INT TERM
 
 # Both children get their own session, so Ctrl+C reaches only this script,
 # which then stops them in order (instead of everything dying at once).
-PORT="$PORT" TWINE_DATA="$DATA" setsid node server/index.js >/dev/null &
+# The tunnel is a reverse proxy: without TWINE_TRUST_PROXY every visitor would share one address.
+PORT="$PORT" HOST=127.0.0.1 TWINE_DATA="$DATA" TWINE_TRUST_PROXY=1 setsid node server/index.js >/dev/null &
 server=$!
 for _ in $(seq 1 50); do health "$LOCAL" 1 && break; sleep 0.2; done
 health "$LOCAL" 1 || { echo "Server did not start" >&2; exit 1; }
@@ -55,22 +56,18 @@ for _ in $(seq 1 30); do
 done
 [ -n "$stopping" ] && exit 0
 
-key="${TWINE_KEY:-$(tr -d '[:space:]' < "$DATA/invite-key")}"
 echo
-if [ -n "$reachable" ]; then
-  echo "  Einladungslink:  $url/?k=$key"
-else
-  echo "  ACHTUNG: Der Einladungslink ist von hier aus nicht erreichbar."
+if [ -z "$reachable" ]; then
+  echo "  ACHTUNG: Die Adresse ist von hier aus (noch) nicht erreichbar."
   echo "  Oft legt Cloudflare den DNS-Eintrag zu spät oder gar nicht an."
-  echo "  Erst testen, bevor du ihn verschickst, oder Strg+C und nochmal versuchen."
+  echo "  Erst testen, bevor du sie verschickst, oder Strg+C und nochmal versuchen."
   echo
-  echo "  Einladungslink (ungeprüft):  $url/?k=$key"
 fi
-echo "  lokal:           $LOCAL/?k=$key"
-if [ "${TWINE_SESSIONS:-}" = 1 ]; then
+echo "  öffentlich:  $url"
+echo "  lokal:       $LOCAL"
+if [ -n "${TWINE_ADMIN:-}" ] && [ "${#TWINE_ADMIN}" -lt 16 ]; then
   echo
-  echo "  Startseite:      $url/"
-  echo "  lokal:           $LOCAL/"
+  echo "  ACHTUNG: TWINE_ADMIN ist kurz, und die Seite ist jetzt öffentlich."
 fi
 echo
 echo "Beenden mit Strg+C."

@@ -1,59 +1,7 @@
 /* ================= boards & data ================= */
-let wantBoard = null;
-function goBoard(id) {
-  wantBoard = id;
-  try {
-    history.replaceState(null, '', '#b-' + id);
-  } catch (e) {}
-  pickBoard();
-}
-function newBoard() {
-  if (!db) return;
-  const id = uid(),
-    today = iso(new Date());
-  boards = [{ id, title: '', date: today, ts: Date.now() }, ...boards.filter(b => b.id !== id)];
-  w(db.doc('boards/' + id).set({ title: '', date: today, ts: Date.now() }));
-  goBoard(id);
-}
-function delBoard(id) {
-  confirmDel = null;
-  if (id === cur) [...items.keys()].forEach(k => w(ref(k).delete()));
-  else {
-    // the items of a board that isn't open are not loaded: fetch them once
-    let done = false,
-      un = null;
-    un = db
-      .collection('items')
-      .where('bid', '==', id)
-      .onSnapshot(s => {
-        if (done || s.metadata.fromCache) return;
-        done = true;
-        s.docs.forEach(d => w(db.doc('items/' + d.id).delete()));
-        setTimeout(() => un && un());
-      });
-  }
-  w(db.doc('boards/' + id).delete());
-  if (id !== cur) {
-    boards = boards.filter(b => b.id !== id);
-    return renderTop();
-  }
-  undoStack = [];
-  redoStack = [];
-  boards = boards.filter(b => b.id !== id);
-  wantBoard = null;
-  try {
-    history.replaceState(null, '', location.pathname + location.search);
-  } catch (e) {}
-  cur = null;
-  pickBoard();
-}
+const boardId = new URLSearchParams(location.search).get('b');
 function pickBoard() {
-  const h = location.hash.startsWith('#b-') ? location.hash.slice(3) : '',
-    last = lsG('tw-last');
-  if (wantBoard && !boards.some(b => b.id === wantBoard)) wantBoard = null;
-  const id =
-    wantBoard ||
-    (boards.some(b => b.id === h) ? h : boards.some(b => b.id === last) ? last : boards[0] ? boards[0].id : null);
+  const id = boardId;
   if (id !== cur) {
     cur = id;
     sel = null;
@@ -66,7 +14,6 @@ function pickBoard() {
     if (unsubItems) unsubItems();
     unsubItems = null;
     if (cur) {
-      lsS('tw-last', cur);
       try {
         const v = JSON.parse(lsG('tw-v2-' + cur) || 'null');
         view =
@@ -98,7 +45,8 @@ function pickBoard() {
           e =>
             toast(
               e && e.code === 'revoked' ? 'Verbindung zum Speicher verloren.' : 'Board konnte nicht geladen werden.',
-              0
+              0,
+              true
             )
         );
       room && room.presence({ b: cur }).catch(() => {});
@@ -106,12 +54,6 @@ function pickBoard() {
   }
   safeRender();
 }
-addEventListener('hashchange', () => {
-  if (bLoaded) {
-    wantBoard = null;
-    pickBoard();
-  }
-});
 let presT = 0,
   presP = null;
 function presenceSoon(p) {
@@ -124,76 +66,74 @@ function presenceSoon(p) {
 }
 
 (async () => {
+  if (!boardId) return top.location.replace('/');
+  if (!getProfile()) return top.location.replace('/?next=' + encodeURIComponent(boardId));
   renderTools();
   apply();
-  const timer = setTimeout(() => toast('Daten noch nicht erreichbar …', 0), 10000);
-  let denied = false;
-  const net = await TwineNet.connect().catch(e => {
-    denied = !!(e && e.code === 'denied');
+  const timer = setTimeout(() => toast('Daten noch nicht erreichbar …', 0, true), 10000);
+  let why = '';
+  const net = await TwineNet.connect(boardId).catch(e => {
+    why = e && e.code;
     return null;
   });
   db = net && net.db;
-  if (denied) {
+  if (why === 'choose') {
     clearTimeout(timer);
-    toast('Kein Zugang – bitte den vollständigen Einladungslink verwenden.', 0);
+    return chooseSeat(boardId);
+  }
+  if (!net) {
+    clearTimeout(timer);
+    toast(why === 'denied' ? 'Kein Zugang zu diesem Board.' : 'Server nicht erreichbar.', 0, true);
     return;
   }
-  if (!db) {
-    db = memDB();
-    local = true;
-    clearTimeout(timer);
-    toast('Vorschau: Inhalte werden hier nicht gespeichert.', 5000);
-  }
-  db.doc('meta/theme').onSnapshot(
-    s => {
-      if (!s.exists) return;
-      const d = s.data() || {};
-      theme = { acc: okColor(d.acc) || undefined, neu: okColor(d.neu) || undefined };
-      lsS('tw-theme', JSON.stringify(theme));
-      applyTheme();
-      drawMini();
-    },
-    () => {}
-  );
+  try {
+    adopt = sessionStorage.getItem('tw-adopt') === boardId;
+    sessionStorage.removeItem('tw-adopt');
+  } catch (e) {}
+  net.onSeat(s => {
+    seatInfo = s;
+    if (me !== s.seat) {
+      me = s.seat;
+      net.room.presence({ p: me }).catch(() => {});
+      syncProfile();
+    }
+    renderSeat();
+    safeRender();
+  });
   db.doc('meta/people').onSnapshot(
     s => {
-      if (s.exists) {
-        const d = s.data() || {};
-        for (const x of ['a', 'b']) {
-          const v = d[x] || {};
-          people[x] = { n: String(v.n || people[x].n).slice(0, 40), c: okColor(v.c) || people[x].c, cl: !!v.cl };
-        }
+      const d = (s.exists && s.data()) || {};
+      for (const x of ['a', 'b']) {
+        const v = d[x] || {};
+        people[x] = {
+          n: String(v.n || DEFAULT_PEOPLE[x].n).slice(0, 40),
+          c: okColor(v.c) || DEFAULT_PEOPLE[x].c,
+          t: num(v.t)
+        };
       }
-      safeRender();
       peopleLoaded = true;
-      maybeJoin();
+      syncProfile();
+      safeRender();
     },
     () => {}
   );
-  db.collection('boards')
-    .orderBy('ts', 'desc')
-    .onSnapshot(
-      s => {
-        boards = s.docs.map(d => ({ id: d.id, ...d.data() }));
-        if (!s.metadata.fromCache || boards.length) {
-          clearTimeout(timer);
-          if (!bLoaded && !local) toast('');
-          bLoaded = true;
-        }
-        if (bLoaded && !boards.length) {
-          newBoard();
-          return;
-        }
-        if (bLoaded) pickBoard();
-        else renderTop();
-      },
-      () => {
-        clearTimeout(timer);
-        toast('Boards konnten nicht geladen werden.', 0);
-      }
-    );
+  db.doc('boards/' + boardId).onSnapshot(
+    s => {
+      if (!s.exists) return;
+      clearTimeout(timer);
+      if (!bLoaded) toast('');
+      bLoaded = true;
+      const doc = { id: boardId, ...s.data() };
+      setTimeout(renderTop);
+      boards = boards.some(b => b.id === boardId) ? boards.map(b => (b.id === boardId ? doc : b)) : [doc, ...boards];
+      pickBoard();
+    },
+    () => {
+      clearTimeout(timer);
+      toast('Board konnte nicht geladen werden.', 0, true);
+    }
+  );
   if (!local) {
-    dlNS = TwineNet.downloads;
     room = net && net.room;
     if (room) {
       room.presence({ p: me || null, b: cur, sel: sel || null }).catch(() => {});
@@ -219,3 +159,134 @@ function presenceSoon(p) {
     }
   }
 })();
+
+/* The board title. It belongs to both persons: once the second seat is taken,
+   a new title is a proposal (`prop`) until the other person confirms it. */
+function renderTitle(b) {
+  if (!b && document.body.classList.contains('entering')) return;
+  $('#btw').hidden = !b;
+  if (!b) return;
+  const prop = isObj(b.prop) && ab(b.prop.by) ? b.prop : null,
+    mine = prop && prop.by === me,
+    t = $('#bt'),
+    p = $('#btp');
+  if (document.activeElement !== t) t.value = mine ? str(prop.title) : str(b.title);
+  t.readOnly = !me || !!(prop && !mine);
+  t.classList.toggle('pending', !!mine);
+  p.hidden = !prop || !me;
+  if (p.hidden) return;
+  const btn = (act, label, sign) => `<button data-t="${act}" title="${label}" aria-label="${label}">${sign}</button>`;
+  p.innerHTML = mine
+    ? `<span>wartet auf ${esc(pname(other(me)))}</span>${btn('no', 'Zurückziehen', '✕')}`
+    : `<span>${esc(pname(prop.by))} schlägt vor: <b>${esc(str(prop.title) || '…')}</b></span>${btn('yes', 'Annehmen', '✓')}${btn('no', 'Ablehnen', '✕')}`;
+}
+function setTitle(patch) {
+  const b = boards.find(x => x.id === cur);
+  Object.assign(b, patch);
+  w(db.doc('boards/' + cur).update(patch));
+  renderTop();
+}
+$('#bt').addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'Escape') {
+    renderTitle({ ...boards.find(x => x.id === cur) });
+    e.target.dataset.cancel = '1';
+  }
+  if (e.key === 'Enter' || e.key === 'Escape') e.target.blur();
+});
+$('#bt').addEventListener('blur', e => {
+  const t = e.target,
+    b = boards.find(x => x.id === cur),
+    cancel = t.dataset.cancel;
+  delete t.dataset.cancel;
+  if (!b || !me || t.readOnly || cancel) return renderTop();
+  const v = t.value.trim(),
+    mine = isObj(b.prop) && b.prop.by === me;
+  if (v === str(b.title)) return mine ? setTitle({ prop: null }) : renderTop();
+  if (mine && v === b.prop.title) return;
+  setTitle(claimed(other(me)) ? { prop: { title: v, by: me } } : { title: v, prop: null });
+});
+$('#btp').addEventListener('click', e => {
+  const a = e.target.closest('[data-t]'),
+    b = boards.find(x => x.id === cur);
+  if (!a || !b || !isObj(b.prop)) return;
+  setTitle(a.dataset.t === 'yes' ? { title: str(b.prop.title), prop: null } : { prop: null });
+});
+
+/* Coming from the start page: keep the header exactly where it was there and fade the board in around it. */
+const shell = parent.TwineShell;
+const headHome = () => ({
+  left:
+    innerWidth < 640 ? (innerWidth - $('#head').getBoundingClientRect().width) / 2 : Math.max(16, innerWidth / 2 - 370),
+  top: 80
+});
+(() => {
+  let title = null;
+  try {
+    title = sessionStorage.getItem('tw-enter');
+    sessionStorage.removeItem('tw-enter');
+  } catch (e) {}
+  if (title === null || !boardId) return;
+  const cl = document.body.classList;
+  cl.add('entering', 'arriving');
+  $('#btw').hidden = false;
+  $('#bt').value = title;
+  const t0 = performance.now();
+  let touched = false;
+  for (const e of ['pointerdown', 'wheel', 'keydown']) addEventListener(e, () => (touched = true), { once: true });
+  const step = () => {
+    const age = performance.now() - t0;
+    if (!touched) {
+      view.s = 1;
+      apply();
+      placeBrand();
+      const r = $('#head').getBoundingClientRect();
+      view.x += headHome().left - r.left;
+      view.y += headHome().top - r.top;
+      apply();
+    }
+    if (cl.contains('entering') && ((bLoaded && age > 350) || age > 2500)) {
+      // the header is where the start page has it: show the board, then let the rest fade in
+      shell.ready();
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          cl.remove('entering');
+          renderTop();
+        })
+      );
+      setTimeout(() => cl.remove('arriving'), 900);
+    }
+    if (age < 1500 || cl.contains('entering')) requestAnimationFrame(step);
+  };
+  step();
+})();
+
+/* Going back to the start page: the logo travels to its place there first, the card turns back into the pill. */
+$('#brand').addEventListener('click', e => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+  e.preventDefault();
+  const cl = document.body.classList;
+  if (cl.contains('leaving')) return;
+  cl.add('arriving', 'leaving', 'entering');
+  card.go('pill');
+  const from = { ...view },
+    r = $('#head').getBoundingClientRect(),
+    // screen position of the header = view offset + view scale * its place on the canvas
+    wx = (r.left - view.x) / view.s,
+    wy = (r.top - view.y) / view.s,
+    to = { s: 1, x: headHome().left - wx, y: headHome().top - wy },
+    end = { left: headHome().left, top: headHome().top },
+    t0 = performance.now();
+  const step = () => {
+    const t = Math.min(1, (performance.now() - t0) / 620),
+      k = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    view.s = from.s + (to.s - from.s) * k;
+    // interpolate the header's screen position, so it moves in a straight line while the zoom changes
+    view.x = r.left + (end.left - r.left) * k - wx * view.s;
+    view.y = r.top + (end.top - r.top) * k - wy * view.s;
+    apply();
+    if (t < 1) requestAnimationFrame(step);
+  };
+  step();
+  setTimeout(() => shell.leave($('#bt').value), 680);
+});

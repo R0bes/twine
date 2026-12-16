@@ -15,6 +15,8 @@ let bzTmp = null,
   cmtDrag = null;
 vp.addEventListener('contextmenu', e => e.preventDefault());
 vp.addEventListener('pointerdown', e => {
+  // the logo is the (deliberately quiet) link to the start page: don't capture the pointer for panning
+  if (e.target.closest('#head')) return;
   down = true;
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   $('#pop').hidden = true;
@@ -398,9 +400,12 @@ vp.addEventListener('pointermove', e => {
     return;
   }
   if (pan) {
-    view.x = pan.vx + e.clientX - pan.x;
-    view.y = pan.vy + e.clientY - pan.y;
+    const x = (view.x = pan.vx + e.clientX - pan.x),
+      y = (view.y = pan.vy + e.clientY - pan.y);
     apply();
+    // at a limit the drag takes the board with it, so dragging back moves it at once
+    pan.vx += view.x - x;
+    pan.vy += view.y - y;
   }
 });
 function endPointer(e) {
@@ -483,7 +488,7 @@ function endPointer(e) {
     setCand(null);
     railHover = null;
     if (id && id !== from && lk === 'ans') {
-      if ((items.get(id) || {}).type !== 'card') toast('Als Antwort bitte eine Karte wählen');
+      if ((items.get(id) || {}).type !== 'card') toast('Als Antwort bitte eine Karte wählen', 4000, true);
       else {
         const rid = createRef(from, id, 'ans');
         if (rid) {
@@ -702,11 +707,11 @@ world.addEventListener('click', e => {
     const from = linkFrom,
       kind = linkKind;
     if (kind === 'ans' && (items.get(id) || {}).type !== 'card') {
-      toast('Als Antwort bitte eine Karte wählen');
+      toast('Als Antwort bitte eine Karte wählen', 4000, true);
       return;
     }
     if (kind === 'ans' && answersOf(from).some(r => r.dst.id === id)) {
-      toast('Ist schon als Antwort verknüpft');
+      toast('Ist schon als Antwort verknüpft', 4000, true);
       return;
     }
     linkFrom = null;
@@ -719,7 +724,7 @@ world.addEventListener('click', e => {
     return;
   }
   if (id && lockedBy(id) && id !== sel) {
-    toast(`${pname(lockedBy(id))} bearbeitet das gerade.`);
+    toast(`${pname(lockedBy(id))} bearbeitet das gerade.`, 4000, true);
     return;
   }
   const tx = e.target.closest('.tx');
