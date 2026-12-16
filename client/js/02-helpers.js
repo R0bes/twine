@@ -9,16 +9,21 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const ab = v => (v === 'a' || v === 'b' ? v : '');
 const other = p => (p === 'a' ? 'b' : p === 'b' ? 'a' : '');
 const clone = o => JSON.parse(JSON.stringify(o));
+// who I am and which board was open last are remembered per session
+const lsK = k => {
+  const s = new URLSearchParams(location.search).get('s');
+  return s && (k === 'tw-me' || k === 'tw-last') ? k + ':' + s : k;
+};
 const lsG = k => {
   try {
-    return localStorage.getItem(k);
+    return localStorage.getItem(lsK(k));
   } catch (e) {
     return null;
   }
 };
 const lsS = (k, v) => {
   try {
-    localStorage.setItem(k, v);
+    localStorage.setItem(lsK(k), v);
   } catch (e) {}
 };
 // personal theme: neutral (resting controls, secondary text) and accent (active, highlight, now)
@@ -58,6 +63,50 @@ function applyTheme() {
   }
 }
 applyTheme();
+// the same colour turned on the OKLCH hue circle (same lightness, chroma reduced until it fits sRGB); null for greys
+function rotateHue(hex, deg) {
+  const lin = [1, 3, 5].map(i => {
+    const v = parseInt(hex.substr(i, 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  const [r, g, b] = lin,
+    l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b),
+    m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b),
+    s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b),
+    L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    h = Math.atan2(B, A) + (deg * Math.PI) / 180;
+  let C = Math.hypot(A, B);
+  if (C < 0.04) return null;
+  for (; ; C *= 0.96) {
+    const a2 = C * Math.cos(h),
+      b2 = C * Math.sin(h),
+      l2 = (L + 0.3963377774 * a2 + 0.2158037573 * b2) ** 3,
+      m2 = (L - 0.1055613458 * a2 - 0.0638541728 * b2) ** 3,
+      s2 = (L - 0.0894841775 * a2 - 1.291485548 * b2) ** 3,
+      out = [
+        4.0767416621 * l2 - 3.3077115913 * m2 + 0.2309699292 * s2,
+        -1.2684380046 * l2 + 2.6097574011 * m2 - 0.3413193965 * s2,
+        -0.0041960863 * l2 - 0.7034186147 * m2 + 1.707614701 * s2
+      ];
+    if (C > 0.001 && out.some(v => v < -0.0005 || v > 1.0005)) continue;
+    return (
+      '#' +
+      out
+        .map(v => {
+          v = Math.min(1, Math.max(0, v));
+          v = v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055;
+          return Math.round(v * 255)
+            .toString(16)
+            .padStart(2, '0');
+        })
+        .join('')
+    );
+  }
+}
+// grey is the app's own colour, so a person can't have it
+const isGrey = c => rotateHue(c, 0) === null;
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0);
 const str = v => (typeof v === 'string' ? v : '');
 const okColor = c => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : null);

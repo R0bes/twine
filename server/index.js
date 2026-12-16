@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { Store } = require('./store');
 const { Hub } = require('./hub');
+const { Sessions } = require('./sessions');
 
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -28,6 +29,33 @@ function loadKey() {
 const keyOk = k =>
   typeof k === 'string' && k.length === KEY.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(KEY));
 
+// TWINE_SESSIONS=1: visitors get a start page where they can create their own sessions
+const sessions = process.env.TWINE_SESSIONS === '1' ? new Sessions(path.join(DATA, 'sessions')) : null;
+// behind a reverse proxy the client address is the last entry the proxy appended
+const clientIp = req =>
+  (process.env.TWINE_TRUST_PROXY === '1' && (req.headers['x-forwarded-for'] || '').split(',').pop().trim()) ||
+  req.socket.remoteAddress;
+
+function createSession(req, res) {
+  let body = '';
+  req.on('data', c => {
+    body += c;
+    if (body.length > 4096) req.destroy();
+  });
+  req.on('end', () => {
+    let out;
+    try {
+      out = sessions.create(clientIp(req), String(JSON.parse(body || '{}').password || ''));
+    } catch (e) {
+      console.error(e);
+      out = { status: 400, error: 'failed' };
+    }
+    const { status, ...json } = out;
+    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(json));
+  });
+}
+
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -44,6 +72,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/plain' });
     return res.end('ok');
   }
+  if (sessions && url.pathname === '/api/sessions' && req.method === 'POST') return createSession(req, res);
   let rel;
   try {
     rel = decodeURIComponent(url.pathname);
@@ -57,6 +86,8 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
   if (url.pathname === '/' || url.pathname.endsWith('/')) file = path.join(file, 'index.html');
+  if (sessions && url.pathname === '/' && !url.searchParams.has('s') && !url.searchParams.has('k'))
+    file = path.join(CLIENT, 'start.html');
   fs.readFile(file, (err, buf) => {
     if (err) {
       res.writeHead(404);
@@ -65,7 +96,8 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, {
       'content-type': TYPES[path.extname(file)] || 'application/octet-stream',
       'cache-control': 'no-cache',
-      'x-content-type-options': 'nosniff'
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer'
     });
     res.end(buf);
   });
@@ -82,17 +114,17 @@ server.on('upgrade', (req, socket, head) => {
     return;
   }
   wss.handleUpgrade(req, socket, head, ws => {
-    if (!keyOk(url.searchParams.get('k') || '')) {
-      ws.close(4001, 'invalid key');
-      return;
-    }
-    hub.attach(ws);
+    const k = url.searchParams.get('k') || '';
+    if (keyOk(k)) return hub.attach(ws);
+    if (sessions && k && sessions.attach(k, ws)) return;
+    ws.close(4001, 'invalid key');
   });
 });
 
 function shutdown() {
   try {
     store.persist();
+    if (sessions) sessions.persistAll();
   } catch (e) {
     console.error(e);
   }

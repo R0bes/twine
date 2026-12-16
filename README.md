@@ -2,7 +2,7 @@
 
 Ein gemeinsames, zoombares Board, auf dem zwei Menschen eine Situation zusammen rekonstruieren oder ein Gespräch live mitschreiben – entlang einer Zeitleiste, mit Bezügen zwischen Aussagen und einer Zustimmung beider Seiten für jeden Eintrag.
 
-> Zwei Fäden, verdreht, halten mehr als jeder allein.
+> Zwirn ist stärker als ein Faden
 
 ## Starten
 

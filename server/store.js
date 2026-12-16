@@ -17,14 +17,19 @@ function merge(a, b) {
 }
 
 class Store extends EventEmitter {
-  constructor(file) {
+  constructor(file, { maxBytes = Infinity } = {}) {
     super();
+    this.maxBytes = maxBytes;
+    this.bytes = 0;
     this.file = file;
     this.docs = new Map();
     this.timer = null;
     try {
       const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-      for (const [p, d] of Object.entries(raw.docs || {})) this.docs.set(p, d);
+      for (const [p, d] of Object.entries(raw.docs || {})) {
+        this.docs.set(p, d);
+        this.bytes += size(p, d);
+      }
     } catch (e) {
       if (e.code !== 'ENOENT') throw e;
     }
@@ -48,6 +53,9 @@ class Store extends EventEmitter {
       after = merge(before, data);
     } else if (op === 'delete') after = null;
     else throw code('bad_op');
+    const grow = (after ? size(p, after) : 0) - (before ? size(p, before) : 0);
+    if (grow > 0 && this.bytes + grow > this.maxBytes) throw code('quota');
+    this.bytes += grow;
     if (after) this.docs.set(p, after);
     else this.docs.delete(p);
     this.persistSoon();
@@ -84,6 +92,7 @@ class Store extends EventEmitter {
   }
 }
 
+const size = (p, d) => p.length + Buffer.byteLength(JSON.stringify(d));
 function validPath(p) {
   return typeof p === 'string' && /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)+$/.test(p) && p.split('/').length % 2 === 0;
 }

@@ -24,7 +24,7 @@
 <header id="top">
   <div id="lcol">
   <div id="bbox" class="bar">
-    <div id="btitle"><input id="bt" data-key="bt" aria-label="Board-Titel" placeholder="Ohne Titel"><button data-act="bmenu" id="bmb" aria-expanded="false" aria-haspopup="true" title="Boards" aria-label="Boards"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
+    <div id="btitle"><button data-act="bmenu" id="bmb" aria-expanded="false" aria-haspopup="true" aria-label="Boards"><span id="bt"></span><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
     <div id="bmenu" class="fl" style="position:absolute" hidden>
       <ul id="blist" aria-label="Boards"></ul>
       <div class="brow">
@@ -32,7 +32,6 @@
         <button data-act="exp" title="Als JSON speichern" aria-label="Als JSON speichern"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
         <button data-act="imp" title="JSON laden (als neues Board)" aria-label="JSON laden"><svg class="i" viewBox="0 0 24 24"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg></button>
         <input type="file" id="impf" accept=".json,application/json" hidden>
-        <button data-act="bdel" id="bdel" title="Board löschen" aria-label="Board löschen"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
       </div>
     </div>
   </div>
@@ -51,7 +50,7 @@
 
 
 <div id="vp" class="pan" aria-label="Arbeitsfläche">
-  <div id="world"><div id="rail"></div><div id="cmts"></div><div id="rpop"></div><svg id="tmpl"></svg><svg id="lhit"></svg><div id="flow"></div><div id="free"></div><svg id="lines"></svg><div id="curs"></div></div>
+  <div id="world"><div id="brand"><svg viewBox="0 0 32 32" fill="none" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M4 26C12 26 20 6 28 6" stroke="#7048e8"/><path d="M4 6C12 6 20 26 28 26" stroke="#1c7ed6"/></svg><span>Twine</span></div><div id="rail"></div><div id="cmts"></div><div id="rpop"></div><svg id="tmpl"></svg><svg id="lhit"></svg><div id="flow"></div><div id="free"></div><svg id="lines"></svg><div id="curs"></div></div>
 </div>
 
 <div id="mini" class="bar" aria-label="Übersicht"><canvas id="minic"></canvas></div>
@@ -103,5 +102,6 @@
 <script src="js/23-text-selection.js"></script>
 <script src="js/24-events-inputs.js"></script>
 <script src="js/25-boards-and-data.js"></script>
+<script src="js/26-session.js"></script>
 </body>
 </html>

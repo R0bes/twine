@@ -32,7 +32,15 @@ function toWorld(cx, cy) {
 let miniBox = null,
   miniK = 1,
   showMini = lsG('tw-mini') !== '0';
+// the app name sits on the background, a bit above the board
+function placeBrand() {
+  const b = contentBox();
+  // horizontally where the start page shows it (screen centre in the default view)
+  $('#brand').style.left = (innerWidth < 640 ? FX + FW / 2 : Math.min(FX + FW / 2, innerWidth / 2 - 70)) + 'px';
+  $('#brand').style.top = Math.min(b ? b.y0 : FY, FY) - 106 + 'px';
+}
 function drawMini() {
+  placeBrand();
   const cv = $('#minic');
   $('#minib') && $('#minib').classList.toggle('on', showMini);
   if (!cv || !cur || innerWidth < 700 || !showMini) {
@@ -46,7 +54,8 @@ function drawMini() {
   }
   const x0 = 40,
     x1 = Math.max(FX + FW + 30, b.x1),
-    y0 = b.y0 - 10,
+    br = wrect($('#brand')),
+    y0 = Math.min(b.y0, br.y) - 10,
     y1 = b.y1 + 10;
   const tb = document.querySelector('#ctlw'),
     lim = Math.max(90, innerHeight - 28 - (tb ? tb.getBoundingClientRect().bottom : 220) - 16);
@@ -68,11 +77,15 @@ function drawMini() {
   const c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, W, H);
-  const cs = getComputedStyle(document.documentElement),
-    mute = cs.getPropertyValue('--mute').trim() || '#888',
-    ink = cs.getPropertyValue('--ink').trim() || '#222',
-    line = cs.getPropertyValue('--line').trim() || '#ccc',
-    acc = cs.getPropertyValue('--acc').trim() || '#ff4f00';
+  // canvas cannot parse light-dark(), so let the browser resolve the theme colours first
+  const tok = n => {
+    cv.style.color = `var(--${n})`;
+    return getComputedStyle(cv).color;
+  };
+  const mute = tok('mute'),
+    ink = tok('ink'),
+    line = tok('line'),
+    acc = tok('acc');
   const X = x => ox + x * kx,
     Y = y => oy + y * ky;
   const rr = (x, y, w, h, r) => {
@@ -138,6 +151,28 @@ function drawMini() {
     } catch (x) {}
   }
   c.restore();
+  // app name: logo and a bar for the word
+  {
+    const h = clamp(br.h * ky, 6, 11),
+      k = h / 32,
+      x = X(br.x + br.w / 2) - h,
+      y = Y(br.y + br.h / 2) - h / 2;
+    c.save();
+    c.globalAlpha = 0.55;
+    c.translate(x, y);
+    c.scale(k, k);
+    c.lineWidth = 4;
+    c.lineCap = 'round';
+    c.strokeStyle = '#7048e8';
+    c.stroke(new Path2D('M4 26C12 26 20 6 28 6'));
+    c.strokeStyle = '#1c7ed6';
+    c.stroke(new Path2D('M4 6C12 6 20 26 28 26'));
+    c.fillStyle = acc;
+    c.beginPath();
+    c.roundRect(36, 11, 32, 10, 5);
+    c.fill();
+    c.restore();
+  }
   // now
   if (nowR) {
     c.globalAlpha = 1;
@@ -261,6 +296,16 @@ function fit() {
     y = tall ? top - b.y0 * s0 : top + Math.max(0, (H - top - bottom - (b.y1 - b.y0) * s0) / 2) - b.y0 * s0;
   fitPrev = { prev: { ...view }, fitS: s0, fitX: x };
   animateTo({ s: s0, x, y });
+}
+function fitWidthWhenReady(id, tries = 20) {
+  setTimeout(() => {
+    if (cur !== id) return;
+    const b = items.size && contentBox();
+    if (!b) return void (tries && fitWidthWhenReady(id, tries - 1));
+    const s = clamp((vp.clientWidth - 16) / (b.x1 - b.x0), 0.3, 1);
+    view = { s, x: 8 - b.x0 * s, y: 64 - b.y0 * s };
+    apply();
+  }, 300);
 }
 function ensureVisible(id) {
   const a = anchorRect(id, new Set());

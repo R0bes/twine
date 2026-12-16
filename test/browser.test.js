@@ -86,7 +86,7 @@ test('browser', { skip }, async t => {
     ]);
     await chooser.accept([file]);
     await page.waitForFunction(n => items.size === n, { timeout: 15000 }, expected);
-    assert.match(await page.$eval('#bt', e => e.value), /Der verpasste Filmabend/);
+    assert.match(await page.$eval('#bt', e => e.textContent), /Der verpasste Filmabend/);
     assert.ok((await page.$$eval('#flow .it', e => e.length)) > 20, 'cards are rendered');
     assert.deepStrictEqual(page.errors, []);
   });

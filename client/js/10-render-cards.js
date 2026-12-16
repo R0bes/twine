@@ -168,7 +168,7 @@ const OLDC = {
   '#868e96': '#dee2e6'
 };
 // person colours: clear, well separable, no orange
-const PCOLS = ['#7048e8', '#1c7ed6', '#0ca678', '#d6336c', '#37b24d', '#9c36b5', '#1098ad', '#495057'];
+const PCOLS = ['#7048e8', '#1c7ed6', '#0ca678', '#d6336c', '#37b24d', '#9c36b5', '#1098ad'];
 const colorOf = it => {
   const c = OLDC[it.color] || it.color;
   return COLORS.includes(c) ? c : '';

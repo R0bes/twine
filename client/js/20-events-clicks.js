@@ -134,18 +134,18 @@ document.addEventListener('click', e => {
       $('#bmenu').hidden = true;
       newBoard();
       break;
+    case 'bren': {
+      renaming = b.dataset.id;
+      renderTop();
+      const t = $('#blist .bren');
+      t.focus();
+      t.select();
+      break;
+    }
     case 'bdel':
-      if (confirmDel === 'board') delBoard();
-      else {
-        confirmDel = 'board';
-        renderTop();
-      }
-      break;
-    case 'exp':
-      exportJSON();
-      break;
-    case 'imp':
-      $('#impf').click();
+      if (confirmDel === 'board:' + b.dataset.id) delBoard(b.dataset.id);
+      else confirmDel = 'board:' + b.dataset.id;
+      renderTop();
       break;
     case 'bdate': {
       const bd = boards.find(x => x.id === cur);

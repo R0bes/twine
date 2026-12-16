@@ -53,3 +53,166 @@
     0 0 0 1.5px color-mix(in srgb, var(--ink) 40%, transparent),
     0 10px 30px #0000002e;
 }
+
+/* phones: tools move to the bottom edge, zooming is done by pinching */
+@media (max-width: 640px) {
+  #ctlw {
+    flex-direction: row !important;
+    position: fixed;
+    left: 8px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    gap: 5px;
+  }
+  #zoom {
+    right: 8px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  #zoom [data-act='zin'],
+  #zoom [data-act='zout'],
+  #zoom #panb,
+  #zoom #minib,
+  #zoom #zl {
+    display: none !important;
+  }
+  #top {
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+  }
+  #lcol {
+    min-width: 0;
+  }
+  #btitle {
+    max-width: 100%;
+  }
+  #btitle #bt {
+    min-width: 0;
+    max-width: 30vw;
+    text-overflow: ellipsis;
+  }
+}
+
+/* app base tone: menu icons rest in the colour of the board title */
+:where(#top .bar button:not(.pp), #ctlw button, #zoom button, #ppl .share):where(
+  :not(:hover, .on, .open, .warnb, [aria-pressed='true'])
+),
+#zoom #minib.on:not(:hover) {
+  color: color-mix(in srgb, var(--ink) 75%, var(--mute)) !important;
+}
+#ppl .share {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px dashed var(--line);
+  background: none;
+}
+
+#brand {
+  position: absolute;
+  left: 585px; /* centre of the card column */
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 64px;
+  font-size: 46px;
+  font-weight: 600;
+  color: var(--acc);
+  opacity: 0.3;
+  pointer-events: none;
+  user-select: none;
+}
+#brand svg {
+  width: 64px;
+  height: 64px;
+}
+#cfg {
+  width: 288px;
+}
+#cfg .pal {
+  flex-wrap: nowrap;
+  gap: 5px;
+  padding-left: 6px;
+  padding-right: 0;
+}
+
+/* board switcher: as narrow as its title, opens into the list */
+#bbox {
+  min-width: 0;
+}
+#top #bbox #bmb {
+  width: auto !important;
+  max-width: min(360px, 55vw);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 11px;
+}
+#bt {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+#bmb .i {
+  flex: none;
+}
+#top #bmenu {
+  right: auto;
+  width: min(290px, calc(100vw - 16px));
+}
+#top #blist li {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+#top #blist li > button:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#blist .bacts {
+  display: none;
+  flex: none;
+}
+#blist li:is(:hover, :focus-within, .warn) .bacts {
+  display: flex;
+}
+@media (hover: none) {
+  #blist .bacts {
+    display: flex;
+  }
+}
+#top #blist .bacts button {
+  width: 32px;
+  min-width: 32px;
+  height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: none;
+}
+#top #blist .bacts .i {
+  width: 17px;
+  height: 17px;
+}
+#top #blist .bacts .warnb {
+  color: #e03131 !important;
+}
+#blist .bren {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--acc);
+  background: var(--card);
+  outline: 0;
+}

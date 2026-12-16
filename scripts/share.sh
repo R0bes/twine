@@ -46,16 +46,32 @@ done
 [ -n "$url" ] || { echo "No tunnel URL from cloudflared:" >&2; cat "$log" >&2; exit 1; }
 
 # a new trycloudflare host can take a few seconds until it resolves
+reachable=""
 for _ in $(seq 1 30); do
   [ -n "$stopping" ] && exit 0
-  health "$url" 5 && break
+  health "$url" 5 && { reachable=1; break; }
+  kill -0 "$tunnel" 2>/dev/null || { echo "Der Tunnel ist beim Aufbau beendet:" >&2; cat "$log" >&2; exit 1; }
   sleep 2
 done
+[ -n "$stopping" ] && exit 0
 
 key="${TWINE_KEY:-$(tr -d '[:space:]' < "$DATA/invite-key")}"
 echo
-echo "  Einladungslink:  $url/?k=$key"
+if [ -n "$reachable" ]; then
+  echo "  Einladungslink:  $url/?k=$key"
+else
+  echo "  ACHTUNG: Der Einladungslink ist von hier aus nicht erreichbar."
+  echo "  Oft legt Cloudflare den DNS-Eintrag zu spät oder gar nicht an."
+  echo "  Erst testen, bevor du ihn verschickst, oder Strg+C und nochmal versuchen."
+  echo
+  echo "  Einladungslink (ungeprüft):  $url/?k=$key"
+fi
 echo "  lokal:           $LOCAL/?k=$key"
+if [ "${TWINE_SESSIONS:-}" = 1 ]; then
+  echo
+  echo "  Startseite:      $url/"
+  echo "  lokal:           $LOCAL/"
+fi
 echo
 echo "Beenden mit Strg+C."
 

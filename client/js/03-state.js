@@ -32,10 +32,14 @@ function maybeJoin() {
   const slot = free[0],
     oth = slot === 'a' ? 'b' : 'a',
     taken = claimed(oth) ? people[oth].c : null;
-  let col = PCOLS.find(c => c !== taken);
-  const draw = () => {
-    ov.innerHTML = `<div class="jc"><div class="jt">Twine</div><input id="jn" placeholder="Name" maxlength="40" aria-label="Name"><div class="jrow">${PCOLS.map(c => `<button class="jc1${c === col ? ' on' : ''}" data-jc="${c}" style="--hc:${c}" ${c === taken ? 'disabled aria-label="vergeben"' : `aria-label="Farbe ${c}"`}></button>`).join('')}</div><button class="jgo" data-jgo="1" style="--pc:${col}">${ic('cr')}</button></div>`;
-    setTimeout(() => $('#jn') && $('#jn').focus(), 0);
+  // the second person is offered the colour 120° away from the first one
+  const sug = taken ? rotateHue(taken, 120) : null,
+    opts = sug ? [sug, ...PCOLS.filter(c => c !== sug)] : PCOLS;
+  let col = opts.find(c => c !== taken);
+  ov.innerHTML = `<div class="jc"><div class="jline"><i class="jdot"></i><input id="jn" placeholder="Name" maxlength="40" aria-label="Name"><button class="jgo" data-jgo="1" title="Los" aria-label="Los">${ic('cr')}</button></div><div class="jpal">${opts.map(c => `<button data-jc="${c}" style="--hc:${c}" ${c === taken ? 'disabled aria-label="vergeben"' : `aria-label="Farbe ${c}"`}></button>`).join('')}<label title="Beliebige Farbe"><input type="color" id="jcol" value="${col}" aria-label="Beliebige Farbe"></label></div></div>`;
+  const tint = () => {
+    ov.style.setProperty('--pc', col);
+    ov.querySelectorAll('[data-jc]').forEach(b => b.classList.toggle('on', b.dataset.jc === col));
   };
   const go = () => {
     const n = ($('#jn').value || '').trim();
@@ -58,20 +62,31 @@ function maybeJoin() {
     me = s;
     lsS('tw-me', me);
     if (db) w(db.doc('meta/people').set(np));
+    // suggestion accepted: the third corner of the triad becomes the accent, unless one was chosen already
+    if (col === sug && !theme.acc) {
+      theme = { ...theme, acc: rotateHue(taken, 240) };
+      lsS('tw-theme', JSON.stringify(theme));
+      applyTheme();
+      if (db) w(db.doc('meta/theme').set(JSON.parse(JSON.stringify(theme))));
+    }
     people = np;
     ov.remove();
     room && room.presence({ p: me }).catch(() => {});
     render();
   };
-  draw();
+  tint();
+  setTimeout(() => $('#jn') && $('#jn').focus(), 0);
+  ov.addEventListener('input', e => {
+    if (e.target.id !== 'jcol') return;
+    if (isGrey(e.target.value)) return toast('Grau gehört der App');
+    col = e.target.value;
+    tint();
+  });
   ov.addEventListener('click', e => {
     const c = e.target.closest('[data-jc]');
     if (c && !c.disabled) {
-      const n = $('#jn').value;
       col = c.dataset.jc;
-      draw();
-      $('#jn').value = n;
-      return;
+      tint();
     }
     if (e.target.closest('[data-jgo]')) go();
   });
@@ -79,7 +94,8 @@ function maybeJoin() {
     if (e.key === 'Enter') go();
   });
 }
-let boards = [],
+let renaming = null,
+  boards = [],
   bLoaded = false,
   cur = null,
   items = new Map(),

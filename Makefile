@@ -4,7 +4,8 @@
 # Local settings (PORT, HOST, TWINE_DATA, TWINE_KEY), see .env.example.
 # A value on the command line wins: make share PORT=9000
 -include .env
-export $(filter PORT HOST TWINE_DATA TWINE_KEY,$(.VARIABLES))
+TWINE_SESSIONS ?= 1
+export $(filter PORT HOST TWINE_DATA TWINE_KEY TWINE_SESSIONS TWINE_ADMIN,$(.VARIABLES))
 DATA := $(or $(TWINE_DATA),data)
 
 help: ## Show available targets

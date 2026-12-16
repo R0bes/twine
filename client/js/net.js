@@ -7,6 +7,8 @@
   // The invite link carries the access key as ?k=…; it is remembered and removed from the address bar.
   function inviteKey() {
     const u = new URL(location.href);
+    // a session link (?s=…) stays in the address bar, so it can be shared and each tab keeps its session
+    if (u.searchParams.get('s')) return u.searchParams.get('s');
     let k = u.searchParams.get('k');
     if (k) {
       try {

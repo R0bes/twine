@@ -21,22 +21,23 @@ function renderTop() {
   const b = boards.find(x => x.id === cur);
   $('#bmb').setAttribute('aria-expanded', String(!$('#bmenu').hidden));
   $('#btitle').classList.toggle('open', !$('#bmenu').hidden);
-  $('#blist').innerHTML = boards
-    .map(
-      x =>
-        `<li><button data-act="bgo" data-id="${esc(x.id)}" class="${x.id === cur ? 'on' : ''}">${esc(x.title || 'Ohne Titel')}</button></li>`
-    )
-    .join('');
-  const bt = $('#bt');
-  if (document.activeElement !== bt) bt.value = b ? b.title || '' : '';
-  bt.disabled = !b;
-  const bd = $('#bdel');
-  bd.classList.toggle('warnb', confirmDel === 'board');
-  bd.disabled = !b;
+  // don't rebuild the list under a title that is being typed
+  if (!document.activeElement?.classList.contains('bren'))
+    $('#blist').innerHTML = boards
+      .map(x => {
+        const id = esc(x.id);
+        if (x.id === renaming)
+          return `<li><input class="bren" data-bren="${id}" value="${esc(x.title || '')}" placeholder="Ohne Titel" aria-label="Board-Titel"></li>`;
+        const warn = confirmDel === 'board:' + x.id;
+        return `<li class="${warn ? 'warn' : ''}"><button data-act="bgo" data-id="${id}" class="${x.id === cur ? 'on' : ''}">${esc(x.title || 'Ohne Titel')}</button><span class="bacts">${btn('bren', 'pen', 'Umbenennen', `data-id="${id}"`)}${btn('bdel', 'trash', warn ? 'Wirklich löschen?' : 'Löschen', `data-id="${id}"${warn ? ' class="warnb"' : ''}`)}</span></li>`;
+      })
+      .join('');
+  $('#bt').textContent = (b && b.title) || 'Ohne Titel';
   $('#ppl').innerHTML = ['a', 'b']
-    .map(
-      x =>
-        `<button class="pp${me === x ? ' me' : ''}${online[x] || me === x ? ' on' : ''}" style="--pc:${pc(x)}" data-act="me" data-v="${x}" title="${esc(pname(x))}${me === x ? ' (ich) – Name und Farbe ändern' : devMode() ? ' – als diese Person arbeiten (Testmodus)' : online[x] ? ' – online' : ''}" aria-pressed="${me === x}">${esc(initials(pname(x)))}</button>`
+    .map(x =>
+      me && x !== me && !claimed(x) && new URLSearchParams(location.search).get('s')
+        ? `<button class="pp share" data-act="share" title="Link kopieren" aria-label="Link kopieren"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>`
+        : `<button class="pp${me === x ? ' me' : ''}${online[x] || me === x ? ' on' : ''}" style="--pc:${pc(x)}" data-act="me" data-v="${x}" title="${esc(pname(x))}" data-tipc="${pc(x)}" aria-pressed="${me === x}">${esc(initials(pname(x)))}</button>`
     )
     .join('');
   for (const x of ['a', 'b']) {
@@ -54,7 +55,7 @@ function renderTop() {
           c =>
             `<button class="${c === pc(x) ? 'on' : ''}" style="--hc:${c}" data-act="pcol" data-p="${x}" data-c="${c}" aria-label="Farbe ${c}"></button>`
         ).join('') +
-        `<label title="Eigene Farbe" style="--hc:${pc(x)}"><input type="color" data-pc="${x}" value="${pc(x)}" aria-label="Eigene Farbe"></label>`;
+        `<label title="Beliebige Farbe" style="--hc:${pc(x)}"><input type="color" data-pc="${x}" value="${pc(x)}" aria-label="Beliebige Farbe"></label>`;
     }
   }
   document.documentElement.style.setProperty('--mc', me ? pc(me) : 'var(--acc)');

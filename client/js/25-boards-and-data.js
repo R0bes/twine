@@ -14,18 +14,29 @@ function newBoard() {
   boards = [{ id, title: '', date: today, ts: Date.now() }, ...boards.filter(b => b.id !== id)];
   w(db.doc('boards/' + id).set({ title: '', date: today, ts: Date.now() }));
   goBoard(id);
-  setTimeout(() => {
-    const t = $('#bt');
-    t.focus();
-    t.select();
-  }, 80);
 }
-function delBoard() {
+function delBoard(id) {
   confirmDel = null;
-  const id = cur;
-  if (!id) return;
-  [...items.keys()].forEach(k => w(ref(k).delete()));
+  if (id === cur) [...items.keys()].forEach(k => w(ref(k).delete()));
+  else {
+    // the items of a board that isn't open are not loaded: fetch them once
+    let done = false,
+      un = null;
+    un = db
+      .collection('items')
+      .where('bid', '==', id)
+      .onSnapshot(s => {
+        if (done || s.metadata.fromCache) return;
+        done = true;
+        s.docs.forEach(d => w(db.doc('items/' + d.id).delete()));
+        setTimeout(() => un && un());
+      });
+  }
   w(db.doc('boards/' + id).delete());
+  if (id !== cur) {
+    boards = boards.filter(b => b.id !== id);
+    return renderTop();
+  }
   undoStack = [];
   redoStack = [];
   boards = boards.filter(b => b.id !== id);
@@ -63,11 +74,13 @@ function pickBoard() {
             ? v
             : innerWidth < 640
               ? { x: 0, y: 60, s: 0.6 }
-              : { x: 70, y: 40, s: 1 };
+              : { x: Math.max(70, innerWidth / 2 - FX - FW / 2), y: 186 - FY, s: 1 };
       } catch (e) {
         view = { x: 70, y: 40, s: 1 };
       }
       apply();
+      // on a phone, a board without a remembered view opens scaled to the screen width
+      if (innerWidth < 640 && !lsG('tw-v2-' + cur)) fitWidthWhenReady(cur);
       unsubItems = db
         .collection('items')
         .where('bid', '==', cur)

@@ -18,13 +18,21 @@ const freePort = () =>
     s.on('error', rej);
   });
 
-async function startServer() {
+async function startServer(env = {}) {
   const port = await freePort();
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'twine-test-'));
   const proc = spawn(process.execPath, ['server/index.js'], {
     cwd: ROOT,
     stdio: 'ignore',
-    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', TWINE_DATA: data, TWINE_KEY: KEY }
+    env: {
+      ...process.env,
+      PORT: String(port),
+      HOST: '127.0.0.1',
+      TWINE_DATA: data,
+      TWINE_KEY: KEY,
+      TWINE_SESSIONS: '',
+      ...env
+    }
   });
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 50; i++) {
