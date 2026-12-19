@@ -7,6 +7,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { Boards } = require('./boards');
+const { attachRecording, sessions } = require('./live-recording');
 const { transcription } = require('./transcription-api');
 const { migrate } = require('./migrate');
 
@@ -79,6 +80,8 @@ async function api(req, res, url, body) {
   else if (what === 'boards' && sub === 'invites' && iid && m === 'POST')
     out = boards.answer(id, token, iid, body.accept === true);
   else if (what === 'boards' && sub === 'invites' && iid && m === 'DELETE') out = boards.answer(id, token, iid, null);
+  else if (what === 'boards' && sub === 'transcription' && m === 'POST' && sessions.has(id))
+    out = { status: 409, error: 'recording_active' };
   else if (what === 'boards' && sub === 'transcription' && !iid && ['GET', 'POST'].includes(m))
     out = await boards.buddy(id, token, (file, store) => transcription(file, store, id, m, body));
   else if (what === 'boards' && sub === 'buddy' && !iid && m === 'GET')
@@ -195,7 +198,21 @@ const server = http.createServer((req, res) => {
 const wss = new WebSocketServer({ noServer: true, maxPayload: 512 * 1024 });
 server.on('upgrade', (req, socket, head) => {
   const url = urlOf(req);
-  if (!url || url.pathname !== '/ws' || !sameOrigin(req)) return socket.destroy();
+  if (!url || !sameOrigin(req)) return socket.destroy();
+  if (url.pathname === '/ws/recording') {
+    const id = url.searchParams.get('b'), token = tokenOf(req);
+    if (!token || !boards.seat(id, token)) return socket.destroy();
+    const config = boards.buddy(id, token, (file, store) => {
+      const people = store.get('meta/people') || {};
+      return { file: file.replace(/\.buddy\.json$/, '.transcription.json'),
+        participants: { a: people.a?.n || 'A', b: people.b?.n || 'B' } };
+    });
+    if (!config.file) return socket.destroy();
+    return wss.handleUpgrade(req, socket, head, ws => attachRecording(ws, {
+      ...config, boardId: id, authorized: () => !!boards.seat(id, token)
+    }));
+  }
+  if (url.pathname !== '/ws') return socket.destroy();
   wss.handleUpgrade(req, socket, head, ws => {
     // invalid or oversized frames: ws closes the connection itself, but without a listener the error is fatal
     ws.on('error', () => {});
