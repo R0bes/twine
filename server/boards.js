@@ -247,7 +247,7 @@ class Boards {
   }
   drop(id) {
     const { kind } = this.access.get(id);
-    for (const ext of ['.json', '.access.json', '.buddy.json']) {
+    for (const ext of ['.json', '.access.json', '.buddy.json', '.transcription.json', '.transcription.pcm', '.transcription.json.tmp']) {
       const f = this.file(kind, id, ext);
       if (!fs.existsSync(f)) continue;
       if (kind === 'keep') {
