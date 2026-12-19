@@ -429,6 +429,10 @@ test('browser', { skip }, async t => {
     assert.equal(await frame.$eval('#now-card .tc-final', e => e.textContent), 'First Second');
     assert.equal(await frame.$eval('#now-card .tc-partial', e => e.textContent), '');
     assert.equal(await frame.$eval('#now-card', e => e.sameElement), true, 'the Now Card itself remains in place');
+    assert.ok(await frame.$('#now-card.transcribing article[aria-label="Rohtranskript"]'));
+    assert.equal(await frame.$eval('#rail .tl.n', e => e.textContent), 'Jetzt');
+    assert.ok(await frame.$('#rail .rcon.now-link'));
+    assert.equal((await frame.$$('#rail .rd.m.rn')).length, 2, 'the Now range has a start and end marker');
     assert.equal(await frame.$eval('#now-card #comp', e => getComputedStyle(e).display), 'none');
     assert.equal(await frame.evaluate(() => tr.state.cards.length), 0);
     const id = await frame.evaluate(() => cur);

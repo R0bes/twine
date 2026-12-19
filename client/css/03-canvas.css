@@ -87,6 +87,17 @@
   width: 2px;
   background: var(--line);
 }
+#rail .now-span {
+  position: absolute;
+  left: 83px;
+  width: 2px;
+  background: var(--acc);
+  pointer-events: none;
+}
+#rail .now-link {
+  --cc: var(--acc);
+  pointer-events: none;
+}
 .rd {
   position: absolute;
   display: block;
@@ -111,6 +122,9 @@
 .rd.rn {
   border-color: var(--acc);
   background: var(--acc);
+}
+.rd.m.rn {
+  background: color-mix(in srgb, var(--acc) 30%, var(--card));
 }
 .tk {
   position: absolute;

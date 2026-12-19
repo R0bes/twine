@@ -1,4 +1,4 @@
-/* The Now Card keeps its position and turns into the raw transcription view. */
+/* The transcription section holds the neutral transcript card. */
 #now-card.audio-drop {
   opacity: 1;
   outline: 2px dashed var(--acc);
@@ -7,16 +7,15 @@
 #now-card.transcribing {
   display: block;
   opacity: 1;
-  background: var(--card);
-  border-left-color: var(--pc, var(--line));
-  padding: 14px 18px;
-  box-shadow: var(--sh);
+  border: 0;
+  padding: 8px;
+  box-shadow: none;
 }
 #now-card.transcribing > :not(#transcription-card) { display: none !important; }
 #transcription-card[hidden], #transcription-card [hidden] { display: none !important; }
 #transcription-card { color: var(--ink); cursor: default; min-width: 0; }
 .tc-header, .tc-heading, .tc-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.tc-header { justify-content: space-between; gap: 8px 14px; }
+.tc-header { justify-content: space-between; gap: 8px 14px; min-height: 28px; padding: 0 6px; }
 .tc-heading { font-size: 15px; min-width: 0; }
 .tc-source-icon { display: inline-flex; color: var(--mute); }
 .tc-source-icon .i { width: 18px; height: 18px; }
@@ -24,8 +23,10 @@
 .tc-state.recording::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e03131; margin-right: 6px; }
 .tc-stop { color: #e03131; width: 32px; height: 32px; }
 .tc-stop:hover { background: color-mix(in srgb, #e03131 11%, transparent); }
-.tc-content { font-size: 16px; line-height: 1.6; margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere;
+.tc-content { background: var(--card); border-radius: 10px; box-shadow: var(--sh); padding: 12px 16px;
+  font-size: 16px; line-height: 1.6; margin-top: 6px;
   min-height: 42px; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; user-select: text; }
+.tc-text { max-width: 76ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tc-partial, .tc-placeholder { color: var(--mute); }
-.tc-notice { margin-top: 8px; }
+.tc-notice { margin: 8px 6px 0; }
 @media (pointer: coarse) { .tc-content { max-height: none; overflow-y: visible; } }

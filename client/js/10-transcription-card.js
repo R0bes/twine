@@ -46,7 +46,9 @@ function renderTranscriptionCard() {
   if (!host.firstElementChild) host.innerHTML = `<header class="tc-header">
     <div class="tc-heading"><span class="tc-source-icon"></span><b class="tc-title"></b><span class="tc-filename"></span></div>
     <div class="tc-controls"><span class="tc-state"></span><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
-    </header><div class="tc-content" tabindex="0" aria-label="Transkribierter Text"><span class="tc-final"></span><span class="tc-partial"></span></div>
+    </header><article class="tc-content" tabindex="0" aria-label="Rohtranskript">
+      <div class="tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div>
+    </article>
     <div class="tc-notice" role="status" hidden></div>`;
   const source = c?.source || s?.source;
   const isLive = source === 'microphone';
@@ -65,7 +67,9 @@ function renderTranscriptionCard() {
   host.querySelector('.tc-title').textContent = title;
   host.querySelector('.tc-filename').textContent = c?.fileName || s?.fileName || '';
   const status = host.querySelector('.tc-state');
-  status.textContent = c?.status || (recording ? 'Läuft …' : s?.mode === 'raw' && s?.error ? 'Unterbrochen' : 'Abgeschlossen');
+  const statusText = c?.status || (recording ? 'Läuft …' : s?.mode === 'raw' && s?.error ? 'Unterbrochen' : 'Abgeschlossen');
+  const statusChanged = status.textContent !== statusText;
+  status.textContent = statusText;
   status.classList.toggle('recording', recording);
   const stop = host.querySelector('.tc-stop');
   stop.hidden = !c;
@@ -80,9 +84,11 @@ function renderTranscriptionCard() {
     if (follow) content.scrollTop = content.scrollHeight;
   }
   const notice = host.querySelector('.tc-notice');
-  notice.textContent = tr.notice || (s?.mode === 'raw' ? s.error || '' : '');
+  const noticeText = tr.notice || (s?.mode === 'raw' ? s.error || '' : '');
+  const noticeChanged = notice.textContent !== noticeText;
+  notice.textContent = noticeText;
   notice.hidden = !notice.textContent;
-  return changed || textChanged;
+  return changed || textChanged || statusChanged || noticeChanged;
 }
 
 function paintTranscription() {

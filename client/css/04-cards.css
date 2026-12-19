@@ -258,7 +258,8 @@ button.cf:hover::after {
   gap: 8px;
   align-items: center;
 }
-.secw {
+.secw,
+#now-card.transcribing {
   background: var(--sec);
   border-radius: 14px;
   padding: 6px 8px 2px;
