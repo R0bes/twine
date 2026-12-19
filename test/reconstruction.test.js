@@ -32,13 +32,33 @@ test('requests structured output and reports metrics', async () => {
     assert.ok(url.endsWith('/api/chat'));
     const body = JSON.parse(options.body);
     assert.equal(body.stream, false);
+    assert.equal(body.think, false);
     assert.equal(body.format.type, 'object');
+    assert.deepEqual(body.options, { temperature: 0, num_ctx: 8192, num_predict: 1024 });
     assert.deepEqual(JSON.parse(body.messages[1].content), input);
     return { ok: true, json: async () => ({
       message: { content: JSON.stringify(complete) }, eval_count: 12
     }) };
   } });
   assert.equal((await client.reconstruct(input, { model: 'test' })).metrics.outputTokens, 12);
+});
+
+test('reports empty content when Ollama uses the output limit for thinking', async () => {
+  const client = createReconstructor({ fetchImpl: async () => ({
+    ok: true,
+    json: async () => ({ message: { content: '', thinking: 'reasoning' }, done_reason: 'length' })
+  }) });
+  await assert.rejects(client.reconstruct(input, { model: 'test' }),
+    /Ollama returned empty response content \(length\)/);
+});
+
+test('reports truncated structured output instead of a generic JSON parse error', async () => {
+  const client = createReconstructor({ fetchImpl: async () => ({
+    ok: true,
+    json: async () => ({ message: { content: '{"contributions":[' }, done_reason: 'length' })
+  }) });
+  await assert.rejects(client.reconstruct(input, { model: 'test' }),
+    /Ollama response was truncated at generation limit/);
 });
 
 test('rejects concurrent calls and releases the lock after failure', async () => {
