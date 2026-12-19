@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const { openAudiopsy } = require('./audiopsy-stream');
 const { createBuffer } = require('./transcription-buffer');
 const { createReconstructor } = require('./reconstruction');
+const { active } = require('./transcription-api');
 const sessions = new Map();
 const client = createReconstructor();
 
@@ -11,7 +12,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
   model: process.env.TWINE_RECONSTRUCTION_MODEL || 'qwen3.5:4b', numCtx: 8192
 }) }) {
   const send = data => { if (ws.readyState === 1) ws.send(JSON.stringify(data)); };
-  if (sessions.size || fs.existsSync(file) || fs.existsSync(file.replace(/\.json$/, '.pcm'))) {
+  if (sessions.size || active.has(file) || fs.existsSync(file) || fs.existsSync(file.replace(/\.json$/, '.pcm'))) {
     ws.close(4009, 'recording exists'); return;
   }
   sessions.set(boardId, true);
