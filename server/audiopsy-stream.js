@@ -1,0 +1,83 @@
+'use strict';
+const WebSocket = require('ws');
+const { EventEmitter } = require('node:events');
+
+function openAudiopsy({ url = process.env.AUDIOPSY_URL || 'http://127.0.0.1:9500',
+  token = process.env.AUDIOPSY_API_TOKEN, model = process.env.AUDIOPSY_MODEL,
+  language = 'de', sampleRate = 48000, Socket = WebSocket } = {}) {
+  if (!token) throw new Error('Audiopsy token is required');
+  if (!Number.isInteger(sampleRate) || sampleRate < 8000 || sampleRate > 96000)
+    throw new Error('Invalid sample rate');
+  const endpoint = new URL(url);
+  if (!['http:', 'https:', 'ws:', 'wss:'].includes(endpoint.protocol))
+    throw new Error('Invalid Audiopsy URL');
+  endpoint.protocol = ['https:', 'wss:'].includes(endpoint.protocol) ? 'wss:' : 'ws:';
+  endpoint.pathname = '/ws/stream';
+  endpoint.search = '';
+  endpoint.hash = '';
+  const events = new EventEmitter();
+  const socket = new Socket(endpoint.toString(), {
+    headers: { Authorization: 'Bearer ' + token }, handshakeTimeout: 10000,
+    maxPayload: 2 * 1024 * 1024
+  });
+  let ready = false, ending = false, ended = false, index = 0;
+  let timer = setTimeout(() => fail('Audiopsy start timeout'), 30000);
+  function fail(message) {
+    if (ended) return;
+    ended = true;
+    clearTimeout(timer);
+    socket.terminate();
+    events.emit('failure', message);
+  }
+  socket.on('open', () => socket.send(JSON.stringify({
+    type: 'start', language, model, sample_rate: sampleRate
+  })));
+  socket.on('message', (raw, binary) => {
+    if (ended) return;
+    try {
+      if (binary) throw new Error('Unexpected binary response');
+      const event = JSON.parse(raw.toString());
+      if (event.type === 'session_started') {
+        if (ready) throw new Error('Duplicate session start');
+        clearTimeout(timer);
+        ready = true;
+        events.emit('ready', event);
+      } else if (event.type === 'partial') {
+        events.emit('partial', String(event.text || ''));
+      } else if (event.type === 'final') {
+        if (!ready || !Array.isArray(event.words)) throw new Error('Invalid final event');
+        const words = event.words.map((w, i) => {
+          if (typeof w.word !== 'string' || !Number.isFinite(w.start) ||
+              !Number.isFinite(w.end) || w.start < 0 || w.end < w.start ||
+              !(w.probability == null || (Number.isFinite(w.probability) &&
+                w.probability >= 0 && w.probability <= 1)))
+            throw new Error('Invalid final word');
+          return [index + i, w.word, w.start, w.end, w.probability ?? null];
+        });
+        index += words.length;
+        events.emit('final', { type: 'final', words });
+      } else if (event.type === 'session_ended') {
+        ended = true;
+        clearTimeout(timer);
+        events.emit('end', event);
+        socket.close();
+      } else if (event.type === 'error') fail('Audiopsy reported a stream error');
+    } catch (error) { fail(error.message); }
+  });
+  socket.on('error', () => fail('Audiopsy connection failed'));
+  socket.on('close', () => { if (!ended) fail('Audiopsy disconnected before session end'); });
+  function sendAudio(pcm) {
+    if (!ready || ending || ended) throw new Error('Stream is not accepting audio');
+    if (!Buffer.isBuffer(pcm) || !pcm.length || pcm.length % 2 || pcm.length > 262144)
+      throw new Error('Invalid PCM16 chunk');
+    if (socket.bufferedAmount > 1048576) throw new Error('Audio backpressure limit');
+    socket.send(pcm, { binary: true }, error => { if (error) fail('Audio send failed'); });
+  }
+  return { events, sendAudio, end() {
+    if (!ready || ending || ended) throw new Error('Stream cannot end');
+    ending = true;
+    timer = setTimeout(() => fail('Audiopsy finalization timeout'), 120000);
+    socket.send(JSON.stringify({ type: 'end' }));
+  }, abort() { fail('Recording aborted'); } };
+}
+module.exports = { openAudiopsy };
