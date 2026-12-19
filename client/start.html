@@ -63,8 +63,9 @@
   .acts { opacity: 0; transform: translateX(4px); pointer-events: none; transition: opacity .22s ease, transform .22s ease; }
   .acts button { opacity: .5; }
   .acts button:hover, .acts button:focus-visible { opacity: 1; color: var(--acc); background: color-mix(in srgb, var(--acc) 10%, transparent); }
-  .acts button.del:hover, .acts button.del:focus-visible { color: #e03131; background: #e0313115; opacity: 1; }
-  .line:hover .acts, .line:focus-within .acts { opacity: 1; transform: none; pointer-events: auto; }
+  .acts button.del:hover, .acts button.del:focus-visible, .acts button.del.armed { color: #e03131; background: #e0313115; opacity: 1; }
+  .acts button.del.armed { display: flex; gap: 5px; width: auto; padding: 0 7px; font-size: .75rem; white-space: nowrap; }
+  .line:hover .acts, .line:focus-within .acts, .line:has(.del.armed) .acts { opacity: 1; transform: none; pointer-events: auto; }
   @media (hover: none) { .acts { opacity: 1; transform: none; pointer-events: auto; } }
   /* the code slots: small rings in the colours of the icon columns; while the grid is open, each stands over its column */
   #join { display: flex; align-items: center; gap: 9px; transition: gap .3s, margin .3s, padding .3s; }
@@ -293,11 +294,19 @@
       : e.target.closest('.first, #pad') ? JOIN_TITLE : '');
   });
   $('main').addEventListener('pointerleave', () => preview(coding() ? JOIN_TITLE : ''));
+  let resetRemoval = null;
+  for (const type of ['pointerdown', 'focusin']) document.addEventListener(type, e => {
+    if (!e.target.closest('.board .del.armed')) resetRemoval?.();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') resetRemoval?.();
+  });
   async function load() {
     const d = await api('GET', 'me');
     admin = d.admin;
     $('#lock').setAttribute('aria-pressed', admin);
     $('.first .meta').innerHTML = meta(admin);
+    resetRemoval?.();
     $('#list').replaceChildren(...d.boards.map(boardRow));
     $('main').hidden = card.state === 'center' || !!frame?.classList.contains('ready');
   }
@@ -325,8 +334,23 @@
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     }));
     const leave = b.seat === 'b' && !(admin && b.kind === 'keep');
-    act(leave ? 'Verlassen' : 'Löschen', 'M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3', x => {
-      if (!confirm(`„${b.title || 'Board'}“ wirklich ${leave ? 'verlassen' : 'löschen'}?`)) return;
+    const label = leave ? 'Verlassen' : 'Löschen';
+    const trash = 'M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3';
+    act(label, trash, x => {
+      if (!x.classList.contains('armed')) {
+        resetRemoval?.();
+        x.classList.add('armed');
+        x.setAttribute('aria-label', label + ' bestätigen');
+        x.innerHTML = icon('M5 12l5 5L20 7') + '<span>' + label + '?</span>';
+        resetRemoval = () => {
+          x.classList.remove('armed');
+          x.setAttribute('aria-label', label);
+          x.innerHTML = icon(trash);
+          resetRemoval = null;
+        };
+        return;
+      }
+      resetRemoval?.();
       x.disabled = true;
       void run(async () => {
         try {

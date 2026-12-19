@@ -34,6 +34,17 @@ async function refreshTranscription(v) {
   } finally { v.fetching = false; }
 }
 
+const transcriptAction = (action, symbol, label) =>
+  `<button class="mini" type="button" data-tr-action="${action}" aria-label="${label}" title="${label}">${ic(symbol)}</button>`;
+
+function transcriptCardHeader(actions = '') {
+  return `<header class="ih tc-card-header">
+    <span class="kz"><span class="ab tc-badge" aria-hidden="true">${ic('transcript')}</span></span>
+    <span class="tz"><span class="ttl">Rohtranskript</span></span>
+    ${actions ? `<span class="bd tc-draft-actions">${actions}</span>` : ''}
+  </header>`;
+}
+
 function renderTranscriptionCard() {
   const host = $('#transcription-card'), now = $('#now-card');
   if (!host || !now || !tr || tr.board !== cur) return false;
@@ -78,15 +89,17 @@ function renderTranscriptionCard() {
     statements.dataset.view = key;
     statements.innerHTML = drafts ? drafts.map(({ start, end, text }, i) => {
       const splitting = start === tr.splitStart;
+      const actions = splitting
+        ? transcriptAction('apply-split', 'check', 'Hier teilen') + transcriptAction('cancel-split', 'x', 'Abbrechen')
+        : (end > start + 1 ? transcriptAction('split', 'split', 'Karte teilen') : '') +
+          (i + 1 < drafts.length ? transcriptAction('merge', 'merge', 'Mit nächster Karte zusammenführen') : '');
       return `<article class="tc-content" tabindex="0" aria-label="Rohtranskript" data-tr-start="${start}">
+        ${transcriptCardHeader(actions)}
         ${splitting ? `<textarea readonly aria-label="Trennstelle im Text wählen">${esc(text)}</textarea>`
           : `<div class="tx tc-text"><span class="tc-final">${esc(text)}</span><span class="tc-partial"></span></div>`}
-        <div class="tc-draft-actions">${splitting
-          ? '<button data-tr-action="apply-split">Hier teilen</button><button data-tr-action="cancel-split">Abbrechen</button>'
-          : `${end > start + 1 ? '<button data-tr-action="split">Teilen</button>' : ''}
-             ${i + 1 < drafts.length ? '<button data-tr-action="merge">Mit nächster Karte zusammenführen</button>' : ''}`}
-        </div></article>`;
+        </article>`;
     }).join('') : `<article class="tc-content" tabindex="0" aria-label="Rohtranskript">
+      ${transcriptCardHeader()}
       <div class="tx tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div></article>`;
   }
   if (!drafts) {

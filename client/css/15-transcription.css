@@ -30,9 +30,8 @@
 .tc-content { --pc: var(--line); margin: 6px 0 0; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; user-select: text; }
 .tc-content[data-tr-start] { max-height: none; }
 .tc-content[data-tr-start] > .tc-text { max-height: 330px; overflow-y: auto; overscroll-behavior: contain; }
-.tc-draft-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.tc-draft-actions:empty { display: none; }
-.tc-draft-actions button { padding: 0 8px; min-height: 30px; color: var(--mute); font-size: 13px; }
+.tc-card-header .tc-badge { --rk: var(--mute); }
+.tc-draft-actions { flex: none; }
 .tc-content textarea { width: 100%; min-height: 84px; resize: vertical; color: var(--ink);
   background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px; line-height: inherit; }
 .tc-partial, .tc-placeholder { color: var(--mute); }

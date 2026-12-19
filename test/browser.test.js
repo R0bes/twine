@@ -409,11 +409,14 @@ test('browser', { skip }, async t => {
     await mira.waitForSelector('.board');
     await mira.hover('.board');
     await sleep(350);
-    mira.once('dialog', dialog => dialog.dismiss());
+    mira.on('dialog', dialog => { mira.errors.push('Unexpected board deletion dialog'); void dialog.dismiss(); });
     await mira.click('.board [aria-label="Löschen"]');
+    await mira.waitForSelector('.board [aria-label="Löschen bestätigen"]');
     assert.equal((await mira.$$('.board')).length, 2);
-    mira.once('dialog', dialog => dialog.accept());
+    await mira.keyboard.press('Escape');
+    await mira.waitForSelector('.board [aria-label="Löschen bestätigen"]', { hidden: true });
     await mira.click('.board [aria-label="Löschen"]');
+    await mira.click('.board [aria-label="Löschen bestätigen"]');
     await mira.waitForFunction(() => document.querySelectorAll('.board').length === 1);
     assert.equal((await mira.evaluate(() => api('GET', 'me'))).boards.some(b => b.id === id), false);
     assert.deepStrictEqual(mira.errors, []);
@@ -445,6 +448,8 @@ test('browser', { skip }, async t => {
     assert.equal(await frame.$eval('#now-card .tc-partial', e => e.textContent), '');
     assert.equal(await frame.$eval('#now-card', e => e.sameElement), true, 'the Now Card itself remains in place');
     assert.ok(await frame.$('#now-card.transcribing article[aria-label="Rohtranskript"]'));
+    assert.ok(await frame.$('.tc-content > .ih .ab svg'));
+    assert.ok(await frame.$('.tc-content > .ih button[aria-label="Karte teilen"] svg'));
     await frame.waitForFunction(() => items.get(tr.state.id)?.role === 'abschnitt' &&
       document.querySelector('#now-card').closest('.secw')?.dataset.sec === tr.state.id);
     assert.equal(await frame.$eval('#rail .tl.n', e => e.textContent), 'Jetzt');
@@ -485,6 +490,7 @@ test('browser', { skip }, async t => {
     await frame.click('[data-tr-action="apply-split"]');
     await frame.waitForFunction(() => document.querySelectorAll('.tc-content[data-tr-start]').length === 2);
     assert.deepEqual(await frame.$$eval('.tc-final', els => els.map(e => e.textContent)), ['First', 'Second']);
+    assert.ok(await frame.$('.tc-content > .ih button[aria-label="Mit nächster Karte zusammenführen"] svg'));
     // Reload from persisted raw data, not the capture object's transient text.
     // Twine's parent shell owns the board iframe. Reload the actual user-facing page.
     await page.reload({ waitUntil: 'domcontentloaded' });
