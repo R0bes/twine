@@ -1,0 +1,11 @@
+{
+  "model": "qwen3.5:4b",
+  "temperature": 0,
+  "numCtx": 8192,
+  "numPredict": 1024,
+  "intervalSeconds": 15,
+  "minWords": 15,
+  "maxWords": 60,
+  "contextSeconds": 120,
+  "revisionTail": 0
+}

@@ -106,3 +106,34 @@ test('F10 retains original error instead of abort error', async t => {
   await closed;
   assert.equal(f.read().error, 'Invalid recording command');
 });
+
+test('experiment settings govern live inference and persist metrics on stop', { timeout: 5000 }, async t => {
+  const { loadExperiment } = require('../server/experiment');
+  const called = new EventEmitter();
+  let requests = 0;
+  const f = fixture(t, async (input, options) => {
+    requests++;
+    assert.equal(options.model, 'local:test');
+    assert.equal(options.numCtx, 4096);
+    called.emit('request');
+    return { contributions: [{ speaker: 'a', text: 'Hello', wordStart: input.words[0][0],
+      wordEnd: input.words.at(-1)[0] }], pendingFromWord: null,
+      metrics: { inputTokens: 20, outputTokens: 10 } };
+  });
+  f.config.experiment = loadExperiment({}, {
+    model: 'local:test', numCtx: 4096, minWords: 1, intervalSeconds: 0.1
+  });
+  f.start();
+  const closed = once(f.ws, 'close');
+  t.after(async () => { if (f.ws.readyState === 1) { f.ws.command('end'); await closed; } });
+  const request = once(called, 'request');
+  f.events.emit('final', { type: 'final', words: [[0, 'Hello', 0, 1, 1]] });
+  assert.equal(requests, 0, 'wait for the configured interval');
+  await request;
+  f.ws.command('end');
+  await closed;
+  assert.equal(requests, 1);
+  assert.equal(f.read().experiment.model, 'local:test');
+  assert.equal(f.read().metrics.attempts, 1);
+  assert.equal(f.read().metrics.outputTokens, 10);
+});

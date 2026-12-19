@@ -1,6 +1,8 @@
 'use strict';
 const fs = require('node:fs/promises');
-const { createReconstructor, DEFAULT_PROMPT } = require('../server/reconstruction');
+const { createReconstructor } = require('../server/reconstruction');
+
+const { loadExperiment } = require('../server/experiment');
 
 async function main(args) {
   const client = createReconstructor();
@@ -24,10 +26,9 @@ async function main(args) {
     words: words.slice(start, start + count).map((word, i) =>
       [start + i, word.word, word.start, word.end, word.probability ?? null])
   };
-  const prompt = process.env.OLLAMA_PROMPT_FILE ?
-    await fs.readFile(process.env.OLLAMA_PROMPT_FILE, 'utf8') : DEFAULT_PROMPT;
-  const result = await client.reconstruct(input, { model, prompt });
-  console.log(JSON.stringify({ model, input, result }, null, 2));
+  const experiment = loadExperiment(process.env, { model });
+  const result = await client.reconstruct(input, experiment);
+  console.log(JSON.stringify({ model, experiment, input, result }, null, 2));
 }
 
 if (require.main === module) {

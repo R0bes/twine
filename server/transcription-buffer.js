@@ -11,7 +11,9 @@ function createBuffer({ reconstruct, participants, minWords = 15, maxWords = 60,
   const words = [];
   let cards = [], base = null, busy = false, revision = 0, lastAttempt = -1;
   let error = null;
-  const snapshot = () => structuredClone({ cards, words, busy, error });
+  const metrics = { attempts: 0, failures: 0, wallMs: 0, inputTokens: 0, outputTokens: 0,
+    tokenReports: 0, last: null };
+  const snapshot = () => structuredClone({ cards, words, busy, error, metrics });
   function append(batch) {
     if (!Array.isArray(batch) || !batch.length) return;
     const first = base ?? batch[0][0];
@@ -59,8 +61,13 @@ function createBuffer({ reconstruct, participants, minWords = 15, maxWords = 60,
     busy = true;
     lastAttempt = end;
     error = null;
+    const started = performance.now();
+    let reported;
+    metrics.attempts++;
     try {
-      const result = validateResult(input, await reconstruct(input));
+      const response = await reconstruct(input);
+      reported = response?.metrics;
+      const result = validateResult(input, response);
       if (revision !== generation) { lastAttempt = -1; return false; }
       // A pending suffix must not erase already visible contributions.
       const next = result.pendingFromWord ?? batch.at(-1)[0] + 1;
@@ -72,8 +79,21 @@ function createBuffer({ reconstruct, participants, minWords = 15, maxWords = 60,
       return next > covered;
     } catch (err) {
       error = err.message;
+      metrics.failures++;
       return false;
-    } finally { busy = false; }
+    } finally {
+      const elapsedMs = Math.round(performance.now() - started);
+      const inputTokens = Number.isSafeInteger(reported?.inputTokens) && reported.inputTokens >= 0 ? reported.inputTokens : null;
+      const outputTokens = Number.isSafeInteger(reported?.outputTokens) && reported.outputTokens >= 0 ? reported.outputTokens : null;
+      metrics.wallMs += elapsedMs;
+      if (inputTokens !== null && outputTokens !== null) {
+        metrics.inputTokens += inputTokens;
+        metrics.outputTokens += outputTokens;
+        metrics.tokenReports++;
+      }
+      metrics.last = { elapsedMs, inputTokens, outputTokens, error, wordCount: batch.length };
+      busy = false;
+    }
   }
   return { append, process, review, snapshot };
 }

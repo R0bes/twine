@@ -197,6 +197,13 @@ async function transcriptionMenu() {
   info.textContent = state.cards.length + ' Beiträge · ' + state.total + ' Wörter' +
     (state.error ? ' · ' + state.error : '');
   menu.append(info);
+  if (state.metrics) {
+    const m = state.metrics, stats = document.createElement('p');
+    stats.textContent = (state.experiment?.model || 'Ollama') + ' · ' + m.attempts + ' Anfragen · ' +
+      (m.wallMs / 1000).toFixed(1) + ' s · ' + m.failures + ' Fehler' +
+      (m.tokenReports ? ' · ' + m.inputTokens + '/' + m.outputTokens + ' Tokens (Ein/Aus, ' + m.tokenReports + ' gemessen)' : '');
+    menu.append(stats);
+  }
   button('Aktualisieren', transcriptionMenu);
   const process = button('Nächsten Abschnitt rekonstruieren', () => send({ action: 'process' }));
   process.disabled = state.busy || state.cards.at(-1)?.wordEnd === state.total - 1;

@@ -5,6 +5,7 @@ const { transcriptWords } = require('./replay');
 const { createBuffer } = require('./transcription-buffer');
 const { createReconstructor } = require('./reconstruction');
 const { promoteContribution } = require('./transcription-review');
+const { loadExperiment } = require('./experiment');
 const active = new Set();
 const client = createReconstructor();
 
@@ -18,7 +19,7 @@ function transcription(file, store, boardId, method, body, reconstruct = (input,
   let state = read();
   const response = () => ({ status: 200, state: state && {
     id: state.id, cards: state.cards, total: state.words.length, error: state.error,
-    busy: active.has(file), revision: state.revision
+    busy: active.has(file), revision: state.revision, metrics: state.metrics, experiment: state.experiment
   } });
   if (method === 'GET') return response();
   if (active.has(file)) return { status: 409, error: 'busy' };
@@ -44,25 +45,37 @@ function transcription(file, store, boardId, method, body, reconstruct = (input,
     return response();
   }
   if (body.action !== 'process') return { status: 400, error: 'bad_action' };
+  let settings;
+  try { settings = loadExperiment(process.env, { revisionTail: 0 }); } catch (error) { return { status: 400, error: error.message }; }
   active.add(file);
   // Persist the source before inference; no board store is held across an await.
   return (async () => {
     try {
       const start = state.cards.length ? state.cards.at(-1).wordEnd + 1 : 0;
-      const batch = state.words.slice(start, start + 60);
+      const batch = state.words.slice(start, start + settings.maxWords);
       if (!batch.length) { active.delete(file); return response(); }
       const people = store.get('meta/people') || {};
       const buffer = createBuffer({
         participants: { a: people.a?.n || 'A', b: people.b?.n || 'B' },
-        minWords: 1, revisionTail: 0,
+        ...settings, revisionTail: 0,
         reconstruct: input => reconstruct({
-          ...input, context: state.cards.slice(-3).map(c => ({ speaker: c.speaker, text: c.text }))
-        }, { model: process.env.TWINE_RECONSTRUCTION_MODEL || 'qwen3.5:4b', numCtx: 8192 })
+          ...input, context: state.cards.filter(c => state.words[c.wordEnd]?.[3] >= batch[0][2] - settings.contextSeconds)
+            .map(c => ({ speaker: c.speaker, text: c.text }))
+        }, settings)
       });
       buffer.append(batch);
       await buffer.process({ force: true });
       const snapshot = buffer.snapshot();
       state.cards.push(...snapshot.cards);
+      const sameExperiment = JSON.stringify(state.experiment) === JSON.stringify(settings);
+      if (!sameExperiment && state.metrics && state.experiment) {
+        (state.experimentRuns ||= []).push({ experiment: state.experiment, metrics: state.metrics });
+      }
+      const previous = sameExperiment ? state.metrics || {} : {};
+      state.experiment = settings;
+      state.metrics = { ...snapshot.metrics };
+      for (const key of ['attempts', 'failures', 'wallMs', 'inputTokens', 'outputTokens', 'tokenReports'])
+        state.metrics[key] += previous[key] || 0;
       state.error = snapshot.error || (!snapshot.cards.length ? 'No completed contribution' : null);
       state.revision++;
       save(state);

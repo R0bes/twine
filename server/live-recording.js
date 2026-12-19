@@ -5,16 +5,19 @@ const { openAudiopsy } = require('./audiopsy-stream');
 const { createBuffer } = require('./transcription-buffer');
 const { createReconstructor } = require('./reconstruction');
 const { active } = require('./transcription-api');
+const { loadExperiment } = require('./experiment');
 const sessions = new Map();
 const client = createReconstructor();
 
-function attachRecording(ws, { file, boardId, authorized, participants, connect = openAudiopsy, reconstruct = input => client.reconstruct(input, {
-  model: process.env.TWINE_RECONSTRUCTION_MODEL || 'qwen3.5:4b', numCtx: 8192
-}) }) {
+function attachRecording(ws, { file, boardId, authorized, participants, connect = openAudiopsy, reconstruct = (input, options) => client.reconstruct(input, options),
+  experiment }) {
   const send = data => { if (ws.readyState === 1) ws.send(JSON.stringify(data)); };
   if (sessions.size || active.has(file) || fs.existsSync(file) || fs.existsSync(file.replace(/\.json$/, '.pcm'))) {
     ws.close(4009, 'recording exists'); return;
   }
+  let settings;
+  try { settings = experiment || loadExperiment(); }
+  catch (error) { send({ type: 'error', error: error.message }); ws.close(4003, 'Invalid experiment settings'); return; }
   sessions.set(boardId, true);
   let stream, fd, state, finished = false, processing = null, ending = false;
   const audio = file.replace(/\.json$/, '.pcm');
@@ -22,13 +25,15 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
     fs.writeFileSync(file + '.tmp', JSON.stringify(state), { mode: 0o600 });
     fs.renameSync(file + '.tmp', file);
   };
-  const buffer = createBuffer({ participants, revisionTail: 0,
-    reconstruct });
+  const buffer = createBuffer({ ...settings, participants,
+    reconstruct: input => reconstruct(input, settings) });
+  let processTimer;
   function persistBuffer() {
     const snap = buffer.snapshot();
     state.words = snap.words;
     state.cards = snap.cards;
     state.error = snap.error;
+    state.metrics = snap.metrics;
     state.revision++;
     save();
   }
@@ -47,6 +52,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
     if (finished) return;
     finished = true;
     clearTimeout(startTimer);
+    clearTimeout(processTimer);
     try {
       if (fd !== undefined) { fs.closeSync(fd); fd = undefined; }
       if (state) {
@@ -88,7 +94,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
         stream = connect({ sampleRate: msg.sampleRate });
         fd = fs.openSync(audio, 'wx', 0o600);
         state = { id: crypto.randomUUID(), words: [], cards: [], revision: 0,
-          error: null, recording: true, sampleRate: msg.sampleRate, audioBytes: 0 };
+          error: null, recording: true, sampleRate: msg.sampleRate, audioBytes: 0, experiment: settings };
         save();
         stream.events.on('ready', () => send({ type: 'ready' }));
         stream.events.on('partial', text => send({ type: 'partial', text }));
@@ -97,7 +103,10 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
           buffer.append(event.words);
           persistBuffer();
           send(event);
-          void kick().catch(() => stream.abort());
+          if (!processTimer) processTimer = setTimeout(() => {
+            processTimer = undefined;
+            if (!finished) void kick().catch(() => stream.abort());
+          }, settings.intervalSeconds * 1000);
         });
         stream.events.on('end', () => { void finish(); });
         stream.events.on('failure', error => { void finish(error); });
