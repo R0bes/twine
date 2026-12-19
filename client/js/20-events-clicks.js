@@ -15,7 +15,7 @@ document.addEventListener(
       if (S && !S.isCollapsed && !e.target.closest('.ce,.tx,input,textarea,#selbar,[contenteditable]'))
         S.removeAllRanges();
     }
-    if (!e.target.closest('#pop,[data-act="focusm"],[data-act="refm"]')) $('#pop').hidden = true;
+    if (!e.target.closest('#pop,[data-act="focusm"],[data-act="refm"],[data-act="buddy"]')) $('#pop').hidden = true;
   },
   true
 );
@@ -587,8 +587,7 @@ function openRefMenu(r0) {
   pop.innerHTML = `<div class="menu"><button data-act="refall" aria-pressed="${!refFiltered()}"><i class="chk">${refFiltered() ? '' : ic('check')}</i>Alles anzeigen</button><hr>${row('fc', 'Von Karten')}${row('tc', 'Zu Karten')}<hr>${row('fh', 'Von Markierungen')}${row('th', 'Zu Markierungen')}<hr>${row('sel', 'Nur bei Auswahl')}<hr><div class="ralpha"><span class="dim">Deckkraft</span><input type="range" min="15" max="100" value="${Math.round(num(refShow.al) * 100)}" data-ga="al" aria-label="Deckkraft"></div><div class="ralpha"><span class="dim">über Karten</span><input type="range" min="0" max="100" value="${Math.round(num(refShow.ali) * 100)}" data-ga="ali" aria-label="Deckkraft über Karten"></div></div>`;
   pop.dataset.kind = 'refs';
   pop.hidden = false;
-  pop.style.left = r0.right + 10 + 'px';
-  pop.style.top = Math.max(8, r0.top - 4) + 'px';
+  placePop($('[data-act=\"refm\"]'));
 }
 function openFocusMenu(r0) {
   const pop = $('#pop'),
@@ -607,8 +606,7 @@ function openFocusMenu(r0) {
   pop.innerHTML = `<div class="menu"><button data-act="focus" data-v="" aria-pressed="${!focusF.size}"><i class="chk">${focusF.size ? '' : ic('check')}</i>Alles zeigen</button><hr>${['todo', 'open', 'fragen', 'regeln', 'merken'].map(row).join('')}<hr>${['a', 'b'].map(row).join('')}</div>`;
   pop.dataset.kind = 'focus';
   pop.hidden = false;
-  pop.style.left = r0.right + 10 + 'px';
-  pop.style.top = Math.max(8, r0.top - 4) + 'px';
+  placePop($('[data-act=\"focusm\"]'));
 }
 function sendComment() {
   const t = document.querySelector('[data-key="cm"]');

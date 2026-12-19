@@ -395,9 +395,18 @@ let rawEdit = null,
   whenOpen = {},
   cmOpen = false;
 function render() {
+  lookups = new Map();
+  try {
+    renderNow();
+  } finally {
+    lookups = null;
+  }
+}
+function renderNow() {
   pending = false;
   rendering = true;
   finalizeFresh();
+  lookups.clear();
   const c = capture();
   renderTop();
   renderTools();
@@ -405,7 +414,7 @@ function render() {
     ag = $('#agp');
   pn.hidden = true;
   if (!cur) {
-    ['#flow', '#free', '#lines', '#rail', '#cmts', '#rpop'].forEach(s => ($(s).innerHTML = ''));
+    ['#flow', '#free', '#lines', '#lunder', '#rail', '#cmts', '#rpop'].forEach(s => ($(s).innerHTML = ''));
     ag.hidden = true;
     rendering = false;
     return;

@@ -49,3 +49,24 @@ test('change events carry before and after', () => {
     ['boards/x', true, false]
   ]);
 });
+
+test('highlights are packed per card in the file and come back unchanged', () => {
+  const file = tmp(),
+    store = new Store(file);
+  const docs = {
+    'items/c1': { type: 'card', bid: 'b', text: 'eins zwei' },
+    'items/h1': { type: 'hl', bid: 'b', on: 'c1', by: 'a', s: 0, e: 4, c: 0, ts: 1, quote: 'eins' },
+    'items/h2': { type: 'hl', bid: 'b', on: 'c1', by: 'b', s: 5, e: 9, c: 1, ts: 2, quote: 'anders', ai: true },
+    'items/h3': { type: 'hl', bid: 'b', on: 'gone', by: 'a', s: 0, e: 1, c: 0, ts: 3, quote: 'x' }
+  };
+  for (const [p, d] of Object.entries(docs)) store.write('set', p, d);
+  store.persist();
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepStrictEqual(Object.keys(raw.docs), ['items/c1', 'items/h3']);
+  assert.deepStrictEqual(raw.marks.c1, [
+    ['h1', 'a', 0, 4, 0, 1],
+    ['h2', 'b', 5, 9, 1, 2, 'anders', true]
+  ]);
+  const again = new Store(file);
+  for (const [p, d] of Object.entries(docs)) assert.deepStrictEqual(again.get(p), d);
+});

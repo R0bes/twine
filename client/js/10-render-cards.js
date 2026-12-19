@@ -9,8 +9,7 @@ function hangEm(prefix) {
 }
 function textHTML(id, it) {
   const text = it.text || '';
-  const hs = byType('hl')
-    .filter(h => h.on === id)
+  const hs = hlsOf(id)
     .map(h => {
       const r = resolveHl(h, text);
       return r ? { id: h.id, s: r[0], e: r[1], c: HC[num(h.c) % HC.length] } : null;
@@ -282,12 +281,7 @@ function cardHTML(it) {
   if (it.mode === 'free')
     style += `left:${num(it.x)}px;top:${num(it.y)}px;width:${Math.max(exp ? 360 : 180, num(it.w) || 280)}px;`;
   const rs = byType('ref').filter(r => r.kind !== 'ans'),
-    hids = new Set([
-      id,
-      ...byType('hl')
-        .filter(h => h.on === id)
-        .map(h => h.id)
-    ]);
+    hids = new Set([id, ...hlsOf(id).map(h => h.id)]);
   const nOut = rs.filter(r => r.src && hids.has(r.src.id)).length,
     nIn = rs.filter(r => r.dst && hids.has(r.dst.id)).length;
   // kind badge: filled in the kind colour; openers (Frage/Bitte) show their answer state, Vereinbarung whether it holds
@@ -456,7 +450,7 @@ function cardHTML(it) {
           .join('')}</ul>`;
     }
     after += listRefs(id);
-    const hs = byType('hl').filter(h => h.on === id && !resolveHl(h, it.text || ''));
+    const hs = hlsOf(id).filter(h => !resolveHl(h, it.text || ''));
     if (hs.length)
       after += `<ul class="pl">${hs.map(h => `<li class="brk">${ic('broken')}<span class="x">„${esc(h.quote)}“ nicht mehr auffindbar</span><button data-act="go" data-id="${esc(h.id)}" title="Markierung wählen" aria-label="Markierung wählen">${ic('go')}</button></li>`).join('')}</ul>`;
     if (histOpen === id && histOk(it).length) {
@@ -568,8 +562,45 @@ function renderFlow() {
   else h += insHTML(last, null);
   const spkP = me && spk && spk !== me ? spk : me;
   h += `<div class="now${spkP !== me ? ' forother' : ''}" style="${me ? '--pc:' + pc(spkP) : ''}">${me ? `<button class="spkb" data-act="spkt" style="--pc:${pc(spkP)}" data-tip="${spkP === me ? 'Ich spreche' : 'Für ' + esc(pname(spkP)) + ' mitschreiben'}" aria-label="Sprecher:in wechseln, jetzt ${esc(pname(spkP))}"><i class="pdot"></i></button>` : ''}<textarea id="comp" data-key="comp" rows="1" placeholder="…" aria-label="Neue Karte jetzt" title="Enter: anlegen und Details öffnen · Strg+Enter: anlegen und weiterschreiben"${me ? '' : ' disabled'}></textarea>${me ? `<span class="recst"><i></i><i></i><i></i><i></i><i></i><b class="rect">0:00</b></span><button class="micb" data-act="mic" aria-label="Einsprechen" data-tip="Einsprechen">${ic('mic')}</button>` : ''}</div>`;
-  $('#flow').innerHTML = h;
-  $('#free').innerHTML = freeItems().map(cardHTML).join('');
+  morph($('#flow'), h);
+  morph($('#free'), freeItems().map(cardHTML).join(''));
+}
+/* Like innerHTML, but elements that would come out exactly the same stay where they are: the browser then only lays
+   out what changed. An element that was altered since it was rendered is not equal any more and gets replaced, as do
+   those with form fields (their content is not part of the markup). */
+const morphKey = n =>
+  n.nodeType === 1
+    ? `${n.className}|${n.dataset.id || n.dataset.sec || ''}|${n.dataset.a}|${n.dataset.b}|${n.dataset.close}`
+    : '';
+const sameShell = (a, b) => a.cloneNode(false).isEqualNode(b.cloneNode(false));
+function reconcile(target, fresh) {
+  const old = new Map();
+  for (const n of target.children) old.set(morphKey(n), n);
+  let at = target.firstChild;
+  for (const n of [...fresh.childNodes]) {
+    let use = n;
+    const had = old.get(morphKey(n));
+    if (had && had.parentNode === target) {
+      // a section is kept as a shell, its cards are compared one by one
+      if (had.classList.contains('secw') && sameShell(had, n)) {
+        reconcile(had, n);
+        use = had;
+      } else if (had.isEqualNode(n) && !had.querySelector('textarea,input')) use = had;
+      old.delete(morphKey(n));
+    }
+    if (use === at) at = at.nextSibling;
+    else target.insertBefore(use, at);
+  }
+  while (at) {
+    const next = at.nextSibling;
+    at.remove();
+    at = next;
+  }
+}
+function morph(el, html) {
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  reconcile(el, t.content);
 }
 function sectionOf(ord, skip) {
   let s0 = null;

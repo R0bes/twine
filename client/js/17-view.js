@@ -1,33 +1,40 @@
 /* ================= view ================= */
-/* How far the board can be moved. Its starting position, with the header in place, is the top end. To the left
-   and right the content stays on the screen (or, if it is wider, covers it), and at the bottom it stops once the
-   last card is a little above the lower edge. */
+/* How far the board can be moved. At the top it stops just below the header bar. To the left and right the content
+   stays on the screen (or, if it is wider, covers it), and at the bottom it stops once the last card is a little
+   above the lower edge. */
+const BAR = 52;
+const homeX = () => Math.max(70, innerWidth / 2 - FX - FW / 2);
 function clampView() {
-  const head = $('#head'),
-    top = parseFloat(head.style.top),
-    cl = document.body.classList;
-  if (isNaN(top) || cl.contains('entering') || cl.contains('leaving')) return;
-  const maxY = 80 - top * view.s,
-    b = contentBox();
+  const b = contentBox();
+  const maxY = BAR + 18 - (b ? b.y0 : 0) * view.s;
   if (!b) return void (view.y = Math.min(view.y, maxY));
   view.y = clamp(view.y, Math.min(maxY, vp.clientHeight - 140 - b.y1 * view.s), maxY);
-  const h = wrect(head),
-    m = 24,
-    a = m - Math.min(b.x0, h.x) * view.s,
+  const m = 24,
+    a = m - b.x0 * view.s,
     z = vp.clientWidth - m - b.x1 * view.s,
-    home = headHome().left - h.x * view.s;
+    home = homeX();
   view.x = clamp(view.x, Math.min(a, z, home), Math.max(a, z, home));
 }
+/* Panning only moves the canvas: everything on it is placed in canvas coordinates. Only a new scale needs a new
+   layout (labels and lines keep their size on screen), and that waits until the zooming pauses. */
 function apply() {
   clampView();
+  // its own layer while it moves; afterwards it is drawn sharp again
+  world.style.willChange = 'transform';
+  clearTimeout(apply.still);
+  apply.still = setTimeout(() => (world.style.willChange = ''), 250);
   world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`;
   const g = 24 * view.s;
   vp.style.backgroundSize = `${g}px ${g}px`;
   vp.style.backgroundPosition = `${view.x}px ${view.y}px`;
   $('#zl').textContent = Math.round(view.s * 100) + '%';
-  renderCursors();
-  relayoutSoon();
-  drawMiniSoon();
+  if (apply.s !== view.s) {
+    apply.s = view.s;
+    renderCursors();
+    clearTimeout(apply.zoom);
+    apply.zoom = setTimeout(relayoutSoon, 120);
+  }
+  placeThumb();
   clearTimeout(apply.t);
   apply.t = setTimeout(() => {
     if (cur) lsS('tw-v2-' + cur, JSON.stringify(view));
@@ -48,55 +55,38 @@ function toWorld(cx, cy) {
   const r = vp.getBoundingClientRect();
   return { x: (cx - r.left - view.x) / view.s, y: (cy - r.top - view.y) / view.s };
 }
-/* minimap: schematic overview, click or drag to move there */
-let miniBox = null,
-  miniK = 1,
+/* Scrollbar: the timeline of the whole board, squeezed to the height of the screen. Click or drag to move there. */
+let barGeo = null,
   showMini = lsG('tw-mini') !== '0';
-// the app name sits on the background, a bit above the board
-function placeBrand() {
-  const b = contentBox();
-  // centred over the board (screen centre in the default view), with some air above the first card
-  // the logo keeps its place whatever the title says
-  const head = $('#head');
-  head.style.left =
-    (innerWidth < 640 ? FX + FW / 2 - head.offsetWidth / 2 : Math.min(FX + FW / 2, innerWidth / 2 - 70) - 370) + 'px';
-  $('#head').style.top = Math.min(b ? b.y0 : FY, FY) - 160 + 'px';
+function placeThumb() {
+  if (!barGeo) return;
+  const th = $('#sthumb'),
+    h = Math.max(28, (vp.clientHeight / view.s) * barGeo.k),
+    y = clamp((-view.y / view.s - barGeo.y0) * barGeo.k, 0, Math.max(0, barGeo.H - h));
+  th.style.height = h + 'px';
+  th.style.transform = `translateY(${y}px)`;
 }
 function drawMini() {
-  placeBrand();
-  const cv = $('#minic');
+  const bar = $('#sbar'),
+    cv = $('#minic');
   $('#minib') && $('#minib').classList.toggle('on', showMini);
-  if (!cv || !cur || innerWidth < 700 || !showMini) {
-    if (cv) cv.parentElement.hidden = true;
-    return;
-  }
-  cv.parentElement.hidden = false;
-  const b = contentBox();
-  if (!b) {
-    return;
-  }
-  const x0 = 40,
-    x1 = Math.max(FX + FW + 30, b.x1),
-    br = wrect($('#head')),
-    y0 = Math.min(b.y0, br.y) - 10,
-    y1 = b.y1 + 10;
-  const tb = document.querySelector('#ctlw'),
-    lim = Math.max(90, innerHeight - 28 - (tb ? tb.getBoundingClientRect().bottom : 220) - 16);
-  const dpr = devicePixelRatio || 1,
-    W = 78,
-    H = Math.round(clamp((W * (y1 - y0)) / (x1 - x0), 90, Math.min(340, lim)));
+  const b = cur && showMini ? contentBox() : null;
+  bar.hidden = !b;
+  document.body.classList.toggle('nobar', !b);
+  if (!b) return void (barGeo = null);
+  const W = bar.clientWidth,
+    H = bar.clientHeight,
+    dpr = devicePixelRatio || 1,
+    y0 = b.y0 - 10,
+    y1 = Math.max(b.y1 + 10, y0 + vp.clientHeight / view.s),
+    k = H / (y1 - y0),
+    narrow = W < 40,
+    X = narrow ? 7 : 40;
+  barGeo = { y0, k, H };
   if (cv.width !== W * dpr || cv.height !== H * dpr) {
     cv.width = W * dpr;
     cv.height = H * dpr;
-    cv.style.width = W + 'px';
-    cv.style.height = H + 'px';
   }
-  // stretch vertically when the board is tall: a schematic, not a scale drawing
-  const kx = (W - 6) / (x1 - x0),
-    ky = Math.min(kx * 1.6, (H - 6) / (y1 - y0)),
-    ox = 3 - x0 * kx,
-    oy = (H - (y1 - y0) * ky) / 2 - y0 * ky;
-  miniBox = { k: kx, kx, ky, ox, oy, W, H };
   const c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, W, H);
@@ -108,151 +98,136 @@ function drawMini() {
   const mute = tok('mute'),
     ink = tok('ink'),
     line = tok('line'),
+    card = tok('card'),
     acc = tok('acc');
-  const X = x => ox + x * kx,
-    Y = y => oy + y * ky;
-  const rr = (x, y, w, h, r) => {
-    c.beginPath();
-    c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h);
-  };
+  const Y = y => (y - y0) * k;
   const nowEl = world.querySelector('#flow .now'),
     nowR = nowEl ? wrect(nowEl) : null;
-  // timeline
-  c.globalAlpha = 1;
-  c.fillStyle = mute;
-  c.fillRect(X(83) - 0.4, Y(b.y0), 2, Math.max(0, (nowR ? Y(nowR.y + nowR.h / 2) : Y(b.y1)) - Y(b.y0)));
-  // sections first and strongest
+  const marks = [];
   world.querySelectorAll('.secw').forEach(el => {
     const it = items.get(el.dataset.sec),
       r = wrect(el),
       col = it && colorOf(it);
-    c.globalAlpha = col ? 0.85 : 0.55;
+    c.globalAlpha = col ? 0.9 : 0.6;
     c.fillStyle = col || line;
-    rr(X(r.x), Y(r.y), r.w * kx, Math.max(2, r.h * ky), 3);
-    c.fill();
+    c.fillRect(X - 5, Y(r.y), W - X + 2, Math.max(2, r.h * k - 1));
   });
-  // days: a hairline and a tiny label where a new day begins
-  c.font = '600 7.5px system-ui,sans-serif';
-  c.textBaseline = 'bottom';
-  $('#rail')
-    .querySelectorAll('.dchip')
-    .forEach(el => {
-      const r = wrect(el),
-        y = Y(r.y + r.h / 2);
-      c.globalAlpha = 0.5;
-      c.fillStyle = ink;
-      c.fillRect(X(56), Math.round(y) - 0.5, X(FX + 90) - X(56), 1);
-    });
-  // cards: slim, secondary
+  c.globalAlpha = 1;
+  c.fillStyle = mute;
+  c.fillRect(X - 0.75, 0, 1.5, nowR ? Y(nowR.y + nowR.h / 2) : H);
   world.querySelectorAll('#flow .it').forEach(el => {
     const it = items.get(el.dataset.id);
     if (!it) return;
-    const r = wrect(el);
-    if (it.role === 'abschnitt') return;
-    if (it.role === 'zeitpunkt') {
-      c.globalAlpha = 0.45;
-      c.fillStyle = ink;
-      c.fillRect(X(78), Y(r.y + 14) - 1, (FX + FW - 78) * kx, 1.3);
+    const r = wrect(el),
+      t = times.get(el.dataset.id);
+    if (it.role === 'abschnitt' || it.role === 'zeitpunkt') {
+      const y = Y(r.y + 14);
+      marks.push({ y, t, pri: 2, name: it.title || it.text });
+      c.globalAlpha = 1;
+      c.fillStyle = card;
+      c.strokeStyle = mute;
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.arc(X, y, 3, 0, 7);
+      c.fill();
+      c.stroke();
       return;
     }
-    c.globalAlpha = el.dataset.id === sel ? 0.8 : 0.26;
+    if (t) marks.push({ y: Y(r.y + r.h / 2), t, pri: 1 });
+    c.globalAlpha = el.dataset.id === sel ? 1 : 0.5;
     c.fillStyle = pc(ab(it.by));
-    rr(X(r.x + 16), Y(r.y) + 0.8, Math.max(2, (r.w - 32) * kx), Math.max(1.4, r.h * ky - 1.2), 1.5);
-    c.fill();
+    c.fillRect(X + 3, Y(r.y) + 0.5, Math.max(4, W - X - 7), Math.max(1, r.h * k - 1));
   });
-  // references
-  c.save();
-  c.setTransform(dpr * kx, 0, 0, dpr * ky, dpr * ox, dpr * oy);
-  c.lineWidth = 1.1 / kx;
-  c.globalAlpha = 0.6;
-  for (const [rid, g] of geo) {
-    const r = items.get(rid);
-    if (!g || !r) continue;
-    c.strokeStyle = r.kind === 'ans' ? mute : refColor(r);
-    try {
-      c.stroke(new Path2D(g.d));
-    } catch (x) {}
+  // times next to the line. Cards sit where they are on the board; round times are placed between them.
+  if (!narrow) {
+    const timed = marks.filter(m => m.t).sort((a, z) => a.y - z.y),
+      PAUSE = 20 * 6e4;
+    let spoken = 0;
+    for (let i = 1; i < timed.length; i++) {
+      const d = timed[i].t.ts - timed[i - 1].t.ts;
+      if (d > 0 && d < PAUSE) spoken += d;
+    }
+    // about one label every 40 pixels
+    const step = 6e4 * ([1, 2, 5, 10, 15, 30, 60].find(x => x * 6e4 >= (spoken * 40) / H) || 120);
+    const labels = [];
+    let day = null;
+    timed.forEach((m, i) => {
+      const d = dayStart(m.t.ts),
+        prev = timed[i - 1];
+      if (day !== d) labels.push({ y: m.y, text: dayShort(new Date(m.t.ts)), pri: 4 });
+      day = d;
+      if (!prev || m.t.ts - prev.t.ts >= PAUSE)
+        return void labels.push({ y: m.y + 11, text: hm(new Date(m.t.ts)), pri: 3 });
+      if (m.t.ts <= prev.t.ts) return;
+      for (let t = Math.ceil(prev.t.ts / step) * step; t < m.t.ts; t += step) {
+        const y = prev.y + ((t - prev.t.ts) / (m.t.ts - prev.t.ts)) * (m.y - prev.y);
+        labels.push({ y, text: hm(new Date(t)), pri: 1 });
+      }
+    });
+    // sections and time points without a time go by their name
+    for (const m of marks)
+      if (!m.t && m.name) labels.push({ y: m.y, text: m.name.length > 9 ? m.name.slice(0, 8) + '…' : m.name, pri: 2 });
+    c.globalAlpha = 1;
+    c.font = '600 9.5px system-ui,sans-serif';
+    c.textAlign = 'right';
+    c.textBaseline = 'middle';
+    const used = [];
+    for (const l of labels.sort((a, z) => z.pri - a.pri)) {
+      const y = clamp(l.y, 6, H - 6);
+      if (used.some(u => Math.abs(u - y) < 12)) continue;
+      used.push(y);
+      c.fillStyle = l.pri > 2 ? ink : mute;
+      c.fillText(l.text, X - 7, y, X - 9);
+      c.fillRect(X - 4, y - 0.5, 4, 1);
+    }
   }
-  c.restore();
-  // app name: logo and a bar for the word
-  {
-    const h = clamp(br.h * ky, 6, 11),
-      k = h / 32,
-      x = X(br.x + br.w / 2) - h,
-      y = Y(br.y + br.h / 2) - h / 2;
-    c.save();
-    c.globalAlpha = 0.55;
-    c.translate(x, y);
-    c.scale(k, k);
-    c.lineWidth = 4;
-    c.lineCap = 'round';
-    c.strokeStyle = '#7048e8';
-    c.stroke(new Path2D('M4 26C12 26 20 6 28 6'));
-    c.strokeStyle = '#1c7ed6';
-    c.stroke(new Path2D('M4 6C12 6 20 26 28 26'));
-    c.fillStyle = acc;
-    c.beginPath();
-    c.roundRect(36, 11, 32, 10, 5);
-    c.fill();
-    c.restore();
-  }
-  // now
   if (nowR) {
     c.globalAlpha = 1;
     c.fillStyle = acc;
     c.beginPath();
-    c.arc(X(84), Y(nowR.y + nowR.h / 2), 2.4, 0, 7);
+    c.arc(X, clamp(Y(nowR.y + nowR.h / 2), 3, H - 3), 3.2, 0, 7);
     c.fill();
   }
-  // viewport
-  c.globalAlpha = 0.7;
-  c.strokeStyle = ink;
-  c.lineWidth = 1.2;
-  const vx = -view.x / view.s,
-    vy = -view.y / view.s,
-    vw = vp.clientWidth / view.s,
-    vh = vp.clientHeight / view.s;
-  const L = Math.max(1, X(vx)),
-    T = Math.max(1, Y(vy)),
-    Rr = Math.min(W - 1, X(vx + vw)),
-    B = Math.min(H - 1, Y(vy + vh));
-  if (Rr > L && B > T) {
-    rr(L, T, Rr - L, B - T, 3);
-    c.stroke();
-  }
-  c.globalAlpha = 1;
+  placeThumb();
 }
-let miniRq = 0;
-const drawMiniSoon = () => {
-  cancelAnimationFrame(miniRq);
-  miniRq = requestAnimationFrame(drawMini);
-};
 (() => {
-  const cv = $('#minic');
+  const bar = $('#sbar');
   let dragging = false;
   const go = e => {
-    if (!miniBox) return;
-    const r0 = cv.getBoundingClientRect(),
-      wx = (e.clientX - r0.left - miniBox.ox) / miniBox.kx,
-      wy = (e.clientY - r0.top - miniBox.oy) / miniBox.ky;
-    view.x = vp.clientWidth / 2 - wx * view.s;
+    if (!barGeo) return;
+    const wy = (e.clientY - bar.getBoundingClientRect().top) / barGeo.k + barGeo.y0;
     view.y = vp.clientHeight / 2 - wy * view.s;
     apply();
   };
-  cv.addEventListener('pointerdown', e => {
+  bar.addEventListener('pointerdown', e => {
     dragging = true;
     try {
-      cv.setPointerCapture(e.pointerId);
+      bar.setPointerCapture(e.pointerId);
     } catch (x) {}
     go(e);
   });
-  cv.addEventListener('pointermove', e => {
+  bar.addEventListener('pointermove', e => {
     if (dragging) go(e);
   });
-  cv.addEventListener('pointerup', () => {
-    dragging = false;
-  });
+  for (const t of ['pointerup', 'pointercancel']) bar.addEventListener(t, () => (dragging = false));
+  bar.addEventListener(
+    'wheel',
+    e => {
+      e.preventDefault();
+      view.y -= e.deltaY;
+      apply();
+    },
+    { passive: false }
+  );
 })();
+document.fonts && document.fonts.ready.then(() => relayoutSoon());
+// a menu opens under its button, or above it if the button sits at the bottom of the screen
+function placePop(btn) {
+  const pop = $('#pop'),
+    r = btn.getBoundingClientRect();
+  pop.style.left = Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, r.left)) + 'px';
+  pop.style.top = (r.top > innerHeight / 2 ? Math.max(8, r.top - pop.offsetHeight - 8) : r.bottom + 8) + 'px';
+}
 let animT = 0;
 function animateTo(nv, ms = 280) {
   cancelAnimationFrame(animT);

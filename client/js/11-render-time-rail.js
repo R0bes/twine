@@ -82,6 +82,7 @@ function renderRail() {
   const anchors = [],
     anchorLbl = [];
   let h = `<i class="ln" style="top:${top - 40}px;height:${Math.max(0, endY - top + 68)}px;-webkit-mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 22px),transparent);mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 22px),transparent)"></i>`;
+  let slot = null;
   flow.querySelectorAll('.it').forEach(el => {
     const it = items.get(el.dataset.id);
     if (!it) return;
@@ -101,12 +102,18 @@ function renderRail() {
         : mk
           ? ''
           : pc(ab(it.by));
-    if (mk || (t && it.when && (it.when.tm || it.when.d))) {
+    if (mk || (t && it.when && (it.when.tm || it.when.d) && !it.when.src)) {
       const tx = sec && el.closest('.secw') ? wrect(el.closest('.secw')).x : r.x,
         x0 = mk ? 92 : 90;
       h += `<i class="rcon" data-lk="${esc(el.dataset.id)}" style="top:${y}px;left:${x0}px;width:${Math.max(0, tx - x0)}px${ccol ? ';--cc:' + ccol : ''}"></i>`;
     }
-    if (t || mk)
+    // nearly every card has a time from the recording: show one only where a new five minutes begin
+    let show = true;
+    if (t && !mk && it.when && it.when.src) {
+      show = Math.floor(t.ts / 3e5) !== slot;
+      slot = Math.floor(t.ts / 3e5);
+    }
+    if (show && (t || mk))
       h += `<i class="rd ${mk ? 'm' : t && !t.auto ? 't' : ''}${t && (t.approx || t.auto) ? ' ap' : ''}${bad}" data-lk="${esc(el.dataset.id)}" style="top:${y}px${ccol && !bad ? ';border-color:' + ccol : ''}" title="${t ? esc(fmtTs(t.ts)) : ''}"></i>`;
     if (sec && num(it.dur) > 0 && t) {
       const se = el.closest('.secw'),
@@ -121,7 +128,7 @@ function renderRail() {
         });
       }
     }
-    if (t && !(t.approx && !(it.when && it.when.tm)))
+    if (show && t && !(t.approx && !(it.when && it.when.tm)))
       anchorLbl.push({
         y,
         pri: bad ? 10 : dg ? 8.5 : it.role === 'zeitpunkt' ? 7 : sec ? 6 : t.auto ? 3 : 5,

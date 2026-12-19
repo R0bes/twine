@@ -181,3 +181,19 @@
   top: 0;
   pointer-events: none;
 }
+
+/* reference lines under the cards: above section backgrounds, below the cards themselves */
+#lunder {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 0;
+  pointer-events: none;
+}
+:where(.it) {
+  z-index: 1;
+}

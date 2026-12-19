@@ -8,7 +8,8 @@ function renderTools() {
     btn('redo', 'redo', 'Wiederherstellen (Strg+Shift+Z)', redoStack.length ? '' : 'disabled');
   $('#ctl2').innerHTML =
     `<button data-act="refm" class="${refFiltered() ? 'on' : ''}" data-tip="Referenzlinien (L)" aria-label="Referenzlinien">${ic(anyRef() ? 'eye' : 'eyeoff')}</button>` +
-    `<button data-act="focusm" class="${focusF.size ? 'on' : ''}" data-tip="${focusF.size ? 'Fokus: ' + esc([...focusF].map(k => FILTERS()[k]).join(' · ')) : 'Fokusfilter'}" aria-label="Fokusfilter">${ic('filter')}${focusF.size ? `<span class="badge">${focusF.size}</span>` : ''}</button>`;
+    `<button data-act="focusm" class="${focusF.size ? 'on' : ''}" data-tip="${focusF.size ? 'Fokus: ' + esc([...focusF].map(k => FILTERS()[k]).join(' · ')) : 'Fokusfilter'}" aria-label="Fokusfilter">${ic('filter')}${focusF.size ? `<span class="badge">${focusF.size}</span>` : ''}</button>` +
+    `<button data-act="buddy" data-tip="Twine Buddy" aria-label="Twine Buddy">${ic('bot')}</button>`;
   $('#ctl3').innerHTML =
     '' +
     `<button data-act="agp" data-m="agree" class="${showAgp === 'agree' ? 'on' : ''}" data-tipk="agree" aria-label="Zustimmungen" aria-pressed="${showAgp === 'agree'}">${ic('yy')}${n ? `<span class="badge">${n > 99 ? ':D' : n}</span>` : ''}</button>` +

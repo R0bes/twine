@@ -1,0 +1,146 @@
+/* The header bar: title on the left, controls and both people on the right. */
+#top {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 52px;
+  pointer-events: auto;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 1px 6px #0000000d;
+}
+#lcol {
+  position: fixed;
+  top: 4px;
+  right: 112px;
+}
+#ctlw {
+  flex-direction: row;
+  gap: 14px;
+}
+#top .bar {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 0;
+}
+/* the title is the one of the start page, scaled into the bar */
+#head {
+  position: fixed;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: flex-start;
+  white-space: nowrap;
+  transform-origin: 0 0;
+  transform: translate(12px, 13px) scale(0.4);
+}
+#bt {
+  max-width: min(900px, calc((100vw - 520px) * 2.5));
+}
+body.titlebig #head {
+  transform: translate(var(--home-x), 80px);
+}
+body.titlebig #bt {
+  max-width: 900px;
+}
+body.arriving #head {
+  transition: transform 0.65s cubic-bezier(0.45, 0, 0.2, 1);
+}
+#btp {
+  position: fixed;
+  top: 58px;
+  left: 12px;
+}
+/* arriving and leaving: only the title is there, the bar and everything else fade */
+body.entering > :not(#vp):not(#toast):not(#top):not(script),
+body.entering #top > :not(#head),
+body.entering #world > * {
+  opacity: 0 !important;
+}
+body.arriving > :not(#vp):not(#toast):not(#top):not(script),
+body.arriving #top > :not(#head),
+body.arriving #world > * {
+  transition: opacity 0.6s ease;
+}
+body.entering #top {
+  opacity: 1 !important;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+body.arriving #top {
+  transition:
+    background 0.6s,
+    border-color 0.6s;
+}
+
+/* scrollbar */
+#sbar {
+  position: fixed;
+  z-index: 15;
+  top: 52px;
+  right: 0;
+  bottom: 0;
+  width: 60px;
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  border-left: 1px solid var(--line);
+  cursor: pointer;
+  touch-action: none;
+}
+#minic {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#sthumb {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 0;
+  border-radius: 7px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  pointer-events: none;
+}
+#zoom {
+  right: 72px;
+}
+body.nobar #zoom {
+  right: 10px;
+}
+#panel,
+#agp {
+  right: 70px;
+}
+@media (max-width: 640px) {
+  #lcol {
+    position: static;
+  }
+  /* the controls sit at the bottom edge here and need their own surface again */
+  #top #ctlw .bar {
+    padding: 3px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--card) 92%, transparent);
+  }
+  #ctlw {
+    gap: 5px;
+  }
+  #sbar {
+    width: 16px;
+    bottom: 70px;
+  }
+  #zoom {
+    right: 8px;
+  }
+  #bt {
+    max-width: calc((100vw - 260px) * 2.5);
+  }
+  #panel,
+  #agp {
+    right: 8px;
+  }
+}

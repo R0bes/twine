@@ -78,6 +78,22 @@ async function api(req, res, url, body) {
   else if (what === 'boards' && sub === 'invites' && iid && m === 'POST')
     out = boards.answer(id, token, iid, body.accept === true);
   else if (what === 'boards' && sub === 'invites' && iid && m === 'DELETE') out = boards.answer(id, token, iid, null);
+  else if (what === 'boards' && sub === 'buddy' && !iid && m === 'GET')
+    out = boards.buddy(id, token, (file, store, b) => b.status(file));
+  else if (what === 'boards' && sub === 'buddy' && iid === 'export' && m === 'GET')
+    out = boards.buddy(id, token, (file, store, b) => b.exportBoard(file, store, id));
+  else if (what === 'boards' && sub === 'buddy' && iid === 'import' && m === 'POST')
+    out = boards.buddy(id, token, (file, store, b) =>
+      b.importChanges(file, store, id, body.changes, body.apply === true)
+    );
+  else if (what === 'boards' && sub === 'buddy' && iid === 'undo' && m === 'POST')
+    out = boards.buddy(id, token, (file, store, b) => b.undo(file, store));
+  else if (what === 'boards' && sub === 'rounds' && !iid && m === 'POST')
+    out = boards.buddy(id, token, (file, store, b) => b.addRound(file, body));
+  else if (what === 'boards' && sub === 'rounds' && iid && m === 'POST')
+    out = boards.buddy(id, token, (file, store, b) => b.changeRound(file, store, iid, body));
+  else if (what === 'boards' && sub === 'rounds' && iid && m === 'DELETE')
+    out = boards.buddy(id, token, (file, store, b) => b.removeRound(file, iid));
   const { status, ...json } = out;
   res.writeHead(status, {
     'content-type': 'application/json',
@@ -121,7 +137,8 @@ const server = http.createServer((req, res) => {
       res.writeHead(403);
       return res.end();
     }
-    const max = url.pathname === '/api/import' ? 20e6 : 4096,
+    const large = /^\/api\/(import|boards\/[a-f0-9]+\/(rounds|buddy\/import))$/.test(url.pathname),
+      max = large ? 20e6 : 4096,
       chunks = [];
     let size = 0;
     req.on('data', c => {

@@ -21,7 +21,7 @@ function pickBoard() {
             ? v
             : innerWidth < 640
               ? { x: 0, y: 60, s: 0.6 }
-              : { x: Math.max(70, innerWidth / 2 - FX - FW / 2), y: 186 - FY, s: 1 };
+              : { x: homeX(), y: 90 - FY, s: 1 };
       } catch (e) {
         view = { x: 70, y: 40, s: 1 };
       }
@@ -213,13 +213,14 @@ $('#btp').addEventListener('click', e => {
   setTitle(a.dataset.t === 'yes' ? { title: str(b.prop.title), prop: null } : { prop: null });
 });
 
-/* Coming from the start page: keep the header exactly where it was there and fade the board in around it. */
+/* Coming from the start page: the title starts where it was there, then flies into the header bar while the board
+   fades in around it. */
 const shell = parent.TwineShell;
 const headHome = () => ({
-  left:
-    innerWidth < 640 ? (innerWidth - $('#head').getBoundingClientRect().width) / 2 : Math.max(16, innerWidth / 2 - 370),
+  left: innerWidth < 640 ? (innerWidth - $('#head').offsetWidth) / 2 : Math.max(16, innerWidth / 2 - 370),
   top: 80
 });
+const titleHome = () => document.body.style.setProperty('--home-x', headHome().left + 'px');
 (() => {
   let title = null;
   try {
@@ -228,65 +229,37 @@ const headHome = () => ({
   } catch (e) {}
   if (title === null || !boardId) return;
   const cl = document.body.classList;
-  cl.add('entering', 'arriving');
+  cl.add('entering', 'arriving', 'titlebig');
   $('#btw').hidden = false;
   $('#bt').value = title;
+  titleHome();
   const t0 = performance.now();
-  let touched = false;
-  for (const e of ['pointerdown', 'wheel', 'keydown']) addEventListener(e, () => (touched = true), { once: true });
   const step = () => {
     const age = performance.now() - t0;
-    if (!touched) {
-      view.s = 1;
-      apply();
-      placeBrand();
-      const r = $('#head').getBoundingClientRect();
-      view.x += headHome().left - r.left;
-      view.y += headHome().top - r.top;
-      apply();
-    }
-    if (cl.contains('entering') && ((bLoaded && age > 350) || age > 2500)) {
-      // the header is where the start page has it: show the board, then let the rest fade in
+    titleHome();
+    if ((bLoaded && age > 350) || age > 2500) {
+      // the title is where the start page has it: show the board, then let it fly and the rest fade in
       shell.ready();
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
-          cl.remove('entering');
+          cl.remove('entering', 'titlebig');
           renderTop();
         })
       );
       setTimeout(() => cl.remove('arriving'), 900);
-    }
-    if (age < 1500 || cl.contains('entering')) requestAnimationFrame(step);
+    } else requestAnimationFrame(step);
   };
   step();
 })();
 
-/* Going back to the start page: the logo travels to its place there first, the card turns back into the pill. */
+/* Going back to the start page: the title flies to its place there first, the card turns back into the pill. */
 $('#brand').addEventListener('click', e => {
   if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
   e.preventDefault();
   const cl = document.body.classList;
   if (cl.contains('leaving')) return;
-  cl.add('arriving', 'leaving', 'entering');
+  titleHome();
+  cl.add('arriving', 'leaving', 'entering', 'titlebig');
   card.go('pill');
-  const from = { ...view },
-    r = $('#head').getBoundingClientRect(),
-    // screen position of the header = view offset + view scale * its place on the canvas
-    wx = (r.left - view.x) / view.s,
-    wy = (r.top - view.y) / view.s,
-    to = { s: 1, x: headHome().left - wx, y: headHome().top - wy },
-    end = { left: headHome().left, top: headHome().top },
-    t0 = performance.now();
-  const step = () => {
-    const t = Math.min(1, (performance.now() - t0) / 620),
-      k = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    view.s = from.s + (to.s - from.s) * k;
-    // interpolate the header's screen position, so it moves in a straight line while the zoom changes
-    view.x = r.left + (end.left - r.left) * k - wx * view.s;
-    view.y = r.top + (end.top - r.top) * k - wy * view.s;
-    apply();
-    if (t < 1) requestAnimationFrame(step);
-  };
-  step();
   setTimeout(() => shell.leave($('#bt').value), 680);
 });

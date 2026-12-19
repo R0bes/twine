@@ -9,3 +9,6 @@ Thumbs.db
 .vscode/
 .idea/
 !.env.example
+
+# real conversations: never commit (public repository)
+examples/private/

@@ -60,7 +60,14 @@
           }
           if (m.t === 'snap') {
             const s = subs.get(m.id);
-            if (s) s.next(m.docs ? querySnap(m) : docSnap(m));
+            if (!s) return;
+            if (m.docs) s.rows = new Map(m.docs.map(d => [d.id, d.data]));
+            if (m.changed) {
+              if (!s.rows) return;
+              for (const d of m.changed) s.rows.set(d.id, d.data);
+              for (const k of m.removed) s.rows.delete(k);
+            }
+            s.next(s.rows ? querySnap({ docs: [...s.rows].map(([id, data]) => ({ id, data })) }) : docSnap(m));
             return;
           }
           if (m.t === 'ack') {

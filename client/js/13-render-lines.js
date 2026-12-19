@@ -301,7 +301,9 @@ function hlRoute(r, a, b, sh, dh) {
     down = b.y + b.h / 2 > a.y + a.h / 2,
     E = FX + FW;
   // neighbours: no other card in between (section headers don't count)
-  const els = [...$('#flow').querySelectorAll('.it')].filter(x => (items.get(x.dataset.id) || {}).role !== 'abschnitt'),
+  const els = once('cards in order', () =>
+      [...$('#flow').querySelectorAll('.it')].filter(x => (items.get(x.dataset.id) || {}).role !== 'abschnitt')
+    ),
     ia = els.indexOf(ea),
     ib = els.indexOf(eb);
   const ra = sh ? a : A,
@@ -424,9 +426,7 @@ function related(id) {
   const s = new Set([id]);
   const it = items.get(id);
   if (it && it.type === 'ref') [it.src && it.src.id, it.dst && it.dst.id].forEach(x => x && s.add(x));
-  byType('hl')
-    .filter(h => h.on === id)
-    .forEach(h => s.add(h.id));
+  hlsOf(id).forEach(h => s.add(h.id));
   return s;
 }
 const shade = (hex, f) => {
@@ -449,18 +449,15 @@ const refColor = (r, depth = 0) =>
     : r.kind === 'ans'
       ? AK[kindOf(items.get(r.src && r.src.id) || {})] || AK.frage
       : entColor(r.src && r.src.id, depth);
-function cardMasks() {
-  const rs = [...world.querySelectorAll('#flow .it,.it.free')].map(el => wrect(el));
-  const rects = rs.map(q => `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" rx="10"/>`).join('');
-  return `<mask id="mOut" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000"><rect x="-100000" y="-100000" width="200000" height="200000" fill="#fff"/><g fill="#000">${rects}</g></mask><mask id="mIn" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000"><g fill="#fff">${rects}</g></mask>`;
-}
 function renderLines(tmp) {
   geo = new Map();
   const rel = related(sel);
-  let h = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>${cardMasks()}</defs>`;
+  let h = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>`;
   pillRect = new Map();
   endSlots = slotMap();
   const vis = [];
+  // the full-strength part of each line, on the layer under the cards
+  let under = '';
   for (const r of byType('ref')) {
     const isSel = r.id === sel,
       touch = sel && (isSel || rel.has(r.src && r.src.id) || rel.has(r.dst && r.dst.id));
@@ -494,8 +491,8 @@ function renderLines(tmp) {
     const col = refColor(r);
     const op = delr ? 0.35 : sel && !touch ? 0.25 : filtDim(r) ? 0.2 : 1,
       sw = isSel ? 3.2 : touch ? 2.7 : 2.2;
-    const line = (mask, o) =>
-      `<path class="rvis" d="${g.d}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="${o}" stroke-linecap="round" mask="url(#${mask})" marker-end="url(#ah)"${delr ? ' stroke-dasharray="4 4"' : ''}/>`;
+    const line = o =>
+      `<path class="rvis" d="${g.d}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="${o}" stroke-linecap="round" marker-end="url(#ah)"${delr ? ' stroke-dasharray="4 4"' : ''}/>`;
     const rfDim =
       refFocus &&
       !(() => {
@@ -509,19 +506,21 @@ function renderLines(tmp) {
       })();
     const al = clamp(num(r.al ?? refShow.al ?? 1), 0.15, 1) * (rfDim ? 0.12 : 1),
       ali = clamp(num(r.ali ?? refShow.ali ?? 0.4), 0, 1);
-    h += `<g class="rg${isSel ? ' rsel' : ''}" data-rid="${esc(r.id)}">`;
+    // a line runs in full under the cards and, pale, over them
+    under += `<g class="rg${isSel ? ' rsel' : ''}" data-rid="${esc(r.id)}">`;
     if (ans)
-      h += `<path d="${g.d}" fill="none" stroke="${col}" stroke-width="${sw + 6}" opacity="${op * 0.18}" stroke-linecap="round" mask="url(#mOut)"/>`;
+      under += `<path d="${g.d}" fill="none" stroke="${col}" stroke-width="${sw + 6}" opacity="${op * 0.18}" stroke-linecap="round"/>`;
+    under += line(op * al) + '</g>';
+    h += `<g class="rg${isSel ? ' rsel' : ''}" data-rid="${esc(r.id)}">`;
     // over cards a line is pale already; the dimming for "not related to the selection" must not hide it there
     const opIn = !delr && sel && !touch ? 0.75 : op;
-    h += line('mOut', op * al) + line('mIn', opIn * al * ali);
+    h += line(opIn * al * ali);
     h += `<path data-ref="${esc(r.id)}" class="rhit" data-rid="${esc(r.id)}" d="${g.d}" fill="none" stroke="transparent" stroke-width="16" data-tip="${esc(excerpt(r.id))}"></path></g>`;
     const pr = pillRect.get(r.id);
     if (!pr) continue;
     const lab = r.label ? esc(r.label.length > 34 ? r.label.slice(0, 33) + '…' : r.label) : '';
     if (isSel && (pillOpen === r.id || refEdit === r.id)) continue;
-    const overCard = [...world.querySelectorAll('#flow .it')].some(el => {
-      const q = wrect(el);
+    const overCard = once('card boxes', () => [...world.querySelectorAll('#flow .it')].map(wrect)).some(q => {
       return g.mx > q.x && g.mx < q.x + q.w && g.my > q.y && g.my < q.y + q.h;
     });
     pills +=
@@ -632,6 +631,7 @@ function renderLines(tmp) {
     });
     $('#lhit').innerHTML = hits.join('');
   }
+  $('#lunder').innerHTML = under;
   $('#lines').innerHTML = h;
 }
 function refPopHTML() {

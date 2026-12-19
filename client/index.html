@@ -22,10 +22,14 @@ if (top === self) { const q = new URLSearchParams(location.search); q.delete('fr
 <link rel="stylesheet" href="css/10-cards-compact.css">
 <link rel="stylesheet" href="css/11-hover.css">
 <link rel="stylesheet" href="css/12-insert.css">
+<link rel="stylesheet" href="css/13-buddy.css">
+<link rel="stylesheet" href="css/14-header.css">
 </head>
 <body>
 
 <header id="top">
+  <div id="head"><a id="brand" href="/" tabindex="-1" draggable="false"><svg viewBox="0 0 32 32" fill="none" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M4 26C12 26 20 6 28 6" stroke="#7048e8"/><path d="M4 6C12 6 20 26 28 26" stroke="#1c7ed6"/></svg><span>Twine</span></a><div id="btw" hidden><input id="bt" placeholder="…" maxlength="200" autocomplete="off" aria-label="Board-Titel"></div></div>
+  <div id="btp" hidden></div>
   <div id="lcol">
   <div id="ctlw"><div id="ctl1" class="ctl bar" aria-label="Verlauf"></div><div id="ctl2" class="ctl bar" aria-label="Ansicht"></div><div id="ctl3" class="ctl bar" aria-label="Zustimmungen und Löschanträge"></div></div>
   </div>
@@ -34,16 +38,16 @@ if (top === self) { const q = new URLSearchParams(location.search); q.delete('fr
 
 
 <div id="vp" class="pan" aria-label="Arbeitsfläche">
-  <div id="world"><div id="head"><a id="brand" href="/" tabindex="-1" draggable="false"><svg viewBox="0 0 32 32" fill="none" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M4 26C12 26 20 6 28 6" stroke="#7048e8"/><path d="M4 6C12 6 20 26 28 26" stroke="#1c7ed6"/></svg><span>Twine</span></a><div id="btw" hidden><input id="bt" placeholder="…" maxlength="200" autocomplete="off" aria-label="Board-Titel"><div id="btp" hidden></div></div></div><div id="rail"></div><div id="cmts"></div><div id="rpop"></div><svg id="tmpl"></svg><svg id="lhit"></svg><div id="flow"></div><div id="free"></div><svg id="lines"></svg><div id="curs"></div></div>
+  <div id="world"><div id="rail"></div><div id="cmts"></div><div id="rpop"></div><svg id="tmpl"></svg><svg id="lhit"></svg><div id="flow"></div><svg id="lunder"></svg><div id="free"></div><svg id="lines"></svg><div id="curs"></div></div>
 </div>
 
-<div id="mini" class="bar" aria-label="Übersicht"><canvas id="minic"></canvas></div>
+<nav id="sbar" aria-label="Scrollleiste"><canvas id="minic"></canvas><div id="sthumb"></div></nav>
 <div id="zoom">
   <button data-act="zout" title="Verkleinern" aria-label="Verkleinern"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
   <button id="zl" data-act="z100" title="100 %">100%</button>
   <button data-act="zin" title="Vergrößern" aria-label="Vergrößern"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   <button data-act="pan" id="panb" title="Verschieben (Strg halten)" aria-label="Verschieben-Modus"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button>
-  <button data-act="mini" id="minib" title="Übersichtskarte ein/aus" aria-label="Übersichtskarte ein- oder ausblenden"><svg class="i" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button>
+  <button data-act="mini" id="minib" title="Scrollleiste ein/aus" aria-label="Scrollleiste ein- oder ausblenden"><svg class="i" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button>
   <button data-act="fit" title="Alles zeigen (nochmal: zurück)" aria-label="Alles zeigen"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 </div>
 
@@ -86,5 +90,6 @@ if (top === self) { const q = new URLSearchParams(location.search); q.delete('fr
 <script src="js/24-events-inputs.js"></script>
 <script src="js/25-boards-and-data.js"></script>
 <script src="js/26-seats.js"></script>
+<script src="js/27-buddy.js"></script>
 </body>
 </html>

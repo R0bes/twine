@@ -25,6 +25,10 @@ Beim ersten Besuch wählt man Namen und Farbe, danach legt man ein Board an. Die
 
 Jedes Board ist eine Datei in `data/boards/` (beim Beenden und kurz nach jeder Änderung gespeichert). Daten aus älteren Versionen werden beim ersten Start übernommen, die alten Dateien bleiben unverändert in `data/pre-rework/`. Sicherung: `make backup`. Einzelne Boards lassen sich zusätzlich in der App als JSON exportieren und importieren.
 
+### Twine Buddy
+
+Das Roboter-Icon im Board nimmt Audiopsy-JSON-Dateien als Gesprächsrunden auf, exportiert Board und neue Transkripte für Buddy (eine externe KI-Konversation) und liest dessen Antwort in dasselbe Board ein. Das Austauschformat ist knapper als der Speicher (kurze IDs, Markierungen als `⟨Wort⟩` im Text), Wortdaten gehen nur für neue Runden mit. Buddy liefert nur Änderungen; vor dem Übernehmen gibt es eine Vorschau, seit dem Export bearbeitete Einträge werden ausgelassen, der letzte Import lässt sich zurücknehmen. Das Format beschreibt sich im Export selbst (`instructions`, siehe [`server/buddy.js`](server/buddy.js)). Trägt man bei einer Runde ihren Beginn ein, bekommen die Karten die Uhrzeit, zu der sie gesagt wurden (Textabgleich mit dem Transkript, siehe [`server/times.js`](server/times.js)). Transkripte liegen neben dem Board in `<board>.buddy.json`.
+
 ## Entwicklung
 
 ```sh

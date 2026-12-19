@@ -186,32 +186,33 @@ const TwineCard = (() => {
           w = Math.min(W, vw - 2 * EDGE, Math.max(114 + 26 * (others.length - 1), Math.ceil(need + 118)));
         return { ...full(w, 2), x: vw - w - EDGE, y: EDGE };
       }
+      // on a board: both people side by side, small enough for the header bar
       if (s === 'stack') {
-        const row = (cy, dir, on) => ({
-          dy: 18 * dir,
+        const row = cx => ({
+          dy: 18,
           end: W - PAD.x,
-          cx: 26,
-          cy,
-          d: 34,
+          cx,
+          cy: 21,
+          d: 30,
           ini: 1,
-          op: on,
-          nx: 26,
-          ny: cy + 2,
+          op: 1,
+          nx: cx,
+          ny: 23,
           fs: 4,
           nw: 30,
           no: 0,
           line: 0
         });
         return {
-          x: vw - 52 - EDGE,
-          y: EDGE,
-          w: 52,
-          h: 96,
-          rad: 20,
+          x: vw - 92 - EDGE,
+          y: 5,
+          w: 92,
+          h: 42,
+          rad: 15,
           sh: 0.25,
-          own: row(70, 1, 1),
-          other: row(26, -1, 1),
-          seg: { mix: 1, r: 19, sw: 3, op: 1 },
+          own: row(68),
+          other: row(24),
+          seg: { mix: 1, r: 17, sw: 2.6, op: 1 },
           plus: 0
         };
       }

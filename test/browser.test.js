@@ -223,20 +223,21 @@ test('browser', { skip }, async t => {
     await page.waitForSelector('#lock[aria-pressed="false"]');
   });
 
-  await t.test('the board scrolls down from the title, but not up past it', async () => {
+  await t.test('the title sits in the header bar; the board scrolls below it, but not up past it', async () => {
     await mira.bringToFront();
+    // the board is empty: a low window, so that there is something to scroll at all
+    await mira.setViewport({ width: 1400, height: 300 });
+    await sleep(900);
     const wheel = dy =>
       miraB.evaluate(dy => {
         vp.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, bubbles: true, cancelable: true }));
-        return Math.round(document.querySelector('#head').getBoundingClientRect().top);
+        return [view.y, Math.round(document.querySelector('#head').getBoundingClientRect().top)];
       }, dy);
-    // the board is empty: a low window, so that there is something to scroll at all
-    await mira.setViewport({ width: 1400, height: 300 });
-    await sleep(300);
-    assert.strictEqual(await wheel(-5000), 80);
-    assert.strictEqual(await wheel(-500), 80);
-    assert.strictEqual(await wheel(60), 20);
-    assert.strictEqual(await wheel(-5000), 80);
+    const [top, title] = await wheel(-5000);
+    assert.ok(title >= 0 && title < 52, 'title in the bar, at ' + title);
+    assert.deepStrictEqual(await wheel(-500), [top, title]);
+    assert.deepStrictEqual(await wheel(10), [top - 10, title], 'the title stays where it is');
+    assert.deepStrictEqual(await wheel(-5000), [top, title]);
     await mira.setViewport({ width: 1400, height: 900 });
     await sleep(300);
   });

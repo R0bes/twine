@@ -35,5 +35,29 @@ test('a malformed query subscription does not break other clients', () => {
     { t: 'ack', id: 'w1', ok: true }
   );
   const snaps = good.sent.filter(m => m.t === 'snap' && m.id === 'g');
-  assert.deepStrictEqual(snaps.at(-1).docs, [{ id: 'x', data: { a: 1 } }]);
+  assert.deepStrictEqual(snaps[0].docs, []);
+  assert.deepStrictEqual(snaps.at(-1).changed, [{ id: 'x', data: { a: 1 } }]);
+});
+
+test('a query gets only what changed, also for a whole batch', () => {
+  const store = new Store(tmp()),
+    hub = new Hub(store);
+  store.write('set', 'items/old', { bid: 'b', n: 0 });
+  const ws = fakeSocket();
+  hub.attach(ws);
+  ws.recv({ t: 'sub', id: 'q', kind: 'query', col: 'items', where: [['bid', 'b']] });
+  ws.sent.length = 0;
+  store.batch([
+    ['items/new', { bid: 'b', n: 1 }],
+    ['items/elsewhere', { bid: 'c' }],
+    ['items/old', null]
+  ]);
+  assert.deepStrictEqual(ws.sent, [
+    {
+      t: 'snap',
+      id: 'q',
+      changed: [{ id: 'new', data: { bid: 'b', n: 1 } }],
+      removed: ['elsewhere', 'old']
+    }
+  ]);
 });

@@ -11,6 +11,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { Store } = require('./store');
 const { Hub } = require('./hub');
+const buddy = require('./buddy');
 
 const MB = 1024 * 1024;
 const MIN = 60e3;
@@ -170,6 +171,17 @@ class Boards {
     return { status: 200, ...out };
   }
 
+  // rounds and the Buddy exchange of one board; `run` gets the board's file and store
+  buddy(id, token, run) {
+    if (!this.seat(id, token) && !this.adminOf(id, token)) return fail(404, 'not_found');
+    const { store } = this.open(id);
+    try {
+      return run(this.file(this.access.get(id).kind, id, '.buddy.json'), store, buddy);
+    } finally {
+      this.release(id);
+    }
+  }
+
   // an exported board becomes a new board of whoever imports it
   import(token, ip, data) {
     const types = new Set(['card', 'ref', 'hl', 'cmt', 'post', 'q', 'agr', 'mark', 'sec']);
@@ -235,7 +247,7 @@ class Boards {
   }
   drop(id) {
     const { kind } = this.access.get(id);
-    for (const ext of ['.json', '.access.json']) {
+    for (const ext of ['.json', '.access.json', '.buddy.json']) {
       const f = this.file(kind, id, ext);
       if (!fs.existsSync(f)) continue;
       if (kind === 'keep') {

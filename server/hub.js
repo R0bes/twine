@@ -11,6 +11,7 @@
      { t:'hello', id }                         connection accepted
      { t:'snap',  id, path, data }             current state of a subscribed document (data null = missing)
      { t:'snap',  id, docs:[{id,data}] }       current result of a subscribed query
+     { t:'snap',  id, changed:[{id,data}], removed:[id] }   what changed in it since
      { t:'ack',   id, ok, error? }             result of a write
      { t:'seat',  seat, kind, seats, invites, joined }   own seat and invites (sent by boards.js)
      { t:'peers', peers:[{id,presence}] }      everyone connected, sent on every presence change */
@@ -86,19 +87,35 @@ class Hub {
     else this.send(c, { t: 'snap', id, docs: this.store.query(spec.col, spec.where, spec.order) });
   }
 
-  // a document changed: refresh every subscription that can see it.
-  // One failing subscription must not stop the others or fail the write that triggered it.
-  changed(p) {
-    const col = p.slice(0, p.lastIndexOf('/'));
+  // documents of one collection changed (a path, or several from a batch). A query without an order only gets
+  // what changed; the browser already holds the rest. One failing subscription must not stop the others.
+  changed(change) {
+    const paths = [].concat(change),
+      col = paths[0].slice(0, paths[0].lastIndexOf('/'));
     for (const c of this.clients)
       for (const [id, spec] of c.subs)
-        if (spec.kind === 'doc' ? spec.path === p : spec.col === col) {
-          try {
-            this.push(c, id, spec);
-          } catch (e) {
-            console.error('push failed', id, e.message);
+        try {
+          if (spec.kind === 'doc') {
+            if (paths.includes(spec.path)) this.push(c, id, spec);
+          } else if (spec.col === col) {
+            if (spec.order) this.push(c, id, spec);
+            else this.send(c, { t: 'snap', id, ...this.delta(spec, paths) });
           }
+        } catch (e) {
+          console.error('push failed', id, e.message);
         }
+  }
+
+  delta(spec, paths) {
+    const changed = [],
+      removed = [];
+    for (const p of paths) {
+      const data = this.store.get(p),
+        key = p.slice(p.lastIndexOf('/') + 1);
+      if (data && spec.where.every(([k, v]) => data[k] === v)) changed.push({ id: key, data });
+      else removed.push(key);
+    }
+    return { changed, removed };
   }
 
   broadcastPeers() {
