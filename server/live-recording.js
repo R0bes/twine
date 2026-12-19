@@ -7,7 +7,9 @@ const { createReconstructor } = require('./reconstruction');
 const sessions = new Map();
 const client = createReconstructor();
 
-function attachRecording(ws, { file, boardId, authorized, participants }) {
+function attachRecording(ws, { file, boardId, authorized, participants, connect = openAudiopsy, reconstruct = input => client.reconstruct(input, {
+  model: process.env.TWINE_RECONSTRUCTION_MODEL || 'qwen3.5:4b', numCtx: 8192
+}) }) {
   const send = data => { if (ws.readyState === 1) ws.send(JSON.stringify(data)); };
   if (sessions.size || fs.existsSync(file) || fs.existsSync(file.replace(/\.json$/, '.pcm'))) {
     ws.close(4009, 'recording exists'); return;
@@ -20,9 +22,7 @@ function attachRecording(ws, { file, boardId, authorized, participants }) {
     fs.renameSync(file + '.tmp', file);
   };
   const buffer = createBuffer({ participants, revisionTail: 0,
-    reconstruct: input => client.reconstruct(input, {
-      model: process.env.TWINE_RECONSTRUCTION_MODEL || 'qwen3.5:4b', numCtx: 8192
-    }) });
+    reconstruct });
   function persistBuffer() {
     const snap = buffer.snapshot();
     state.words = snap.words;
@@ -84,7 +84,7 @@ function attachRecording(ws, { file, boardId, authorized, participants }) {
       const msg = JSON.parse(raw.toString());
       if (msg.type === 'start' && !stream) {
         clearTimeout(startTimer);
-        stream = openAudiopsy({ sampleRate: msg.sampleRate });
+        stream = connect({ sampleRate: msg.sampleRate });
         fd = fs.openSync(audio, 'wx', 0o600);
         state = { id: crypto.randomUUID(), words: [], cards: [], revision: 0,
           error: null, recording: true, sampleRate: msg.sampleRate, audioBytes: 0 };
@@ -92,6 +92,7 @@ function attachRecording(ws, { file, boardId, authorized, participants }) {
         stream.events.on('ready', () => send({ type: 'ready' }));
         stream.events.on('partial', text => send({ type: 'partial', text }));
         stream.events.on('final', event => {
+          if (finished) return;
           buffer.append(event.words);
           persistBuffer();
           send(event);
