@@ -65,7 +65,7 @@ if [ -z "$reachable" ]; then
 fi
 echo "  öffentlich:  $url"
 echo "  lokal:       $LOCAL"
-if [ -n "${TWINE_ADMIN:-}" ] && [ "${#TWINE_ADMIN}" -lt 16 ]; then
+if [ -n "${TWINE_ADMIN:-}" ] && [ "${#TWINE_ADMIN}" -lt 8 ]; then
   echo
   echo "  ACHTUNG: TWINE_ADMIN ist kurz, und die Seite ist jetzt öffentlich."
 fi
