@@ -51,6 +51,8 @@ function attachRecording(ws, { file, boardId, authorized, participants }) {
       if (state) {
         await processing?.catch(() => { state.error = 'Reconstruction failed'; });
         if (!error) await kick(true).catch(() => { state.error = 'Reconstruction failed'; });
+        if (!state.error && state.words.length && state.cards.at(-1)?.wordEnd !== state.words.at(-1)[0])
+          state.error = 'Unprocessed transcript words remain';
         state.recording = false;
         state.error = error || state.error;
         save();
@@ -101,8 +103,8 @@ function attachRecording(ws, { file, boardId, authorized, participants }) {
         ending = true; stream.end();
       } else throw new Error('Invalid recording command');
     } catch (error) {
-      if (stream) stream.abort();
       void finish(error.message);
+      if (stream) stream.abort();
     }
   });
 }
