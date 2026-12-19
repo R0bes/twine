@@ -1,0 +1,109 @@
+'use strict';
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+const { openAudiopsy } = require('./audiopsy-stream');
+const { createBuffer } = require('./transcription-buffer');
+const { createReconstructor } = require('./reconstruction');
+const sessions = new Map();
+const client = createReconstructor();
+
+function attachRecording(ws, { file, boardId, authorized, participants }) {
+  const send = data => { if (ws.readyState === 1) ws.send(JSON.stringify(data)); };
+  if (sessions.has(boardId) || fs.existsSync(file)) {
+    ws.close(4009, 'recording exists'); return;
+  }
+  sessions.set(boardId, true);
+  let stream, fd, state, finished = false, processing = null, ending = false;
+  const audio = file.replace(/\.json$/, '.pcm');
+  const save = () => {
+    fs.writeFileSync(file + '.tmp', JSON.stringify(state), { mode: 0o600 });
+    fs.renameSync(file + '.tmp', file);
+  };
+  const buffer = createBuffer({ participants, revisionTail: 0,
+    reconstruct: input => client.reconstruct(input, {
+      model: process.env.TWINE_RECONSTRUCTION_MODEL || 'qwen3.5:4b', numCtx: 8192
+    }) });
+  function persistBuffer() {
+    const snap = buffer.snapshot();
+    state.words = snap.words;
+    state.cards = snap.cards;
+    state.error = snap.error;
+    state.revision++;
+    save();
+  }
+  function kick(force = false) {
+    if (processing) return processing;
+    processing = (async () => {
+      while (await buffer.process({ force })) {
+        persistBuffer();
+        send({ type: 'buffer', cards: state.cards });
+      }
+      persistBuffer();
+    })().finally(() => { processing = null; });
+    return processing;
+  }
+  async function finish(error = null) {
+    if (finished) return;
+    finished = true;
+    clearTimeout(startTimer);
+    try {
+      if (fd !== undefined) { fs.closeSync(fd); fd = undefined; }
+      if (state) {
+        await processing;
+        if (!error) await kick(true);
+        state.recording = false;
+        state.error = error || state.error;
+        save();
+      }
+      send({ type: 'end', error: state?.error || error });
+    } catch { send({ type: 'error', error: 'Recording persistence failed' }); }
+    finally { sessions.delete(boardId); ws.close(); }
+  }
+  const startTimer = setTimeout(() => { void finish('Start timeout'); }, 10000);
+  ws.on('error', () => { if (stream) stream.abort(); else void finish('Browser error'); });
+  ws.on('close', () => {
+    if (stream && !ending && !finished) {
+      ending = true;
+      try { stream.end(); } catch { stream.abort(); }
+    } else if (!stream) void finish('Browser disconnected');
+  });
+  ws.on('message', (raw, binary) => {
+    if (finished) return;
+    try {
+      if (!authorized()) throw new Error('Access revoked');
+      if (binary) {
+        if (!stream || ending || fd === undefined) throw new Error('Recording not ready');
+        if (state.audioBytes + raw.length > 512 * 1024 * 1024) throw new Error('Audio quota reached');
+        stream.sendAudio(raw);
+        fs.writeSync(fd, raw);
+        state.audioBytes += raw.length;
+        return;
+      }
+      const msg = JSON.parse(raw.toString());
+      if (msg.type === 'start' && !stream) {
+        clearTimeout(startTimer);
+        stream = openAudiopsy({ sampleRate: msg.sampleRate });
+        fd = fs.openSync(audio, 'wx', 0o600);
+        state = { id: crypto.randomUUID(), words: [], cards: [], revision: 0,
+          error: null, recording: true, sampleRate: msg.sampleRate, audioBytes: 0 };
+        save();
+        stream.events.on('ready', () => send({ type: 'ready' }));
+        stream.events.on('partial', text => send({ type: 'partial', text }));
+        stream.events.on('final', event => {
+          buffer.append(event.words);
+          persistBuffer();
+          send(event);
+          void kick().catch(() => stream.abort());
+        });
+        stream.events.on('end', () => { void finish(); });
+        stream.events.on('failure', error => { void finish(error); });
+      } else if (msg.type === 'end' && stream && !ending) {
+        ending = true; stream.end();
+      } else throw new Error('Invalid recording command');
+    } catch (error) {
+      if (stream) stream.abort();
+      void finish(error.message);
+    }
+  });
+}
+module.exports = { attachRecording, sessions };
