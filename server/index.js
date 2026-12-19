@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { Boards } = require('./boards');
 const { attachRecording, sessions } = require('./live-recording');
-const { transcription } = require('./transcription-api');
+const { transcription, active } = require('./transcription-api');
 const { migrate } = require('./migrate');
 
 const PORT = Number(process.env.PORT) || 8787;
@@ -207,7 +207,7 @@ server.on('upgrade', (req, socket, head) => {
       return { file: file.replace(/\.buddy\.json$/, '.transcription.json'),
         participants: { a: people.a?.n || 'A', b: people.b?.n || 'B' } };
     });
-    if (!config.file) return socket.destroy();
+    if (!config.file || active.has(config.file)) return socket.destroy();
     return wss.handleUpgrade(req, socket, head, ws => attachRecording(ws, {
       ...config, boardId: id, authorized: () => !!boards.seat(id, token)
     }));
