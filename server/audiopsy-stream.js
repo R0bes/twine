@@ -3,7 +3,7 @@ const WebSocket = require('ws');
 const { EventEmitter } = require('node:events');
 
 function openAudiopsy({ url = process.env.AUDIOPSY_URL || 'http://127.0.0.1:9500',
-  token = process.env.AUDIOPSY_API_TOKEN?.trim() || process.env.AUDIOPSY_TOKEN?.trim(),
+  token = process.env.AUDIOPSY_API_TOKEN?.trim(),
   model = process.env.AUDIOPSY_MODEL,
   language = 'de', sampleRate = 48000, Socket = WebSocket } = {}) {
   if (!token) throw new Error('Set AUDIOPSY_API_TOKEN in the Twine server environment');

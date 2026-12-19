@@ -4,6 +4,10 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const dotenv = require('dotenv');
+
+dotenv.config({ path: path.join(__dirname, '..', '.env'), quiet: true });
+
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { Boards } = require('./boards');

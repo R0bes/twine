@@ -15,7 +15,7 @@ make share      # dasselbe, öffentlich über einen Cloudflare-Tunnel (braucht c
 
 Port und andere Einstellungen kommen aus einer lokalen `.env` (Vorlage: [`.env.example`](.env.example)), z. B. `PORT=8790`, falls 8787 belegt ist. Einmalig geht auch `make start PORT=8790`.
 
-Für die Transcription Card braucht der Twine-Server ein Audiopsy-Client-Token. Setze `AUDIOPSY_API_TOKEN` in der lokalen `.env` und starte Twine mit `make start`. Bestehende Konfigurationen mit `AUDIOPSY_TOKEN` funktionieren weiterhin. Falls beide gesetzt sind, hat `AUDIOPSY_API_TOKEN` Vorrang. Bei direktem Start mit `npm start` müssen die Variablen in der Prozessumgebung gesetzt sein. `AUDIOPSY_URL` verwendet standardmäßig `http://127.0.0.1:9500`.
+Für die Transcription Card braucht der Twine-Server `AUDIOPSY_API_TOKEN`. Setze es in der lokalen `.env` im selben Checkout und starte Twine neu. Der Server liest die Datei bei `make start`, `npm start` und direktem Node-Start. Gesetzte Prozessvariablen haben Vorrang. `AUDIOPSY_URL` verwendet standardmäßig `http://127.0.0.1:9500`.
 
 Beim ersten Besuch wählt man Namen und Farbe, danach legt man ein Board an. Die zweite Person (oder ein weiteres eigenes Gerät) kommt über eine **Einladung aus Icons** dazu: oben rechts einladen, auf der Startseite „Beitreten“ und die Icons antippen. Zugang hängt am Browser, die Adresse enthält kein Geheimnis. Mit `TWINE_ADMIN` schaltet das Schloss auf der Startseite dauerhafte Boards frei.
 

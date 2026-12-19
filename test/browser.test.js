@@ -69,7 +69,7 @@ test('browser', { skip }, async t => {
   });
   const srv = await startServer({ OLLAMA_URL: 'http://127.0.0.1:' + model.address().port,
     AUDIOPSY_URL: 'http://127.0.0.1:' + audiopsy.address().port,
-    AUDIOPSY_API_TOKEN: '', AUDIOPSY_TOKEN: 'test-token',
+    AUDIOPSY_API_TOKEN: 'test-token',
     TWINE_EXPERIMENT_FILE: '', OLLAMA_PROMPT_FILE: '' });
   let browser;
   t.after(async () => {

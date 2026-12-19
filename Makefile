@@ -1,10 +1,11 @@
 .DEFAULT_GOAL := help
 .PHONY: help share start test format backup
 
-# Local settings (PORT, HOST, TWINE_DATA, TWINE_ADMIN), see .env.example.
-# A value on the command line wins: make start PORT=9000
+# Node loads .env itself. These targets also need settings before Node starts.
+ifneq ($(filter share backup,$(MAKECMDGOALS)),)
 -include .env
-export $(filter PORT HOST TWINE_DATA TWINE_ADMIN TWINE_EXPERIMENT_FILE TWINE_RECONSTRUCTION_MODEL OLLAMA_PROMPT_FILE AUDIOPSY_URL AUDIOPSY_API_TOKEN AUDIOPSY_TOKEN AUDIOPSY_MODEL,$(.VARIABLES))
+export $(filter PORT HOST TWINE_DATA,$(.VARIABLES))
+endif
 DATA := $(or $(TWINE_DATA),data)
 
 help: ## Show available targets
