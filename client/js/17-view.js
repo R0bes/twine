@@ -3,14 +3,25 @@
    stays on the screen (or, if it is wider, covers it), and at the bottom it stops once the last card is a little
    above the lower edge. */
 const BAR = 52;
-const homeX = () => Math.max(70, innerWidth / 2 - FX - FW / 2);
+const RAIL_X = 84;
+let miniInset = 0;
+const homeX = () => miniInset + 8;
+const referenceGutter = () => clamp(vp.clientWidth * 0.1, 28, 148);
+function sizeBoard() {
+  const inset = showMini ? parseFloat(getComputedStyle($('#sbar')).width) || 0 : 0;
+  // Keep the side used by references and comments available at the normal zoom.
+  FW = clamp(vp.clientWidth - inset - FX - referenceGutter() - 16, 160, 1440);
+  $('#flow').style.setProperty('--flow-width', FW + 'px');
+  view.x += inset - miniInset;
+  miniInset = inset;
+}
 function clampView() {
   const b = contentBox();
   const maxY = BAR + 18 - (b ? b.y0 : 0) * view.s;
   if (!b) return void (view.y = Math.min(view.y, maxY));
   view.y = clamp(view.y, Math.min(maxY, vp.clientHeight - 140 - b.y1 * view.s), maxY);
   const m = 24,
-    a = m - b.x0 * view.s,
+    a = miniInset + m - b.x0 * view.s,
     z = vp.clientWidth - m - b.x1 * view.s,
     home = homeX();
   view.x = clamp(view.x, Math.min(a, z, home), Math.max(a, z, home));
@@ -37,7 +48,7 @@ function apply() {
   placeThumb();
   clearTimeout(apply.t);
   apply.t = setTimeout(() => {
-    if (cur) lsS('tw-v2-' + cur, JSON.stringify(view));
+    if (cur) lsS('tw-v2-' + cur, JSON.stringify({ ...view, widthLayout: true }));
   }, 400);
 }
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -60,11 +71,20 @@ let barGeo = null,
   showMini = lsG('tw-mini') !== '0';
 function placeThumb() {
   if (!barGeo) return;
-  const th = $('#sthumb'),
-    h = Math.max(28, (vp.clientHeight / view.s) * barGeo.k),
-    y = clamp((-view.y / view.s - barGeo.y0) * barGeo.k, 0, Math.max(0, barGeo.H - h));
+  const th = $('#sthumb'), bar = $('#sbar'), bridge = $('#sbridge');
+  const { k, y0, H } = barGeo;
+  const h = Math.min(H, (vp.clientHeight - BAR) / view.s * k);
+  const y = clamp(((BAR - view.y) / view.s - y0) * k, 0, H - h);
   th.style.height = h + 'px';
   th.style.transform = `translateY(${y}px)`;
+  const rect = bar.getBoundingClientRect();
+  const width = view.x + RAIL_X * view.s - rect.right;
+  bridge.hidden = width <= 0;
+  if (!bridge.hidden) {
+    bridge.style.left = rect.right + 'px';
+    bridge.style.width = width + 'px';
+    bridge.style.clipPath = `polygon(0 ${y}px, 100% 0, 100% 100%, 0 ${y + h}px)`;
+  }
 }
 function drawMini() {
   const bar = $('#sbar'),
@@ -72,13 +92,15 @@ function drawMini() {
   $('#minib') && $('#minib').classList.toggle('on', showMini);
   const b = cur && showMini ? contentBox() : null;
   bar.hidden = !b;
-  document.body.classList.toggle('nobar', !b);
-  if (!b) return void (barGeo = null);
+  if (!b) {
+    $('#sbridge').hidden = true;
+    return void (barGeo = null);
+  }
   const W = bar.clientWidth,
     H = bar.clientHeight,
     dpr = devicePixelRatio || 1,
-    y0 = b.y0 - 10,
-    y1 = Math.max(b.y1 + 10, y0 + vp.clientHeight / view.s),
+    y0 = b.y0 - 18 / view.s,
+    y1 = Math.max(b.y1 + 140 / view.s, y0 + (vp.clientHeight - BAR) / view.s),
     k = H / (y1 - y0),
     narrow = W < 40,
     X = narrow ? 7 : 40;
@@ -115,7 +137,14 @@ function drawMini() {
   c.globalAlpha = 1;
   c.fillStyle = mute;
   c.fillRect(X - 0.75, 0, 1.5, nowR ? Y(nowR.y + nowR.h / 2) : H);
-  world.querySelectorAll('#flow .it').forEach(el => {
+  world.querySelectorAll('#flow .it, #flow .tc-content').forEach(el => {
+    if (el.classList.contains('tc-content')) {
+      const r = wrect(el);
+      c.globalAlpha = 0.8;
+      c.fillStyle = mute;
+      c.fillRect(X + 3, Y(r.y) + 0.5, Math.max(4, W - X - 7), Math.max(1, r.h * k - 1));
+      return;
+    }
     const it = items.get(el.dataset.id);
     if (!it) return;
     const r = wrect(el),
@@ -192,24 +221,28 @@ function drawMini() {
 }
 (() => {
   const bar = $('#sbar');
-  let dragging = false;
+  let grab = null;
   const go = e => {
     if (!barGeo) return;
     const wy = (e.clientY - bar.getBoundingClientRect().top) / barGeo.k + barGeo.y0;
-    view.y = vp.clientHeight / 2 - wy * view.s;
+    view.y = BAR + grab - wy * view.s;
     apply();
   };
   bar.addEventListener('pointerdown', e => {
-    dragging = true;
+    if (!barGeo) return;
+    const thumb = $('#sthumb').getBoundingClientRect();
+    grab = e.clientY >= thumb.top && e.clientY <= thumb.bottom
+      ? (e.clientY - thumb.top) / barGeo.k * view.s
+      : (vp.clientHeight - BAR) / 2;
     try {
       bar.setPointerCapture(e.pointerId);
     } catch (x) {}
     go(e);
   });
   bar.addEventListener('pointermove', e => {
-    if (dragging) go(e);
+    if (grab !== null) go(e);
   });
-  for (const t of ['pointerup', 'pointercancel']) bar.addEventListener(t, () => (dragging = false));
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) bar.addEventListener(t, () => (grab = null));
   bar.addEventListener(
     'wheel',
     e => {
@@ -280,7 +313,7 @@ function fit() {
     animateTo(pv);
     return;
   }
-  const W = vp.clientWidth,
+  const W = vp.clientWidth - miniInset,
     H = vp.clientHeight,
     top = 64,
     bottom = 70,
@@ -290,7 +323,7 @@ function fit() {
   let s0 = Math.min(sw, sh, 1.2);
   const tall = s0 < 0.45;
   if (tall) s0 = clamp(sw, 0.45, 1.2);
-  const x = side - b.x0 * s0 + Math.max(0, (W - 2 * side - (b.x1 - b.x0) * s0) / 2),
+  const x = miniInset + side - b.x0 * s0 + Math.max(0, (W - 2 * side - (b.x1 - b.x0) * s0) / 2),
     y = tall ? top - b.y0 * s0 : top + Math.max(0, (H - top - bottom - (b.y1 - b.y0) * s0) / 2) - b.y0 * s0;
   fitPrev = { prev: { ...view }, fitS: s0, fitX: x };
   animateTo({ s: s0, x, y });
@@ -300,8 +333,8 @@ function fitWidthWhenReady(id, tries = 20) {
     if (cur !== id) return;
     const b = items.size && contentBox();
     if (!b) return void (tries && fitWidthWhenReady(id, tries - 1));
-    const s = clamp((vp.clientWidth - 16) / (b.x1 - b.x0), 0.3, 1);
-    view = { s, x: 8 - b.x0 * s, y: 64 - b.y0 * s };
+    const s = clamp((vp.clientWidth - miniInset - 16) / (b.x1 - b.x0), 0.3, 1);
+    view = { s, x: miniInset + 8 - b.x0 * s, y: 64 - b.y0 * s };
     apply();
   }, 300);
 }

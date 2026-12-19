@@ -315,5 +315,9 @@ document.addEventListener('keydown', e => {
   }
 });
 new ResizeObserver(relayoutSoon).observe($('#flow'));
-addEventListener('resize', relayoutSoon);
+addEventListener('resize', () => {
+  sizeBoard();
+  apply();
+  relayoutSoon();
+});
 setInterval(relayoutSoon, 60000);

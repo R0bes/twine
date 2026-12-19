@@ -15,16 +15,15 @@ function pickBoard() {
     if (unsubItems) unsubItems();
     unsubItems = null;
     if (cur) {
+      sizeBoard();
       try {
         const v = JSON.parse(lsG('tw-v2-' + cur) || 'null');
         view =
           v && isFinite(v.x) && isFinite(v.y) && v.s > 0
-            ? v
-            : innerWidth < 640
-              ? { x: 0, y: 60, s: 0.6 }
-              : { x: homeX(), y: 90 - FY, s: 1 };
+            ? { x: v.widthLayout ? v.x : homeX(), y: v.y, s: v.s }
+            : { x: homeX(), y: 90 - FY, s: 1 };
       } catch (e) {
-        view = { x: 70, y: 40, s: 1 };
+        view = { x: homeX(), y: 40, s: 1 };
       }
       apply();
       // on a phone, a board without a remembered view opens scaled to the screen width

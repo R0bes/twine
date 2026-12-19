@@ -82,11 +82,11 @@ body.arriving #top {
   position: fixed;
   z-index: 15;
   top: 52px;
-  right: 0;
+  left: 0;
   bottom: 0;
   width: 60px;
   background: color-mix(in srgb, var(--card) 88%, transparent);
-  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
   cursor: pointer;
   touch-action: none;
 }
@@ -98,22 +98,20 @@ body.arriving #top {
 #sthumb {
   position: absolute;
   left: 2px;
-  right: 2px;
+  right: 0;
   top: 0;
   border-radius: 7px;
-  border: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--acc) 52%, var(--line));
+  background: color-mix(in srgb, var(--acc) 7%, transparent);
   pointer-events: none;
 }
-#zoom {
-  right: 72px;
-}
-body.nobar #zoom {
-  right: 10px;
-}
-#panel,
-#agp {
-  right: 70px;
+#sbridge {
+  position: fixed;
+  top: 52px;
+  bottom: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--acc) 12%, transparent), transparent);
 }
 @media (max-width: 640px) {
   #lcol {

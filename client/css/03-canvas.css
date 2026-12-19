@@ -173,7 +173,7 @@
   position: absolute;
   left: 120px;
   top: 60px;
-  width: 930px;
+  width: var(--flow-width, 930px);
 }
 #free {
   position: absolute;

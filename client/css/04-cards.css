@@ -1,4 +1,5 @@
-.it {
+.it,
+.tc-content {
   position: relative;
   background: var(--card);
   border-radius: 10px;

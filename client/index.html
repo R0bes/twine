@@ -42,7 +42,8 @@ if (top === self) { const q = new URLSearchParams(location.search); q.delete('fr
   <div id="world"><div id="rail"></div><div id="cmts"></div><div id="rpop"></div><svg id="tmpl"></svg><svg id="lhit"></svg><div id="flow"></div><svg id="lunder"></svg><div id="free"></div><svg id="lines"></svg><div id="curs"></div></div>
 </div>
 
-<nav id="sbar" aria-label="Scrollleiste"><canvas id="minic"></canvas><div id="sthumb"></div></nav>
+<div id="sbridge" aria-hidden="true" hidden></div>
+<nav id="sbar" aria-label="Board-Übersicht"><canvas id="minic"></canvas><div id="sthumb"></div></nav>
 <div id="zoom">
   <button data-act="zout" title="Verkleinern" aria-label="Verkleinern"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
   <button id="zl" data-act="z100" title="100 %">100%</button>

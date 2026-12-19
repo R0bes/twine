@@ -392,15 +392,30 @@ test('browser', { skip }, async t => {
     miraB = await boardOf(mira);
     await miraB.waitForFunction(n => typeof items !== 'undefined' && items.size === n, { timeout: 15000 }, expected);
     assert.match(await miraB.$eval('#bt', e => e.value), /Filmabend/);
-    assert.ok((await miraB.$$eval('#flow .it', e => e.length)) > 20, 'cards are rendered');
+    await miraB.waitForFunction(() => document.querySelectorAll('#flow .it').length > 20);
+    await miraB.waitForFunction(() => {
+      const bar = document.querySelector('#sbar').getBoundingClientRect();
+      const rail = document.querySelector('#rail .ln').getBoundingClientRect();
+      return bar.left === 0 && rail.left > bar.right && rail.left - bar.right < 120 &&
+        !document.querySelector('#sbridge').hidden;
+    });
+    const desktopWidth = await miraB.$eval('#flow', el => el.offsetWidth);
+    await mira.setViewport({ width: 420, height: 860 });
+    await miraB.waitForFunction(width => document.querySelector('#flow').offsetWidth < width, {}, desktopWidth);
+    assert.ok(await miraB.$eval('#flow', el => el.getBoundingClientRect().right <= innerWidth));
+    await mira.setViewport({ width: 1400, height: 900 });
 
     await mira.goto(srv.url);
     await mira.waitForSelector('.board');
     await mira.hover('.board');
     await sleep(350);
+    mira.once('dialog', dialog => dialog.dismiss());
     await mira.click('.board [aria-label="Löschen"]');
+    assert.equal((await mira.$$('.board')).length, 2);
+    mira.once('dialog', dialog => dialog.accept());
     await mira.click('.board [aria-label="Löschen"]');
     await mira.waitForFunction(() => document.querySelectorAll('.board').length === 1);
+    assert.equal((await mira.evaluate(() => api('GET', 'me'))).boards.some(b => b.id === id), false);
     assert.deepStrictEqual(mira.errors, []);
   });
 

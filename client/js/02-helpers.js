@@ -27,8 +27,8 @@ const okColor = c => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : null);
 const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
 const HC = TINTS;
 const FX = 120,
-  FY = 60,
-  FW = 930;
+  FY = 60;
+let FW = 930;
 // one "Art" per card: content kinds (stored in icon) or conversation moves (stored in role); Wichtig/Schlüsselmoment are flags on top
 const MOVES = {
   frage: ['Frage', 'qm'],

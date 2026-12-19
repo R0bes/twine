@@ -360,7 +360,7 @@ function hlRoute(r, a, b, sh, dh) {
     tail = ' ' + endC({ x: E - 46, y: gB }, { x: Q.x + Q.nx * k * 0.7 + (E - Q.x) * 0.15, y: Q.y + Q.ny * k }, Q);
     yQ = gB;
   } else yQ = b.y + b.h * (down ? 0.36 : 0.64);
-  const dd = r.bend != null ? Math.max(20, num(r.bend)) : Math.min(640, 34 + Math.abs(yQ - yP) * 0.3);
+  const dd = r.bend != null ? Math.max(20, num(r.bend)) : Math.min(referenceGutter(), 34 + Math.abs(yQ - yP) * 0.3);
   const fin = tail
     ? `C${E + dd},${yP} ${E + dd},${yQ} ${E},${yQ}${tail}`
     : endC({ x: E + dd, y: yP }, { x: E + dd * 0.6, y: yQ }, { x: E, y: yQ });
@@ -403,7 +403,7 @@ function refGeo(id, stack = new Set()) {
           p = { x: FX + FW, y: a.y + a.h * (dn ? 0.64 : 0.36), dx: 1, dy: 0 };
           q = { x: FX + FW, y: b.y + b.h * (dn ? 0.36 : 0.64), dx: 1, dy: 0 };
         }
-        d = r.bend != null ? Math.max(20, num(r.bend)) : Math.min(640, 34 + Math.abs(q.y - p.y) * 0.3);
+        d = r.bend != null ? Math.max(20, num(r.bend)) : Math.min(referenceGutter(), 34 + Math.abs(q.y - p.y) * 0.3);
         outer = d * 0.75;
         // markings: run straight out to the card edge first, then the usual bow
       } else d = Math.max(40, Math.hypot(q.x - p.x, q.y - p.y) * 0.35);

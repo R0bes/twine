@@ -63,8 +63,8 @@
   .acts { opacity: 0; transform: translateX(4px); pointer-events: none; transition: opacity .22s ease, transform .22s ease; }
   .acts button { opacity: .5; }
   .acts button:hover, .acts button:focus-visible { opacity: 1; color: var(--acc); background: color-mix(in srgb, var(--acc) 10%, transparent); }
-  .acts button.del:hover, .acts button.warn { color: #e03131; background: #e0313115; opacity: 1; }
-  .line:hover .acts, .line:has(.acts :focus-visible) .acts { opacity: 1; transform: none; pointer-events: auto; }
+  .acts button.del:hover, .acts button.del:focus-visible { color: #e03131; background: #e0313115; opacity: 1; }
+  .line:hover .acts, .line:focus-within .acts { opacity: 1; transform: none; pointer-events: auto; }
   @media (hover: none) { .acts { opacity: 1; transform: none; pointer-events: auto; } }
   /* the code slots: small rings in the colours of the icon columns; while the grid is open, each stands over its column */
   #join { display: flex; align-items: center; gap: 9px; transition: gap .3s, margin .3s, padding .3s; }
@@ -187,6 +187,7 @@
     too_large: 'Zu groß für dieses Board.',
     no_invite: 'Diese Einladung gibt es nicht (mehr).',
     already_in: 'Du bist in diesem Board schon drin.',
+    recording_active: 'Dieses Board wird gerade transkribiert.',
     declined: 'Die Einladung wurde abgelehnt oder ist abgelaufen.'
   };
   const icon = d => `<svg class="i" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
@@ -323,13 +324,18 @@
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     }));
-    act(b.seat === 'b' && !(admin && b.kind === 'keep') ? 'Verlassen' : 'Löschen', 'M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3', x => {
-      if (!x.classList.contains('warn')) {
-        x.classList.add('warn');
-        el.onmouseleave = () => x.classList.remove('warn');
-        return;
-      }
-      run(async () => { await api('DELETE', 'boards/' + b.id); await load(); });
+    const leave = b.seat === 'b' && !(admin && b.kind === 'keep');
+    act(leave ? 'Verlassen' : 'Löschen', 'M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3', x => {
+      if (!confirm(`„${b.title || 'Board'}“ wirklich ${leave ? 'verlassen' : 'löschen'}?`)) return;
+      x.disabled = true;
+      void run(async () => {
+        try {
+          await api('DELETE', 'boards/' + b.id);
+          el.remove();
+          preview('');
+          await load();
+        } finally { x.disabled = false; }
+      });
     }).classList.add('del');
     return el;
   }

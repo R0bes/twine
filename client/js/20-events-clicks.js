@@ -155,7 +155,9 @@ document.addEventListener('click', e => {
     case 'mini':
       showMini = !showMini;
       lsS('tw-mini', showMini ? '1' : '0');
-      drawMini();
+      sizeBoard();
+      apply();
+      relayoutSoon();
       break;
     case 'undo':
       doUndo();

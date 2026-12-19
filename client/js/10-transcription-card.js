@@ -43,9 +43,9 @@ function renderTranscriptionCard() {
   host.hidden = !show;
   now.classList.toggle('transcribing', show);
   if (!show) return changed;
-  if (!host.firstElementChild) host.innerHTML = `<header class="tc-header">
-    <div class="tc-heading"><span class="tc-source-icon"></span><b class="tc-title"></b><span class="tc-filename"></span></div>
-    <div class="tc-controls"><span class="tc-state"></span><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
+  if (!host.firstElementChild) host.innerHTML = `<header class="ih r-abschnitt tc-header">
+    <div class="tz tc-heading"><span class="tc-source-icon"></span><b class="ttl tc-title"></b><span class="tc-filename"></span></div>
+    <div class="bd tc-controls"><span class="tc-state"></span><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
     </header><div class="tc-statements"></div>
     <div class="tc-notice" role="status" hidden></div>`;
   const source = c?.source || s?.source;
@@ -80,14 +80,14 @@ function renderTranscriptionCard() {
       const splitting = start === tr.splitStart;
       return `<article class="tc-content" tabindex="0" aria-label="Rohtranskript" data-tr-start="${start}">
         ${splitting ? `<textarea readonly aria-label="Trennstelle im Text wählen">${esc(text)}</textarea>`
-          : `<div class="tc-text"><span class="tc-final">${esc(text)}</span><span class="tc-partial"></span></div>`}
+          : `<div class="tx tc-text"><span class="tc-final">${esc(text)}</span><span class="tc-partial"></span></div>`}
         <div class="tc-draft-actions">${splitting
           ? '<button data-tr-action="apply-split">Hier teilen</button><button data-tr-action="cancel-split">Abbrechen</button>'
           : `${end > start + 1 ? '<button data-tr-action="split">Teilen</button>' : ''}
              ${i + 1 < drafts.length ? '<button data-tr-action="merge">Mit nächster Karte zusammenführen</button>' : ''}`}
         </div></article>`;
     }).join('') : `<article class="tc-content" tabindex="0" aria-label="Rohtranskript">
-      <div class="tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div></article>`;
+      <div class="tx tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div></article>`;
   }
   if (!drafts) {
     const content = statements.firstElementChild;

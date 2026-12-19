@@ -13,31 +13,27 @@
 }
 .secw > #now-card.transcribing {
   margin: 0;
-  padding: 2px 0 4px;
+  padding: 0;
   background: transparent;
 }
 #now-card.transcribing > :not(#transcription-card) { display: none !important; }
 #transcription-card[hidden], #transcription-card [hidden] { display: none !important; }
 #transcription-card { color: var(--ink); cursor: default; min-width: 0; }
-.tc-header, .tc-heading, .tc-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.tc-header { justify-content: space-between; gap: 8px 14px; min-height: 28px; padding: 0 6px; }
-.tc-heading { font-size: 15px; min-width: 0; }
-.tc-source-icon { display: inline-flex; color: var(--mute); }
-.tc-source-icon .i { width: 18px; height: 18px; }
+.tc-header { justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; min-height: 24px; padding: 0 4px; }
+.tc-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.tc-heading .tc-title { flex: 0 1 auto; }
+.tc-source-icon { display: inline-flex; align-self: center; color: var(--mute); }
 .tc-filename, .tc-state, .tc-notice { color: var(--mute); font-size: 12px; overflow-wrap: anywhere; }
 .tc-state.recording::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e03131; margin-right: 6px; }
 .tc-stop { color: #e03131; width: 32px; height: 32px; }
 .tc-stop:hover { background: color-mix(in srgb, #e03131 11%, transparent); }
-.tc-content { background: var(--card); border-radius: 10px; box-shadow: var(--sh); padding: 12px 16px;
-  font-size: 16px; line-height: 1.6; margin-top: 6px;
-  min-height: 42px; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; user-select: text; }
-.tc-text { max-width: 76ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tc-content { --pc: var(--line); margin: 6px 0 0; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; user-select: text; }
 .tc-content[data-tr-start] { max-height: none; }
 .tc-content[data-tr-start] > .tc-text { max-height: 330px; overflow-y: auto; overscroll-behavior: contain; }
 .tc-draft-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .tc-draft-actions:empty { display: none; }
 .tc-draft-actions button { padding: 0 8px; min-height: 30px; color: var(--mute); font-size: 13px; }
-.tc-content textarea { width: min(100%, 76ch); min-height: 84px; resize: vertical; color: var(--ink);
+.tc-content textarea { width: 100%; min-height: 84px; resize: vertical; color: var(--ink);
   background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px; line-height: inherit; }
 .tc-partial, .tc-placeholder { color: var(--mute); }
 .tc-notice { margin: 8px 6px 0; }
