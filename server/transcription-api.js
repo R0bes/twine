@@ -8,7 +8,7 @@ const { promoteContribution } = require('./transcription-review');
 const active = new Set();
 const client = createReconstructor();
 
-function transcription(file, store, boardId, method, body) {
+function transcription(file, store, boardId, method, body, reconstruct = (input, options) => client.reconstruct(input, options)) {
   file = file.replace(/\.buddy\.json$/, '.transcription.json');
   const read = () => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
   const save = state => {
@@ -55,7 +55,7 @@ function transcription(file, store, boardId, method, body) {
       const buffer = createBuffer({
         participants: { a: people.a?.n || 'A', b: people.b?.n || 'B' },
         minWords: 1, revisionTail: 0,
-        reconstruct: input => client.reconstruct({
+        reconstruct: input => reconstruct({
           ...input, context: state.cards.slice(-3).map(c => ({ speaker: c.speaker, text: c.text }))
         }, { model: process.env.TWINE_RECONSTRUCTION_MODEL || 'qwen3.5:4b', numCtx: 8192 })
       });
