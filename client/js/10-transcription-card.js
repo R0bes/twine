@@ -104,7 +104,6 @@ function renderTranscriptionCard() {
   }
   if (!drafts) {
     const content = statements.firstElementChild;
-    const follow = content.scrollHeight - content.clientHeight - content.scrollTop < 35;
     const finalEl = content.querySelector('.tc-final'), partialEl = content.querySelector('.tc-partial');
     const finalText = text || (!partial && recording ? 'Warte auf transkribierten Text …' : '');
     const partialText = partial ? (text ? ' ' : '') + partial : '';
@@ -112,7 +111,6 @@ function renderTranscriptionCard() {
       finalEl.textContent = finalText;
       finalEl.classList.toggle('tc-placeholder', !text);
       partialEl.textContent = partialText;
-      if (follow) content.scrollTop = content.scrollHeight;
       textChanged = true;
     }
   }

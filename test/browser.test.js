@@ -450,6 +450,15 @@ test('browser', { skip }, async t => {
     assert.ok(await frame.$('#now-card.transcribing article[aria-label="Rohtranskript"]'));
     assert.ok(await frame.$('.tc-content > .ih .ab svg'));
     assert.ok(await frame.$('.tc-content > .ih button[aria-label="Karte teilen"] svg'));
+    assert.ok(await frame.$eval('.tc-content', card => {
+      const text = card.querySelector('.tc-final');
+      const original = text.textContent;
+      text.textContent = Array(60).fill('Langes Rohtranskript').join('\n');
+      const growsWithText = card.clientHeight > 360 && card.scrollHeight === card.clientHeight &&
+        getComputedStyle(card.querySelector('.tc-text')).overflowY === 'visible';
+      text.textContent = original;
+      return growsWithText;
+    }), 'long transcripts grow in the board instead of scrolling inside the card');
     await frame.waitForFunction(() => items.get(tr.state.id)?.role === 'abschnitt' &&
       document.querySelector('#now-card').closest('.secw')?.dataset.sec === tr.state.id);
     assert.equal(await frame.$eval('#rail .tl.n', e => e.textContent), 'Jetzt');

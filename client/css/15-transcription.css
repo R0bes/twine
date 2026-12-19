@@ -8,8 +8,12 @@
   display: block;
   opacity: 1;
   border: 0;
+  background: color-mix(in srgb, var(--acc) 15%, var(--sec));
   padding: 8px;
   box-shadow: none;
+}
+.secw:has(> #now-card.transcribing) {
+  background: color-mix(in srgb, var(--acc) 15%, var(--sec));
 }
 .secw > #now-card.transcribing {
   margin: 0;
@@ -22,20 +26,15 @@
 .tc-header { justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; min-height: 24px; padding: 0 4px; }
 .tc-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .tc-heading .tc-title { flex: 0 1 auto; }
-.tc-source-icon { display: inline-flex; align-self: center; color: var(--mute); }
+.tc-source-icon { display: inline-flex; align-self: center; color: var(--acc); }
 .tc-filename, .tc-state, .tc-notice { color: var(--mute); font-size: 12px; overflow-wrap: anywhere; }
 .tc-state.recording::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e03131; margin-right: 6px; }
 .tc-stop { color: #e03131; width: 32px; height: 32px; }
 .tc-stop:hover { background: color-mix(in srgb, #e03131 11%, transparent); }
-.tc-content { --pc: var(--line); margin: 6px 0 0; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; user-select: text; }
-.tc-content[data-tr-start] { max-height: none; }
-.tc-content[data-tr-start] > .tc-text { max-height: 330px; overflow-y: auto; overscroll-behavior: contain; }
-.tc-card-header .tc-badge { --rk: var(--mute); }
+.tc-content { --pc: var(--acc); background: color-mix(in srgb, var(--acc) 6%, var(--card)); margin: 6px 0 0; user-select: text; }
+.tc-card-header .tc-badge { --rk: var(--acc); }
 .tc-draft-actions { flex: none; }
-.tc-content textarea { width: 100%; min-height: 84px; resize: vertical; color: var(--ink);
+.tc-content textarea { width: 100%; min-height: 84px; field-sizing: content; resize: none; color: var(--ink);
   background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px; line-height: inherit; }
 .tc-partial, .tc-placeholder { color: var(--mute); }
 .tc-notice { margin: 8px 6px 0; }
-@media (pointer: coarse) {
-  .tc-content, .tc-content[data-tr-start] > .tc-text { max-height: none; overflow-y: visible; }
-}
