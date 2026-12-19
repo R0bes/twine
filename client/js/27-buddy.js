@@ -43,7 +43,7 @@ async function buddyMenu() {
   buddyShow(
     (rounds || '<p>Noch keine Aufnahme in diesem Board.</p>') +
       '<hr>' +
-      bb('add', 'Audiopsy-Datei hinzufügen …') +
+      bb('transcription', 'Transkription prüfen …') + bb('add', 'Audiopsy-Datei hinzufügen …') +
       bb('export', 'Für Buddy exportieren') +
       bb('import', 'Antwort von Buddy einlesen …') +
       bb('undo', 'Letzten Import zurücknehmen', d.canUndo ? '' : 'disabled')
@@ -90,6 +90,7 @@ async function buddyPreview(changes) {
 }
 
 const buddyActions = {
+  transcription: () => transcriptionMenu(),
   add: () =>
     pickFiles(true, async files => {
       for (const { name, data } of files) {
@@ -159,3 +160,64 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-buddy]');
   if (b) Promise.resolve(buddyActions[b.dataset.buddy](b)).catch(buddyFail);
 });
+
+/* Prototype review uses the existing board menu and authenticated API. */
+async function transcriptionMenu() {
+  const board = cur;
+  const path = 'boards/' + board + '/transcription';
+  const { state } = await api('GET', path);
+  if (cur !== board) return;
+  const pop = $('#pop');
+  buddyShow('<h4>Transkription</h4>');
+  const menu = pop.querySelector('.menu');
+  const button = (label, action, parent = menu) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.onclick = async () => {
+      if (cur !== board || b.disabled) return;
+      b.disabled = true;
+      try { await action(); } catch (e) { buddyFail(e); }
+      finally { b.disabled = false; }
+    };
+    parent.append(b);
+    return b;
+  };
+  const send = async payload => {
+    await api('POST', path, { revision: state?.revision, ...payload });
+    if (cur === board) await transcriptionMenu();
+  };
+  if (!state) {
+    button('Audiopsy-Transkript öffnen …', () => pickFiles(false, async ([f]) => {
+      if (f && cur === board) await send({ action: 'import', data: f.data });
+    }));
+    return;
+  }
+  const info = document.createElement('p');
+  info.textContent = state.cards.length + ' Beiträge · ' + state.total + ' Wörter' +
+    (state.error ? ' · ' + state.error : '');
+  menu.append(info);
+  button('Aktualisieren', transcriptionMenu);
+  const process = button('Nächsten Abschnitt rekonstruieren', () => send({ action: 'process' }));
+  process.disabled = state.busy || state.cards.at(-1)?.wordEnd === state.total - 1;
+  for (const card of state.cards.filter(c => !c.promoted).slice(0, 12)) {
+    const section = document.createElement('div');
+    section.className = 'round';
+    section.style.display = 'block';
+    const speaker = document.createElement('select');
+    for (const [value, label] of [['', 'Sprecher wählen'], ['a', 'Person A'], ['b', 'Person B']]) {
+      const option = new Option(label, value);
+      speaker.add(option);
+    }
+    speaker.value = card.speaker || '';
+    const text = document.createElement('textarea');
+    text.value = card.text;
+    text.rows = 3;
+    text.style.width = '100%';
+    section.append(speaker, text);
+    button('Als Karte übernehmen', async () => {
+      if (!speaker.value || !text.value.trim()) return toast('Sprecher und Text prüfen.');
+      await send({ action: 'review', id: card.id, speaker: speaker.value, text: text.value });
+    }, section);
+    menu.append(section);
+  }
+}
