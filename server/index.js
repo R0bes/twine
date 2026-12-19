@@ -7,6 +7,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { Boards } = require('./boards');
+const { transcription } = require('./transcription-api');
 const { migrate } = require('./migrate');
 
 const PORT = Number(process.env.PORT) || 8787;
@@ -78,6 +79,8 @@ async function api(req, res, url, body) {
   else if (what === 'boards' && sub === 'invites' && iid && m === 'POST')
     out = boards.answer(id, token, iid, body.accept === true);
   else if (what === 'boards' && sub === 'invites' && iid && m === 'DELETE') out = boards.answer(id, token, iid, null);
+  else if (what === 'boards' && sub === 'transcription' && !iid && ['GET', 'POST'].includes(m))
+    out = await boards.buddy(id, token, (file, store) => transcription(file, store, id, m, body));
   else if (what === 'boards' && sub === 'buddy' && !iid && m === 'GET')
     out = boards.buddy(id, token, (file, store, b) => b.status(file));
   else if (what === 'boards' && sub === 'buddy' && iid === 'export' && m === 'GET')
@@ -137,7 +140,7 @@ const server = http.createServer((req, res) => {
       res.writeHead(403);
       return res.end();
     }
-    const large = /^\/api\/(import|boards\/[a-f0-9]+\/(rounds|buddy\/import))$/.test(url.pathname),
+    const large = /^\/api\/(import|boards\/[a-f0-9]+\/(rounds|transcription|buddy\/import))$/.test(url.pathname),
       max = large ? 20e6 : 4096,
       chunks = [];
     let size = 0;
