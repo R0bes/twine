@@ -37,7 +37,7 @@ function fixture(t, reconstruct = async input => ({
   const config = { file, boardId: dir, authorized: () => true,
     participants: { a: 'A', b: 'B' }, connect: () => stream, reconstruct };
   return { dir, file, audio, ws, events, config,
-    start() { attachRecording(ws, config); ws.command('start', { sampleRate: 48000 }); events.emit('ready'); },
+    start(extra = {}) { attachRecording(ws, config); ws.command('start', { sampleRate: 48000, ...extra }); events.emit('ready'); },
     read() { return JSON.parse(fs.readFileSync(file, 'utf8')); } };
 }
 
@@ -181,4 +181,41 @@ test('human review while recording persists and protects a promoted contribution
   assert.ok(f.read().cards[0].promoted);
   assert.equal(f.read().cards.at(-1).wordEnd, 1);
   store.persist();
+});
+
+
+for (const source of ['microphone', 'file']) test(`raw ${source} transcription streams and persists without reconstruction`, async t => {
+  const { sessions } = require('../server/live-recording');
+  let requests = 0;
+  const f = fixture(t, async () => { requests++; throw new Error('Ollama must not be used'); });
+  f.config.experiment = { maxWords: 0 }; // raw mode is independent of experiment configuration
+  f.start({ mode: 'raw', source, fileName: 'speech.wav', sampleRate: 16000 });
+  const original = Buffer.from([1, 2, 3, 4]);
+  f.ws.emit('message', original, true);
+  f.events.emit('partial', 'Draft');
+  f.events.emit('final', { type: 'final', words: [[0, 'First', 0, 0.1, 0.9]] });
+  const state = sessions.get(f.dir).access(null, 'GET', {}).state;
+  assert.equal(state.transcript, 'First');
+  assert.equal(state.recording, true);
+  assert.equal(state.source, source);
+  assert.equal(state.cards.length, 0);
+  assert.equal(f.read().words.length, 1);
+  assert.ok(f.ws.messages.some(m => m.type === 'partial' && m.text === 'Draft'));
+  assert.equal(requests, 0);
+  f.events.emit('final', { type: 'final', words: [[1, 'Second', 0.1, 0.2, 1]] });
+  const closed = once(f.ws, 'close');
+  f.ws.command('end');
+  await closed;
+  const saved = f.read();
+  assert.equal(saved.recording, false);
+  assert.equal(saved.error, null);
+  assert.equal(saved.mode, 'raw');
+  assert.equal(saved.source, source);
+  assert.equal(saved.fileName, source === 'file' ? 'speech.wav' : undefined);
+  assert.equal(saved.words.length, 2);
+  assert.equal(saved.cards.length, 0);
+  assert.equal(saved.metrics, undefined);
+  assert.equal(requests, 0);
+  assert.deepEqual(fs.readFileSync(f.audio), original);
+  assert.deepEqual(f.ws.messages.at(-1), { type: 'end', error: null });
 });

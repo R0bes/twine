@@ -561,9 +561,8 @@ function renderFlow() {
   const last = f.length ? num(f[f.length - 1].ord) : null;
   if (open) closeSec(last, null);
   else h += insHTML(last, null);
-  h += '<section id="transcription-card" class="transcription-card" aria-label="Transkription" hidden></section>';
   const spkP = me && spk && spk !== me ? spk : me;
-  h += `<div class="now${spkP !== me ? ' forother' : ''}" style="${me ? '--pc:' + pc(spkP) : ''}">${me ? `<button class="spkb" data-act="spkt" style="--pc:${pc(spkP)}" data-tip="${spkP === me ? 'Ich spreche' : 'Für ' + esc(pname(spkP)) + ' mitschreiben'}" aria-label="Sprecher:in wechseln, jetzt ${esc(pname(spkP))}"><i class="pdot"></i></button>` : ''}<textarea id="comp" data-key="comp" rows="1" placeholder="…" aria-label="Neue Karte jetzt" title="Enter: anlegen und Details öffnen · Strg+Enter: anlegen und weiterschreiben"${me ? '' : ' disabled'}></textarea>${me ? `<span class="recst"><i></i><i></i><i></i><i></i><i></i><b class="rect">0:00</b></span><button class="micb" data-act="mic" aria-label="Transkription öffnen" data-tip="Transkription öffnen">${ic('mic')}</button>` : ''}</div>`;
+  h += `<div id="now-card" class="now${spkP !== me ? ' forother' : ''}" style="${me ? '--pc:' + pc(spkP) : ''}">${me ? `<button class="spkb" data-act="spkt" style="--pc:${pc(spkP)}" data-tip="${spkP === me ? 'Ich spreche' : 'Für ' + esc(pname(spkP)) + ' mitschreiben'}" aria-label="Sprecher:in wechseln, jetzt ${esc(pname(spkP))}"><i class="pdot"></i></button>` : ''}<textarea id="comp" data-key="comp" rows="1" placeholder="…" aria-label="Neue Karte jetzt" title="Enter: anlegen und Details öffnen · Strg+Enter: anlegen und weiterschreiben"${me ? '' : ' disabled'}></textarea>${me ? `<span class="recst"><i></i><i></i><i></i><i></i><i></i><b class="rect">0:00</b></span><button class="micb" data-act="audiofile" aria-label="Audiodatei öffnen" data-tip="Audiodatei öffnen">${ic('audiofile')}</button><button class="micb" data-act="mic" aria-label="Live-Transkription starten" data-tip="Live-Transkription starten">${ic('mic')}</button>` : ''}<section id="transcription-card" aria-label="Transkription" hidden></section></div>`;
   morph($('#flow'), h);
   syncTranscriptionCard();
   morph($('#free'), freeItems().map(cardHTML).join(''));
@@ -573,7 +572,7 @@ function renderFlow() {
    those with form fields (their content is not part of the markup). */
 const morphKey = n =>
   n.nodeType === 1
-    ? `${n.className}|${n.dataset.id || n.dataset.sec || ''}|${n.dataset.a}|${n.dataset.b}|${n.dataset.close}`
+    ? n.id === 'now-card' ? n.id : `${n.className}|${n.dataset.id || n.dataset.sec || ''}|${n.dataset.a}|${n.dataset.b}|${n.dataset.close}`
     : '';
 const sameShell = (a, b) => a.cloneNode(false).isEqualNode(b.cloneNode(false));
 function reconcile(target, fresh) {
@@ -585,7 +584,7 @@ function reconcile(target, fresh) {
     const had = old.get(morphKey(n));
     if (had && had.parentNode === target) {
       // a section is kept as a shell, its cards are compared one by one
-      if (had.id === 'transcription-card') use = had;
+      if (had.id === 'now-card' && had.classList.contains('transcribing') && tr?.board === cur) use = had;
       else if (had.classList.contains('secw') && sameShell(had, n)) {
         reconcile(had, n);
         use = had;

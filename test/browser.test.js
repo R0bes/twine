@@ -4,6 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const http = require('node:http');
+const { WebSocketServer } = require('ws');
 const fs = require('fs'),
   path = require('path');
 const { startServer, ROOT } = require('./server');
@@ -31,24 +32,42 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 test('browser', { skip }, async t => {
   let modelCalls = 0;
-  const model = http.createServer(async (req, res) => {
-    const chunks = [];
-    for await (const chunk of req) chunks.push(chunk);
-    const body = JSON.parse(Buffer.concat(chunks).toString());
-    const { words } = JSON.parse(body.messages[1].content);
-    const contributions = [];
-    for (let i = 0; i < words.length; i += 5) {
-      const batch = words.slice(i, i + 5);
-      contributions.push({ speaker: i % 10 === 0 ? 'a' : 'b', text: batch.map(w => w[1]).join(' '),
-        wordStart: batch[0][0], wordEnd: batch.at(-1)[0] });
-    }
-    if (++modelCalls === 1) contributions[0].wordStart = 1; // exercise bounded structural retry
-    res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify({ message: { content: JSON.stringify({ contributions, pendingFromWord: null }) },
-      prompt_eval_count: 20, eval_count: 10 }));
+  const model = http.createServer((req, res) => {
+    modelCalls++;
+    res.writeHead(500).end('Ollama must not be used by raw transcription');
   });
   await new Promise(resolve => model.listen(0, '127.0.0.1', resolve));
+  const audiopsy = new WebSocketServer({ port: 0, host: '127.0.0.1' });
+  await new Promise(resolve => audiopsy.on('listening', resolve));
+  const streams = [];
+  audiopsy.on('connection', socket => {
+    const stream = { chunks: [], start: null, ended: false };
+    streams.push(stream);
+    const send = event => socket.send(JSON.stringify(event));
+    const final = (word, start, end) => send({ type: 'final', words: [{ word, start, end, probability: 1 }] });
+    socket.on('message', (raw, binary) => {
+      if (binary) {
+        stream.chunks.push(raw);
+        if (stream.chunks.length === 1) send({ type: 'partial', text: 'Provisional' });
+        if (stream.chunks.length === 2) {
+          final('First', 0, 0.1);
+          send({ type: 'partial', text: 'Next draft' });
+        }
+      } else {
+        const event = JSON.parse(raw.toString());
+        if (event.type === 'start') {
+          stream.start = event;
+          send({ type: 'session_started' });
+        } else if (event.type === 'end') {
+          final('Second', 0.1, 0.2);
+          stream.ended = true;
+          send({ type: 'session_ended' });
+        }
+      }
+    });
+  });
   const srv = await startServer({ OLLAMA_URL: 'http://127.0.0.1:' + model.address().port,
+    AUDIOPSY_URL: 'http://127.0.0.1:' + audiopsy.address().port, AUDIOPSY_API_TOKEN: 'test-token',
     TWINE_EXPERIMENT_FILE: '', OLLAMA_PROMPT_FILE: '' });
   let browser;
   t.after(async () => {
@@ -56,9 +75,12 @@ test('browser', { skip }, async t => {
       await srv.stop();
       model.closeAllConnections();
       await new Promise(resolve => model.close(resolve));
+      for (const socket of audiopsy.clients) socket.terminate();
+      await new Promise(resolve => audiopsy.close(resolve));
     }
   });
-  browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] });
+  browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox',
+    '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 
   // a fresh browser profile per person, collecting page errors (web fonts may be offline: ignored)
   async function person(name) {
@@ -353,38 +375,85 @@ test('browser', { skip }, async t => {
     assert.deepStrictEqual(mira.errors, []);
   });
 
-  await t.test('transcription stays on the board, retries and preserves human review', async () => {
-    const page = await person('Review');
+  // A real, decodable WAV rather than JSON or simulated browser audio.
+  const sampleRate = 16000, frames = sampleRate * 3;
+  const wave = Buffer.alloc(44 + frames * 2);
+  wave.write('RIFF', 0); wave.writeUInt32LE(wave.length - 8, 4); wave.write('WAVEfmt ', 8);
+  wave.writeUInt32LE(16, 16); wave.writeUInt16LE(1, 20); wave.writeUInt16LE(1, 22);
+  wave.writeUInt32LE(sampleRate, 24); wave.writeUInt32LE(sampleRate * 2, 28);
+  wave.writeUInt16LE(2, 32); wave.writeUInt16LE(16, 34); wave.write('data', 36);
+  wave.writeUInt32LE(frames * 2, 40);
+  for (let i = 0; i < frames; i++) wave.writeInt16LE(i % 2000 - 1000, 44 + i * 2);
+  const fixture = path.join(srv.data, 'speech.wav');
+  fs.writeFileSync(fixture, wave);
+  async function rawBoard(name) {
+    const page = await person(name);
     await page.$eval('#plus', e => e.click());
     const frame = await boardOf(page);
-    await frame.waitForFunction(() => me === 'a');
-    await frame.$eval('[data-act="transcription"]', e => e.click());
-    const host = '#flow #transcription-card';
-    await frame.waitForSelector(host, { visible: true });
-    const fixture = path.join(srv.data, 'review-fixture.json');
-    fs.writeFileSync(fixture, JSON.stringify({ words: Array.from({ length: 50 }, (_, i) => ({
-      word: 'word' + i, start: i / 2, end: (i + 1) / 2, probability: 1
-    })) }));
-    const [chooser] = await Promise.all([page.waitForFileChooser(), frame.click(host + ' [data-tr-action="import"]')]);
-    await chooser.accept([fixture]);
-    await frame.waitForFunction(() => tr.state?.covered === 50 && !tr.processing && !tr.mutating, { timeout: 15000 });
-    assert.equal(await frame.evaluate(() => tr.state.metrics.failures), 1);
-    assert.ok(modelCalls >= 3);
-    const turn = host + ' .tc-turn:first-child';
-    await frame.$eval(turn + ' [data-tr-action="speaker"][data-speaker="b"]', e => e.click());
-    await frame.$eval(turn + ' textarea', e => {
-      e.value = 'Human correction';
-      e.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await frame.$eval(turn + ' [data-tr-action="save-edit"]', e => e.click());
-    await frame.waitForFunction(() => !tr.mutating && tr.state.cards[0].text === 'Human correction');
-    assert.equal(await frame.evaluate(() => tr.state.cards[0].speaker), 'b');
-    assert.equal(await frame.evaluate(() => tr.state.cards[0].protected), true);
-    await frame.$eval(turn + ' [data-tr-action="review"]', e => e.click());
-    await frame.waitForFunction(() => !tr.mutating && tr.state.cards[0].promoted &&
-      items.get(tr.state.cards[0].promoted)?.text === 'Human correction');
-    const promoted = await frame.evaluate(() => tr.state.cards[0].promoted);
-    await frame.waitForSelector('#flow .it[data-id="' + promoted + '"]');
+    await frame.waitForFunction(() => me === 'a' && tr?.loaded && !tr.state);
+    await frame.$eval('#now-card', el => { el.sameElement = true; });
+    return { page, frame };
+  }
+  async function assertRawFinished(page, frame, streamIndex, source) {
+    await frame.waitForFunction(() => !tr.capture && tr.state?.transcript === 'First Second' && !tr.state.recording,
+      { timeout: 20000 });
+    assert.equal(await frame.$eval('#now-card .tc-final', e => e.textContent), 'First Second');
+    assert.equal(await frame.$eval('#now-card .tc-partial', e => e.textContent), '');
+    assert.equal(await frame.$eval('#now-card', e => e.sameElement), true, 'the Now Card itself remains in place');
+    assert.equal(await frame.$eval('#now-card #comp', e => getComputedStyle(e).display), 'none');
+    assert.equal(await frame.evaluate(() => tr.state.cards.length), 0);
+    const id = await frame.evaluate(() => cur);
+    const base = path.join(srv.data, 'boards', 'temp', id + '.transcription');
+    const saved = JSON.parse(fs.readFileSync(base + '.json', 'utf8'));
+    assert.equal(saved.source, source);
+    assert.equal(saved.error, null);
+    assert.equal(saved.recording, false);
+    assert.equal(saved.cards.length, 0);
+    assert.equal(saved.words.length, 2);
+    assert.ok(streams[streamIndex].ended);
+    assert.deepEqual(fs.readFileSync(base + '.pcm'), Buffer.concat(streams[streamIndex].chunks));
+    if (source === 'file') {
+      assert.equal(saved.sampleRate, 16000);
+      assert.equal(saved.audioBytes, frames * 2);
+      assert.equal(saved.fileName, 'speech.wav');
+    }
+    assert.equal(modelCalls, 0);
     assert.deepStrictEqual(page.errors, []);
+  }
+  await t.test('audio file picker turns Now Card into a continuous raw transcription', async () => {
+    const { page, frame } = await rawBoard('File');
+    const index = streams.length;
+    const [chooser] = await Promise.all([page.waitForFileChooser(), frame.click('#now-card [data-act="audiofile"]')]);
+    await chooser.accept([fixture]);
+    await frame.waitForFunction(() => tr.capture?.text === 'First' && tr.capture?.partial === 'Next draft');
+    assert.equal(await frame.$eval('#now-card .tc-final', e => e.textContent), 'First');
+    assert.equal(await frame.$eval('#now-card .tc-partial', e => e.textContent.trim()), 'Next draft');
+    await assertRawFinished(page, frame, index, 'file');
+    // Reload from persisted raw data, not the capture object's transient text.
+    await frame.evaluate(() => location.reload());
+    await frame.waitForFunction(() => tr?.loaded && tr.state?.transcript === 'First Second');
+    assert.equal(await frame.$eval('#now-card .tc-final', e => e.textContent), 'First Second');
+  });
+  await t.test('a dropped audio file uses the same raw streaming path', async () => {
+    const { page, frame } = await rawBoard('Drop');
+    const index = streams.length;
+    await frame.$eval('#now-card', (el, bytes) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([new Uint8Array(bytes)], 'speech.wav', { type: 'audio/wav' }));
+      el.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      el.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    }, Array.from(wave));
+    await assertRawFinished(page, frame, index, 'file');
+  });
+  await t.test('microphone streams through the AudioWorklet and stops in the same Now Card', async () => {
+    const { page, frame } = await rawBoard('Mic');
+    const index = streams.length;
+    page.once('dialog', dialog => dialog.accept());
+    await frame.click('#now-card [data-act="mic"]');
+    await frame.waitForFunction(() => tr.capture?.text === 'First', { timeout: 20000 });
+    assert.equal(await frame.$eval('#now-card .tc-title', e => e.textContent), 'Live-Transkription');
+    await frame.click('#now-card [data-tr-action="stop"]');
+    await assertRawFinished(page, frame, index, 'microphone');
+    assert.ok(streams[index].chunks.length >= 2);
   });
 });

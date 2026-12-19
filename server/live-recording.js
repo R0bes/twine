@@ -14,22 +14,18 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
   if (sessions.size || active.has(file) || fs.existsSync(file) || fs.existsSync(file.replace(/\.json$/, '.pcm'))) {
     ws.close(4009, 'recording exists'); return;
   }
-  let settings;
-  try { settings = experiment || loadExperiment(); }
-  catch (error) { send({ type: 'error', error: error.message }); ws.close(4003, 'Invalid experiment settings'); return; }
+  let settings, buffer, rawOnly = false;
   let stream, fd, state, finished = false, processing = null, ending = false;
   const audio = file.replace(/\.json$/, '.pcm');
   const save = () => {
     fs.writeFileSync(file + '.tmp', JSON.stringify(state), { mode: 0o600 });
     fs.renameSync(file + '.tmp', file);
   };
-  const buffer = createBuffer({ ...settings, participants,
-    reconstruct: input => reconstruct(input, settings) });
   let processTimer;
   sessions.set(boardId, {
     access(store, method, body) {
       if (method === 'GET') return transcriptionView(state, { busy: !!processing, recording: true });
-      if (!state || !REVIEW_ACTIONS.has(body.action)) return { status: 409, error: 'recording_active' };
+      if (!state || rawOnly || !REVIEW_ACTIONS.has(body.action)) return { status: 409, error: 'recording_active' };
       const result = reviewContributions(state, store, boardId, body);
       if (result.status !== 200) return result;
       buffer.replaceCards(state.cards);
@@ -41,8 +37,10 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
     const snap = buffer.snapshot();
     state.words = snap.words;
     state.cards = snap.cards;
-    state.error = snap.error;
-    state.metrics = snap.metrics;
+    if (!rawOnly) {
+      state.error = snap.error;
+      state.metrics = snap.metrics;
+    }
     state.revision++;
     save();
   }
@@ -66,9 +64,11 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
       if (fd !== undefined) { fs.closeSync(fd); fd = undefined; }
       if (state) {
         await processing?.catch(() => { state.error = 'Reconstruction failed'; });
-        if (!error) await kick(true).catch(() => { state.error = 'Reconstruction failed'; });
-        if (!state.error && state.words.length && state.cards.at(-1)?.wordEnd !== state.words.at(-1)[0])
-          state.error = 'Unprocessed transcript words remain';
+        if (!rawOnly) {
+          if (!error) await kick(true).catch(() => { state.error = 'Reconstruction failed'; });
+          if (!state.error && state.words.length && state.cards.at(-1)?.wordEnd !== state.words.at(-1)[0])
+            state.error = 'Unprocessed transcript words remain';
+        }
         state.recording = false;
         state.error = error || state.error;
         save();
@@ -100,10 +100,21 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
       const msg = JSON.parse(raw.toString());
       if (msg.type === 'start' && !stream) {
         clearTimeout(startTimer);
+        rawOnly = msg.mode === 'raw';
+        if (msg.mode !== undefined && !rawOnly) throw new Error('Invalid recording mode');
+        if (rawOnly && !['microphone', 'file'].includes(msg.source)) throw new Error('Invalid audio source');
+        if (!Number.isInteger(msg.sampleRate) || msg.sampleRate < 8000 || msg.sampleRate > 96000)
+          throw new Error('Invalid sample rate');
+        // Raw transcription must work without Ollama or an experiment configuration.
+        if (!rawOnly) settings = experiment || loadExperiment();
+        buffer = createBuffer({ ...settings, participants, reconstruct: input => reconstruct(input, settings) });
         stream = connect({ sampleRate: msg.sampleRate });
         fd = fs.openSync(audio, 'wx', 0o600);
         state = { id: crypto.randomUUID(), words: [], cards: [], revision: 0,
-          error: null, recording: true, sampleRate: msg.sampleRate, audioBytes: 0, experiment: settings };
+          error: null, recording: true, sampleRate: msg.sampleRate, audioBytes: 0,
+          ...(rawOnly ? { mode: 'raw', source: msg.source,
+            ...(msg.source === 'file' && typeof msg.fileName === 'string' ? { fileName: msg.fileName.slice(0, 255) } : {})
+          } : { experiment: settings }) };
         save();
         stream.events.on('ready', () => send({ type: 'ready' }));
         stream.events.on('partial', text => send({ type: 'partial', text }));
@@ -112,7 +123,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
           buffer.append(event.words);
           persistBuffer();
           send(event);
-          if (!processTimer) processTimer = setTimeout(() => {
+          if (!rawOnly && !processTimer) processTimer = setTimeout(() => {
             processTimer = undefined;
             if (!finished) void kick().catch(() => stream.abort());
           }, settings.intervalSeconds * 1000);

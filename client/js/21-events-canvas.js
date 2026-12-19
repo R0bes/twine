@@ -630,7 +630,7 @@ addEventListener('blur', () => {
 vp.addEventListener(
   'wheel',
   e => {
-    if (e.target.closest('textarea')) return;
+    if (e.target.closest('textarea,.tc-content')) return;
     e.preventDefault();
     if (e.ctrlKey || e.metaKey || panMode)
       zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (Math.abs(e.deltaY) >= 40 ? 0.0025 : 0.01)));

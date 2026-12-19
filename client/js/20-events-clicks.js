@@ -415,9 +415,11 @@ document.addEventListener('click', e => {
       focusEd = 'ce:' + sel;
       render();
       break;
-    case 'transcription':
+    case 'audiofile':
+      selectAudioFile();
+      break;
     case 'mic':
-      openTranscriptionCard();
+      void startRawTranscription();
       break;
     case 'clock':
       if (me && sel) {

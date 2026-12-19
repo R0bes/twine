@@ -1,29 +1,20 @@
-/* Transcription input buffer, not a normal agreement/card document. */
+/* One raw transcription view inside the existing Now Card. Both sources use the
+   authenticated recording websocket; no speaker reconstruction is requested. */
 let tr = null;
 let trPoll = null;
 const trPath = v => 'boards/' + encodeURIComponent(v.board) + '/transcription';
-const trExpected = c => ({ wordStart: c.wordStart, wordEnd: c.wordEnd, speaker: c.speaker, text: c.text });
-const trMatches = (a, b) => a && b && ['wordStart', 'wordEnd', 'speaker', 'text'].every(k => a[k] === b[k]);
-const trVisible = v => (v.state?.cards || []).filter(c => !c.promoted).slice(0, 6);
-const trName = speaker => speaker ? people[speaker]?.n || 'Person ' + speaker.toUpperCase() : 'Unklar';
-const trIcon = (action, icon, label, extra = '') =>
-  `<button class="tc-icon mini" data-tr-action="${action}" aria-label="${esc(label)}" title="${esc(label)}" ${extra}>${ic(icon)}</button>`;
-const trButton = (action, label, icon, extra = '') =>
-  `<button class="tc-button" data-tr-action="${action}" ${extra}>${icon ? ic(icon) : ''}<span>${esc(label)}</span></button>`;
+const trText = words => words.map(w => w[1].trim()).join(' ').replace(/\s+([,.;:!?…])/g, '$1');
 
 function syncTranscriptionCard() {
   if (!cur || !me) return;
   if (tr?.board !== cur) {
+    tr?.capture?.stop();
     if (trPoll) clearInterval(trPoll);
-    tr = { board: cur, open: false, dismissed: false, state: null, paused: false,
-      processing: false, mutating: false, fetching: false, notice: '', capture: null, drafts: new Map(), split: null };
-    const v = tr;
+    const v = tr = { board: cur, state: null, capture: null, loaded: false, fetching: false, notice: '', last: null };
     void refreshTranscription(v);
-    const poll = setInterval(() => {
-      if (tr !== v || cur !== v.board) return clearInterval(poll);
-      void refreshTranscription(v);
+    trPoll = setInterval(() => {
+      if (tr === v && cur === v.board) void refreshTranscription(v);
     }, 2500);
-    trPoll = poll;
   }
   renderTranscriptionCard();
 }
@@ -34,194 +25,64 @@ async function refreshTranscription(v) {
   try {
     const { state } = await api('GET', trPath(v));
     if (tr !== v || cur !== v.board) return;
-    applyTranscriptionState(v, state);
+    if (!v.state || !state || state.id !== v.state.id || state.revision >= v.state.revision) v.state = state;
+    v.loaded = true;
+    if (state) v.last = null;
+    paintTranscription();
   } catch (e) {
-    if (tr === v && v.open) { v.notice = 'Transkription konnte nicht geladen werden.'; paintTranscription(); }
+    if (tr === v && !v.loaded) toast('Transkription konnte nicht geladen werden.', 3000, true);
   } finally { v.fetching = false; }
 }
 
-function applyTranscriptionState(v, state) {
-  if (tr !== v || cur !== v.board) return;
-  if (!state && v.state) return;
-  if (state && v.state && state.id === v.state.id && state.revision < v.state.revision) return;
-  if (state && !v.state && !v.dismissed) v.open = true;
-  v.state = state;
-  if (state?.error && !v.processing && !state.busy) v.paused = true;
-  for (const [id] of v.drafts) if (!state?.cards.some(c => c.id === id && !c.promoted)) v.drafts.delete(id);
-  if (v.split && !state?.cards.some(c => c.id === v.split.id && !c.promoted)) v.split = null;
-  paintTranscription();
-  scheduleTranscription(v);
-}
-
-function scheduleTranscription(v) {
-  if (tr !== v || cur !== v.board || !v.open || v.paused || v.processing || v.mutating ||
-      v.capture || !v.state || v.state.recording || v.state.busy || v.state.error ||
-      v.state.covered >= v.state.total || v.timer) return;
-  v.timer = setTimeout(async () => {
-    v.timer = null;
-    if (tr !== v || cur !== v.board || !v.open || v.paused || v.processing || v.mutating ||
-        v.capture || v.state?.recording || v.state?.busy || v.state?.error ||
-        !v.state || v.state.covered >= v.state.total) return;
-    await processTranscription(v);
-  }, 250);
-}
-
-async function processTranscription(v) {
-  if (v.processing || v.mutating || v.capture || v.state?.recording || v.state?.busy || !v.state) return;
-  v.processing = true;
-  v.notice = '';
-  paintTranscription();
-  try {
-    const { state } = await api('POST', trPath(v), { action: 'process', revision: v.state.revision });
-    if (state?.error) v.paused = true;
-    applyTranscriptionState(v, state);
-  } catch (e) {
-    if (e !== 'stale_review' && e !== 'busy') {
-      v.paused = true;
-      v.notice = 'Rekonstruktion konnte nicht gestartet werden: ' + e;
-    }
-    await refreshTranscription(v);
-  } finally {
-    v.processing = false;
-    if (tr === v) { paintTranscription(); scheduleTranscription(v); }
-  }
-}
-
-function openTranscriptionCard() {
-  if (!cur || !me) return;
-  syncTranscriptionCard();
-  if (!tr) return;
-  tr.open = true;
-  tr.dismissed = false;
-  paintTranscription();
-  requestAnimationFrame(() => {
-    const host = $('#transcription-card');
-    if (!host || host.hidden) return;
-    const rect = host.getBoundingClientRect();
-    const top = $('#top').getBoundingClientRect().bottom + 24;
-    if (rect.top < top || rect.top > innerHeight - 120) {
-      view.y += top - rect.top;
-      apply();
-    }
-  });
-  void refreshTranscription(tr);
-  scheduleTranscription(tr);
-}
-
-function trDraft(v, c) {
-  return v.drafts.get(c.id) || { expected: trExpected(c), speaker: c.speaker, text: c.text, editing: false };
-}
-function trEdit(v, c) {
-  if (!v.drafts.has(c.id)) v.drafts.set(c.id, trDraft(v, c));
-  return v.drafts.get(c.id);
-}
-function trData(c, v) {
-  const d = trDraft(v, c);
-  return { id: c.id, expected: d.expected, speaker: d.speaker, text: d.text };
-}
-function trSplitHTML(v, c) {
-  const s = v.split;
-  if (s?.id !== c.id) return '';
-  const options = c.sourceWords.slice(1).map((w, i) =>
-    `<option value="${c.wordStart + i + 1}" ${s.cut === c.wordStart + i + 1 ? 'selected' : ''}>${esc(c.sourceWords[i])} | ${esc(w)}</option>`).join('');
-  return `<div class="tc-split">
-    <label>Quellwortgrenze · Teiltexte aus dem Original prüfen <select data-tr-split="cut">${options}</select></label>
-    <div class="tc-split-parts">
-      <label>Erster Beitrag<textarea data-tr-split="leftText" rows="3">${esc(s.leftText)}</textarea></label>
-      <label>Zweiter Beitrag<textarea data-tr-split="rightText" rows="3">${esc(s.rightText)}</textarea></label>
-    </div>
-    <div class="tc-actions">${trButton('split-save', 'Teilen', 'check')}${trButton('split-cancel', 'Abbrechen', 'x')}</div>
-  </div>`;
-}
-function trTurnHTML(v, c, next) {
-  const d = trDraft(v, c), conflict = !trMatches(d.expected, c);
-  const speakers = ['a', 'b'].map(p =>
-    `<button data-tr-action="speaker" data-speaker="${p}" class="tc-speaker" aria-pressed="${d.speaker === p}" style="--pc:${pc(p)}" ${conflict ? 'disabled' : ''}><i class="pdot"></i>${esc(trName(p))}</button>`).join('');
-  const editable = d.editing;
-  const tools = conflict
-    ? trButton('reset', 'Aktuellen Vorschlag laden', 'revert')
-    : trIcon('edit', 'pen', editable ? 'Bearbeitung schließen' : 'Text bearbeiten', `aria-pressed="${editable}"`) +
-      (c.sourceWords?.length > 1 ? trIcon('split', 'delta', 'Beitrag teilen', `aria-pressed="${v.split?.id === c.id}"`) : '') +
-      (next && !next.promoted && next.wordStart === c.wordEnd + 1 ? trIcon('merge', 'toflow', 'Mit nächstem Beitrag zusammenführen') : '') +
-      trIcon('review', 'check', 'Als Karte übernehmen', !d.speaker || !d.text.trim() ? 'disabled' : '');
-  return `<article class="tc-turn" data-tr-id="${esc(c.id)}" style="--pc:${d.speaker ? pc(d.speaker) : 'var(--mute)'}">
-    <div class="tc-turn-header"><div class="tc-speakers">${speakers}</div>${!d.speaker ? '<span class="tc-muted">Sprecher unklar</span>' : ''}
-      <div class="tc-turn-actions">${tools}</div></div>
-    ${editable ? `<textarea class="tc-text tc-edit" data-tr-text="${esc(c.id)}" rows="3" aria-label="Beitrag bearbeiten">${esc(d.text)}</textarea>`
-      : `<div class="tc-text tx" data-tr-action="edit">${esc(d.text)}</div>`}
-    ${conflict ? '<p class="tc-error">Der Quellbeitrag hat sich geändert. Bitte den aktuellen Vorschlag prüfen.</p>' : ''}
-    ${editable && !conflict ? `<div class="tc-actions">${trButton('save-edit', 'Korrektur speichern', 'check')}</div>` : ''}
-    <details class="tc-source"><summary>Originaltext · ${c.wordEnd - c.wordStart + 1} Wörter</summary><p>${esc(c.sourceWords?.join(' ') || '')}</p></details>
-    ${!conflict ? trSplitHTML(v, c) : ''}
-  </article>`;
-}
-
 function renderTranscriptionCard() {
-  const host = $('#transcription-card');
-  if (!host || !tr || tr.board !== cur) return false;
-  const v = tr, s = v.state, visible = trVisible(v);
-  const show = v.open || !!v.capture;
-  if (!show) { const changed = !host.hidden; host.hidden = true; return changed; }
-  const wasHidden = host.hidden;
-  host.hidden = false;
-  const recording = !!v.capture || !!s?.recording;
-  const working = v.processing || s?.busy;
-  const complete = s && s.covered >= s.total;
-  const errors = s?.error || v.notice;
-  const status = recording ? v.capture?.status || 'Aufnahme läuft' :
-    working ? 'Rekonstruiert …' : s?.error ? 'Verarbeitung angehalten' : !s ? '' :
-      complete ? 'Rekonstruktion abgeschlossen' : v.paused ? 'Pausiert' : 'Wird verarbeitet …';
-  const stats = s?.metrics;
-  const controls = !s && !recording
-    ? trButton('record', 'Aufnahme starten', 'mic') + trButton('import', 'Transkript öffnen', 'inn')
-    : v.capture
-      ? trButton('stop', v.capture.stopping ? 'Wird beendet …' : 'Aufnahme stoppen', 'stopq', v.capture.stopping ? 'disabled' : '')
-      : !recording && !complete
-        ? (s?.error || v.paused
-          ? trButton('resume', 'Weiter', 'play', working ? 'disabled' : '')
-          : trButton('pause', 'Pausieren', 'stopq'))
-        : '';
-  const unreviewed = s?.cards.filter(c => !c.promoted).length || 0;
-  const reviewed = (s?.cards.length || 0) - unreviewed;
-  const candidates = visible.filter(c => {
-    const d = trDraft(v, c);
-    return trMatches(d.expected, c) && d.speaker && d.text.trim() && v.split?.id !== c.id;
-  });
-  const html = `<header class="tc-header">
-      <div class="tc-heading">${ic('card')}<b>Transkription</b>${status ? `<span class="tc-state${recording ? ' recording' : ''}">${esc(status)}</span>` : ''}</div>
-      <div class="tc-actions">${controls}${trIcon('close', 'x', 'Transkription ausblenden', recording ? 'disabled' : '')}</div>
-    </header>
-    ${s ? `<div class="tc-progress">
-      <div class="tc-bar" role="progressbar" aria-label="Rekonstruierte Wörter" aria-valuenow="${s.covered}" aria-valuemax="${s.total}"><i style="width:${s.total ? s.covered / s.total * 100 : 0}%"></i></div>
-      <div class="tc-progress-label"><span>${s.covered} / ${s.total} Wörter</span><span>${unreviewed} offen · ${reviewed} übernommen</span></div>
-    </div>` : ''}
-    ${errors ? `<div class="tc-notice${s?.error ? ' tc-error' : ''}">${esc(errors)}${s?.error && !recording && !working && !complete ? trButton('raw', 'Rohtext als Entwurf', 'card') : ''}</div>` : ''}
-    ${s?.raw || v.capture?.partial ? `<div class="tc-raw"><div class="tc-muted">Rohtranskript · noch nicht rekonstruiert</div><div>${esc(s?.raw || '')}${v.capture?.partial ? ' <span class="tc-muted">' + esc(v.capture.partial) + '</span>' : ''}</div></div>` : ''}
-    ${visible.length ? `<div class="tc-review-head"><b>Beiträge zur Prüfung</b><div class="tc-actions">${candidates.length > 1 ? trButton('review-many', candidates.length + ' sichtbare übernehmen', 'check') : ''}</div></div>
-      <div class="tc-turns">${visible.map(c => trTurnHTML(v, c, s.cards[s.cards.findIndex(x => x.id === c.id) + 1])).join('')}</div>
-      ${unreviewed > visible.length ? `<p class="tc-muted tc-more">${unreviewed - visible.length} weitere Beiträge warten auf Prüfung.</p>` : ''}` :
-      s && unreviewed === 0 && complete && !recording ? '<p class="tc-muted tc-empty">Alle rekonstruierten Beiträge übernommen.</p>' :
-      !s && !recording ? '<p class="tc-muted tc-empty">Neues Gespräch aufnehmen oder bestehendes Audiopsy-Transkript einlesen.</p>' : ''}
-    ${stats ? `<details class="tc-stats"><summary>Rekonstruktionsdetails</summary><p>${esc(s.experiment?.model || 'Ollama')} · ${stats.attempts} Anfragen · ${(stats.wallMs / 1000).toFixed(1)} s · ${stats.failures} Fehler · ${stats.inputTokens}/${stats.outputTokens} Tokens (Ein/Aus, ${stats.tokenReports} gemessen)</p></details>` : ''}
-  `;
-  if (host._trHTML === html) return wasHidden;
-  // Preserve focus, selection, and expanded source/metrics while new words arrive.
-  const active = document.activeElement;
-  const focusKey = active?.dataset.trText ? ['trText', active.dataset.trText] :
-    active?.dataset.trSplit ? ['trSplit', active.dataset.trSplit] : null;
-  const selection = focusKey ? [active.selectionStart, active.selectionEnd] : [];
-  const expanded = [...host.querySelectorAll('details[open]')].map(e => e.closest('[data-tr-id]')?.dataset.trId || 'stats');
-  host.innerHTML = html;
-  host._trHTML = html;
-  for (const e of host.querySelectorAll('details')) if (expanded.includes(e.closest('[data-tr-id]')?.dataset.trId || 'stats')) e.open = true;
-  if (focusKey) {
-    const replacement = [...host.querySelectorAll('textarea,select')].find(e => e.dataset[focusKey[0]] === focusKey[1]);
-    if (replacement) {
-      replacement.focus({ preventScroll: true });
-      if (typeof replacement.setSelectionRange === 'function') replacement.setSelectionRange(...selection);
-    }
+  const host = $('#transcription-card'), now = $('#now-card');
+  if (!host || !now || !tr || tr.board !== cur) return false;
+  const c = tr.capture, s = tr.last && (!tr.state || tr.last.total >= tr.state.total) ? tr.last : tr.state;
+  const show = !!(c || s);
+  const changed = host.hidden === show;
+  host.hidden = !show;
+  now.classList.toggle('transcribing', show);
+  if (!show) return changed;
+  if (!host.firstElementChild) host.innerHTML = `<header class="tc-header">
+    <div class="tc-heading"><span class="tc-source-icon"></span><b class="tc-title"></b><span class="tc-filename"></span></div>
+    <div class="tc-controls"><span class="tc-state"></span><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
+    </header><div class="tc-content" tabindex="0" aria-label="Transkribierter Text"><span class="tc-final"></span><span class="tc-partial"></span></div>
+    <div class="tc-notice" role="status" hidden></div>`;
+  const source = c?.source || s?.source;
+  const isLive = source === 'microphone';
+  const recording = !!c || !!s?.recording;
+  const content = host.querySelector('.tc-content');
+  const follow = content.scrollHeight - content.clientHeight - content.scrollTop < 35;
+  const savedText = s?.transcript || '';
+  const text = c && c.count >= (s?.total || 0) ? c.text : savedText;
+  const partial = c?.partial || '';
+  const title = isLive && recording ? 'Live-Transkription' : 'Transkription';
+  const icon = host.querySelector('.tc-source-icon');
+  if (icon.dataset.source !== source) {
+    icon.dataset.source = source || '';
+    icon.innerHTML = ic(isLive ? 'mic' : 'audiofile');
   }
-  return true;
+  host.querySelector('.tc-title').textContent = title;
+  host.querySelector('.tc-filename').textContent = c?.fileName || s?.fileName || '';
+  const status = host.querySelector('.tc-state');
+  status.textContent = c?.status || (recording ? 'Läuft …' : s?.mode === 'raw' && s?.error ? 'Unterbrochen' : 'Abgeschlossen');
+  status.classList.toggle('recording', recording);
+  const stop = host.querySelector('.tc-stop');
+  stop.hidden = !c;
+  stop.disabled = !!c?.stopping;
+  const finalEl = host.querySelector('.tc-final'), partialEl = host.querySelector('.tc-partial');
+  const finalText = text || (!partial && recording ? 'Warte auf transkribierten Text …' : '');
+  const textChanged = finalEl.textContent !== finalText || partialEl.textContent !== (partial ? (text ? ' ' : '') + partial : '');
+  if (textChanged) {
+    finalEl.textContent = finalText;
+    finalEl.classList.toggle('tc-placeholder', !text);
+    partialEl.textContent = partial ? (text ? ' ' : '') + partial : '';
+    if (follow) content.scrollTop = content.scrollHeight;
+  }
+  const notice = host.querySelector('.tc-notice');
+  notice.textContent = tr.notice || (s?.mode === 'raw' ? s.error || '' : '');
+  notice.hidden = !notice.textContent;
+  return changed || textChanged;
 }
 
 function paintTranscription() {
@@ -231,145 +92,114 @@ function paintTranscription() {
   }
 }
 
-async function trMutate(v, payload, clear = []) {
-  if (v.mutating || tr !== v || cur !== v.board) return false;
-  v.mutating = true;
-  const host = $('#transcription-card');
-  if (host) host.inert = true;
-  v.notice = '';
-  try {
-    const { state } = await api('POST', trPath(v), { revision: v.state?.revision, ...payload });
-    for (const id of clear) v.drafts.delete(id);
-    v.split = null;
-    applyTranscriptionState(v, state);
-    return true;
-  } catch (e) {
-    v.notice = e === 'stale_review' ? 'Der Beitrag wurde zwischenzeitlich geändert. Bitte erneut prüfen.' : 'Aktion fehlgeschlagen: ' + e;
-    await refreshTranscription(v);
-    return false;
-  } finally {
-    v.mutating = false;
-    if (host) host.inert = false;
-    if (tr === v) { paintTranscription(); scheduleTranscription(v); }
-  }
-}
-
-function resetSplit(v, c, cut) {
-  const offset = cut - c.wordStart;
-  v.split = { id: c.id, expected: trExpected(c), cut,
-    leftText: c.sourceWords.slice(0, offset).join(' '), rightText: c.sourceWords.slice(offset).join(' ') };
-}
-
-document.addEventListener('input', e => {
-  if (!tr || !e.target.closest('#transcription-card')) return;
-  const id = e.target.dataset.trText;
-  if (id && tr.drafts.has(id)) tr.drafts.get(id).text = e.target.value;
-  const key = e.target.dataset.trSplit;
-  if (tr.split && ['leftText', 'rightText'].includes(key)) tr.split[key] = e.target.value;
-});
-document.addEventListener('change', e => {
-  if (!tr || e.target.dataset.trSplit !== 'cut' || !tr.split) return;
-  const c = tr.state.cards.find(c => c.id === tr.split.id);
-  if (c) { resetSplit(tr, c, Number(e.target.value)); paintTranscription(); }
-});
-document.addEventListener('click', async e => {
-  const target = e.target.closest('[data-tr-action]');
-  const v = tr;
-  if (!target || !v || cur !== v.board || v.mutating || target.disabled) return;
-  const action = target.dataset.trAction, id = target.closest('[data-tr-id]')?.dataset.trId;
-  const c = v.state?.cards.find(c => c.id === id && !c.promoted);
-  if (action === 'close') {
-    v.open = false; v.dismissed = true; paintTranscription();
-    return;
-  }
-  if (action === 'import') return pickFiles(false, async ([f]) => {
-    if (!f || tr !== v || cur !== v.board) return;
-    v.paused = false;
-    await trMutate(v, { action: 'import', data: f.data });
+function selectAudioFile() {
+  syncTranscriptionCard();
+  if (!tr || tr.capture || tr.state || tr.last) return;
+  const input = Object.assign(document.createElement('input'), {
+    type: 'file', accept: 'audio/*,.wav,.mp3,.m4a,.mp4,.ogg,.opus,.flac,.aac,.webm'
   });
-  if (action === 'record') return startLiveRecording(v.board);
-  if (action === 'stop') return v.capture?.stop?.();
-  if (action === 'pause') { v.paused = true; paintTranscription(); return; }
-  if (action === 'resume') { v.paused = false; await processTranscription(v); return; }
-  if (action === 'raw') { v.paused = true; await trMutate(v, { action: 'raw' }); return; }
-  if (action === 'review-many') {
-    const cards = trVisible(v).filter(c => {
-      const d = trDraft(v, c);
-      return trMatches(d.expected, c) && d.speaker && d.text.trim() && v.split?.id !== c.id;
-    }).map(c => trData(c, v));
-    if (cards.length) await trMutate(v, { action, cards }, cards.map(c => c.id));
+  input.onchange = () => { if (input.files?.[0]) void startRawTranscription(input.files[0]); };
+  input.click();
+}
+
+for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) document.addEventListener(type, e => {
+  const now = e.target.closest('#now-card');
+  if (!now || !e.dataTransfer?.types.includes('Files')) return;
+  e.preventDefault();
+  if (type === 'dragleave' && now.contains(e.relatedTarget)) return;
+  if (type === 'drop' || type === 'dragleave') now.classList.remove('audio-drop');
+  if (!me || tr?.capture || tr?.state || tr?.last) {
+    if (type === 'dragover') e.dataTransfer.dropEffect = 'none';
     return;
   }
-  if (!c) return;
-  if (action === 'reset') { v.drafts.delete(id); v.split = null; paintTranscription(); return; }
-  const d = trEdit(v, c);
-  if (!trMatches(d.expected, c)) return;
-  if (action === 'speaker') {
-    d.speaker = target.dataset.speaker;
-    d.editing = true;
-    paintTranscription();
-  } else if (action === 'edit') {
-    d.editing = target.matches('.tc-text') || !d.editing;
-    paintTranscription();
-    if (d.editing) $('#transcription-card').querySelector(`[data-tr-text="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
-  } else if (action === 'save-edit' || action === 'review') {
-    if (!d.text.trim() || (action === 'review' && !d.speaker)) return toast('Text und Sprecher prüfen.', 3000, true);
-    await trMutate(v, { action: action === 'review' ? 'review' : 'edit', ...trData(c, v) }, [id]);
-  } else if (action === 'split') {
-    if (!trMatches(d.expected, { ...c, text: d.text, speaker: d.speaker })) return toast('Bitte zuerst die Korrektur speichern.');
-    resetSplit(v, c, c.wordStart + Math.floor(c.sourceWords.length / 2));
-    paintTranscription();
-  } else if (action === 'split-cancel') { v.split = null; paintTranscription(); }
-  else if (action === 'split-save' && v.split?.id === id) {
-    await trMutate(v, { action: 'split', ...v.split }, [id]);
-  } else if (action === 'merge') {
-    const next = v.state.cards[v.state.cards.findIndex(x => x.id === id) + 1];
-    if (!next || next.promoted || v.drafts.has(next.id) ||
-        d.text !== c.text || d.speaker !== c.speaker) return toast('Bitte zuerst offene Korrekturen speichern.');
-    await trMutate(v, { action: 'merge', id, expected: trExpected(c), nextExpected: trExpected(next) }, [id, next.id]);
+  if (type === 'dragenter' || type === 'dragover') {
+    e.dataTransfer.dropEffect = 'copy';
+    now.classList.add('audio-drop');
+  } else if (type === 'drop') {
+    if (e.dataTransfer.files.length !== 1) return toast('Bitte eine Audiodatei auswählen.', 3000, true);
+    void startRawTranscription(e.dataTransfer.files[0]);
   }
 });
-/* Recorder transport uses the board card for status and controls. */
-async function startLiveRecording(board) {
-  if (tr.capture || tr.state) return;
-  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.AudioContext)
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-tr-action="stop"]')) tr?.capture?.stop();
+});
+
+// Decode a browser-supported audio file to mono PCM16, preserving its actual sample rate.
+// A small fixed-rate replay is deliberately faster than real time without flooding the ASR.
+const FILE_SAMPLE_RATE = 16000, FILE_SPEED = 2, AUDIO_QUOTA = 512 * 1024 * 1024;
+const trWait = ms => new Promise(resolve => setTimeout(resolve, ms));
+function filePcmChunk(decoded, start, end) {
+  const chunk = new ArrayBuffer((end - start) * 2), view = new DataView(chunk);
+  const channels = Array.from({ length: decoded.numberOfChannels }, (_, i) => decoded.getChannelData(i));
+  for (let i = start; i < end; i++) {
+    let sample = 0;
+    for (const channel of channels) sample += channel[i];
+    sample = Math.max(-1, Math.min(1, sample / channels.length));
+    view.setInt16((i - start) * 2, Math.round(sample * (sample < 0 ? 32768 : 32767)), true);
+  }
+  return chunk;
+}
+
+async function startRawTranscription(file = null) {
+  syncTranscriptionCard();
+  if (!tr || tr.capture || tr.state || tr.last || !me) return;
+  if (!tr.loaded) return toast('Bitte warten, bis das Board geladen ist.', 2000, true);
+  if (!window.AudioContext) return toast('Audio wird von diesem Browser nicht unterstützt.', 4000, true);
+  if (!file && (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia))
     return toast('Mikrofon benötigt HTTPS oder localhost.', 6000, true);
-  if (!confirm('Lokale Audioaufnahme starten? Beide Gesprächsteilnehmer müssen einverstanden sein.')) return;
-  const viewState = tr;
-  const capture = { status: 'Mikrofon wird vorbereitet …', partial: '', stopping: false };
-  viewState.capture = capture;
-  viewState.open = true;
-  viewState.notice = '';
+  if (file && (!file.size || file.size > AUDIO_QUOTA)) return toast('Audiodatei ist leer oder zu groß.', 4000, true);
+  if (!file && !confirm('Lokale Audioaufnahme starten? Beide Gesprächsteilnehmer müssen einverstanden sein.')) return;
+  const v = tr;
+  const capture = { source: file ? 'file' : 'microphone', fileName: file?.name,
+    status: file ? 'Audiodatei wird vorbereitet …' : 'Mikrofon wird vorbereitet …',
+    partial: '', text: '', count: 0, stopping: false };
+  v.capture = capture;
+  v.notice = '';
+  // Preserve the text typed into the composer, but replace its visible controls in place.
+  if (document.activeElement === $('#comp')) document.activeElement.blur();
   paintTranscription();
-  let context, media, node, source, socket, wake, timer, stopped = false, cleaned = false;
-  const update = () => { if (tr === viewState) paintTranscription(); };
+  let context, decoded, media, node, source, socket, wake, timer, stopped = false, cleaned = false, ready = false, endSent = false;
+  const update = () => { if (tr === v) paintTranscription(); };
   async function releaseAudio() {
     media?.getTracks().forEach(track => track.stop());
-    source?.disconnect();
-    node?.disconnect();
+    try { source?.disconnect(); } catch (e) {}
+    try { node?.disconnect(); } catch (e) {}
     if (context && context.state !== 'closed') await context.close().catch(() => {});
     await wake?.release().catch(() => {});
+    wake = null;
   }
-  async function cleanup(message) {
+  async function cleanup(message = '', failed = false) {
     if (cleaned) return;
     cleaned = true;
     clearTimeout(timer);
     await releaseAudio();
     socket?.close();
-    viewState.capture = null;
-    viewState.notice = message;
-    viewState.paused = true;
+    if (ready) v.last = { mode: 'raw', source: capture.source, fileName: capture.fileName,
+      transcript: capture.text, total: capture.count, error: failed ? message : null };
+    v.capture = null;
+    v.notice = message;
+    if (failed && !ready && !v.state) toast(message, 6000, true);
     update();
-    if (tr === viewState) void refreshTranscription(viewState);
+    if (tr === v) void refreshTranscription(v);
     window.removeEventListener('pagehide', onLeave);
   }
-  function onLeave() { media?.getTracks().forEach(track => track.stop()); socket?.close(); }
+  function onLeave() {
+    stopped = true;
+    media?.getTracks().forEach(track => track.stop());
+    socket?.close();
+  }
   window.addEventListener('pagehide', onLeave);
-  function fail(message) { void cleanup(message); }
+  function fail(message) { void cleanup(message, true); }
   function sendEnd() {
+    if (cleaned || endSent) return;
+    endSent = true;
+    stopped = true;
+    capture.stopping = true;
+    capture.status = 'Transkription wird abgeschlossen …';
+    update();
     clearTimeout(timer);
     void releaseAudio();
-    if (socket?.readyState === WebSocket.OPEN) {
+    if (ready && socket?.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify({ type: 'end' }));
       timer = setTimeout(() => fail('Abschluss nicht bestätigt. Bitte Transkription prüfen.'), 240000);
     } else fail('Verbindung unterbrochen.');
@@ -378,67 +208,107 @@ async function startLiveRecording(board) {
     if (stopped || cleaned) return;
     stopped = true;
     capture.stopping = true;
-    capture.status = 'Aufnahme wird abgeschlossen …';
+    capture.status = 'Transkription wird abgeschlossen …';
     update();
-    if (!node) { fail('Aufnahme abgebrochen.'); return; }
+    if (!ready) return void cleanup('Transkription abgebrochen.');
+    if (file) return sendEnd();
+    if (!node) return sendEnd();
     node.port.postMessage('stop');
     timer = setTimeout(() => fail('Audioabschluss nicht bestätigt.'), 3000);
   };
+  async function streamFile() {
+    const step = Math.round(decoded.sampleRate / 4);
+    for (let start = 0; start < decoded.length && !stopped && !cleaned; start += step) {
+      // Bound the client websocket queue; the adapter independently bounds its upstream queue.
+      const deadline = Date.now() + 15000;
+      while (socket.bufferedAmount > 128 * 1024 && !stopped && !cleaned) {
+        if (Date.now() > deadline) throw new Error('Audioverbindung überlastet.');
+        await trWait(25);
+      }
+      if (stopped || cleaned) return;
+      if (socket.readyState !== WebSocket.OPEN) throw new Error('Audioverbindung unterbrochen.');
+      const end = Math.min(start + step, decoded.length);
+      socket.send(filePcmChunk(decoded, start, end));
+      capture.status = 'Audio übertragen: ' + Math.floor(end / decoded.length * 100) + ' %';
+      update();
+      if (end < decoded.length) await trWait((end - start) / decoded.sampleRate * 1000 / FILE_SPEED);
+    }
+    if (!stopped && !cleaned) sendEnd();
+  }
   try {
-    context = new AudioContext();
-    await context.resume();
-    media = await navigator.mediaDevices.getUserMedia({ audio: {
-      channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false
-    } });
-    if (cleaned) { await releaseAudio(); return; }
-    await context.audioWorklet.addModule('/pcm-worklet.js');
-    if (cleaned) return;
+    if (file) {
+      context = new AudioContext({ sampleRate: FILE_SAMPLE_RATE });
+      decoded = await context.decodeAudioData(await file.arrayBuffer());
+      if (cleaned) return;
+      if (!decoded.length || decoded.length * 2 > AUDIO_QUOTA) throw new Error('Dekodierte Audiodatei ist leer oder zu groß.');
+      await context.close();
+      if (cleaned) return;
+    } else {
+      context = new AudioContext();
+      await context.resume();
+      media = await navigator.mediaDevices.getUserMedia({ audio: {
+        channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false
+      } });
+      if (cleaned) { await releaseAudio(); return; }
+      await context.audioWorklet.addModule('/pcm-worklet.js');
+      if (cleaned) return;
+    }
     const url = new URL('/ws/recording', location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    url.searchParams.set('b', board);
+    url.searchParams.set('b', v.board);
     socket = new WebSocket(url);
     timer = setTimeout(() => fail('Keine Aufnahmeverbindung.'), 45000);
-    socket.onopen = () => socket.send(JSON.stringify({ type: 'start', sampleRate: context.sampleRate }));
+    socket.onopen = () => socket.send(JSON.stringify({ type: 'start', mode: 'raw',
+      source: capture.source, fileName: capture.fileName, sampleRate: file ? decoded.sampleRate : context.sampleRate }));
     socket.onerror = () => fail('Aufnahmeverbindung fehlgeschlagen.');
-    socket.onclose = () => fail('Aufnahmeverbindung beendet. Bitte Transkription prüfen.');
+    socket.onclose = ({ code }) => fail(code === 4009 ? 'Es gibt bereits eine Aufnahme oder Transkription.' : 'Aufnahmeverbindung beendet. Bitte Transkription prüfen.');
     socket.onmessage = ({ data }) => {
       if (cleaned) return;
-      const event = JSON.parse(data);
+      let event;
+      try { event = JSON.parse(data); } catch (e) { return fail('Ungültige Transkriptionsantwort.'); }
       if (event.type === 'ready') {
+        if (ready) return fail('Doppelte Aufnahmebestätigung.');
+        ready = true;
         clearTimeout(timer);
-        source = context.createMediaStreamSource(media);
-        node = new AudioWorkletNode(context, 'twine-pcm');
-        node.port.onmessage = ({ data }) => {
-          if (cleaned) return;
-          if (data === 'stopped') { sendEnd(); return; }
-          if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > 1048576)
-            return fail('Audioverbindung überlastet.');
-          socket.send(data);
-        };
-        node.onprocessorerror = () => fail('Audioverarbeitung fehlgeschlagen.');
-        source.connect(node);
-        node.connect(context.destination);
-        capture.status = 'Aufnahme läuft';
+        if (file) {
+          void streamFile().catch(error => fail(error.message));
+        } else {
+          source = context.createMediaStreamSource(media);
+          node = new AudioWorkletNode(context, 'twine-pcm');
+          node.port.onmessage = ({ data }) => {
+            if (cleaned) return;
+            if (data === 'stopped') { sendEnd(); return; }
+            if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > 1048576)
+              return fail('Audioverbindung überlastet.');
+            socket.send(data);
+          };
+          node.onprocessorerror = () => fail('Audioverarbeitung fehlgeschlagen.');
+          source.connect(node);
+          node.connect(context.destination);
+          capture.status = 'Aufnahme läuft';
+          context.onstatechange = () => {
+            if (!stopped && !cleaned && context.state !== 'running') fail('Mikrofonaufnahme unterbrochen.');
+          };
+          for (const track of media.getTracks()) track.onended = () => {
+            if (!stopped && !cleaned) fail('Mikrofon nicht mehr verfügbar.');
+          };
+          navigator.wakeLock?.request('screen').then(lock => {
+            if (cleaned || stopped) void lock.release(); else wake = lock;
+          }).catch(() => {});
+        }
         update();
-        if (tr === viewState) void refreshTranscription(viewState);
-        context.onstatechange = () => {
-          if (!stopped && !cleaned && context.state !== 'running')
-            fail('Mikrofonaufnahme unterbrochen.');
-        };
-        for (const track of media.getTracks()) track.onended = () => {
-          if (!stopped && !cleaned) fail('Mikrofon nicht mehr verfügbar.');
-        };
-        navigator.wakeLock?.request('screen').then(lock => {
-          if (cleaned || stopped) void lock.release(); else wake = lock;
-        }).catch(() => {});
+        if (tr === v) void refreshTranscription(v);
       } else if (event.type === 'partial') {
         capture.partial = event.text; update();
-      } else if (event.type === 'final' || event.type === 'buffer') {
-        capture.partial = ''; update();
-        if (tr === viewState) void refreshTranscription(viewState);
+      } else if (event.type === 'final') {
+        const words = event.words.filter(w => w[0] >= capture.count);
+        capture.text = (capture.text + ' ' + trText(words)).trim().replace(/\s+([,.;:!?…])/g, '$1');
+        capture.count += words.length;
+        capture.partial = '';
+        update();
       } else if (event.type === 'end') {
-        void cleanup(event.error ? 'Aufnahme beendet: ' + event.error : 'Aufnahme gespeichert.');
+        void cleanup(event.error ? 'Transkription beendet: ' + event.error : '', !!event.error);
       } else if (event.type === 'error') fail(event.error || 'Aufnahmefehler.');
     };
-  } catch (error) { fail('Mikrofon konnte nicht gestartet werden: ' + error.message); }
+  } catch (error) { fail((file ? 'Audiodatei konnte nicht verarbeitet werden: ' : 'Mikrofon konnte nicht gestartet werden: ') + error.message); }
 }
