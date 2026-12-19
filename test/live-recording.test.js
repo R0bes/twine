@@ -137,3 +137,48 @@ test('experiment settings govern live inference and persist metrics on stop', { 
   assert.equal(f.read().metrics.attempts, 1);
   assert.equal(f.read().metrics.outputTokens, 10);
 });
+
+test('human review while recording persists and protects a promoted contribution during inference', { timeout: 5000 }, async t => {
+  const { sessions } = require('../server/live-recording');
+  const { Store } = require('../server/store');
+  const { loadExperiment } = require('../server/experiment');
+  const called = new EventEmitter();
+  let requests = 0, release;
+  const gate = new Promise(r => { release = r; });
+  const f = fixture(t, async input => {
+    requests++;
+    const response = { contributions: input.words.map(w => ({ speaker: 'a', text: w[1],
+      wordStart: w[0], wordEnd: w[0] })), pendingFromWord: null };
+    called.emit('request');
+    if (requests === 2) await gate;
+    return response;
+  });
+  const store = new Store(path.join(f.dir, 'store.json'));
+  f.config.experiment = loadExperiment({}, { minWords: 1, intervalSeconds: 0.1, revisionTail: 2 });
+  f.start();
+  let request = once(called, 'request');
+  f.events.emit('final', { words: [[0, 'First', 0, 1, 1]], type: 'final' });
+  await request;
+  // Wait for the first successful result to be persisted.
+  await new Promise(resolve => setImmediate(resolve));
+  request = once(called, 'request');
+  f.events.emit('final', { words: [[1, 'Second', 1, 2, 1]], type: 'final' });
+  await request;
+  const session = sessions.get(f.dir);
+  const state = session.access(store, 'GET', {}).state;
+  assert.equal(state.recording, true);
+  const c = state.cards[0];
+  const reviewed = session.access(store, 'POST', { action: 'review', revision: state.revision,
+    expected: c, id: c.id, speaker: 'b', text: 'Human edit' });
+  assert.equal(reviewed.status, 200);
+  assert.equal(reviewed.state.cards[0].text, 'Human edit');
+  const closed = once(f.ws, 'close');
+  release();
+  f.ws.command('end');
+  await closed;
+  assert.equal(f.read().cards[0].text, 'Human edit');
+  assert.equal(f.read().cards[0].speaker, 'b');
+  assert.ok(f.read().cards[0].promoted);
+  assert.equal(f.read().cards.at(-1).wordEnd, 1);
+  store.persist();
+});

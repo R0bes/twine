@@ -5,7 +5,7 @@
   "numPredict": 1024,
   "intervalSeconds": 15,
   "minWords": 15,
-  "maxWords": 60,
+  "maxWords": 40,
   "contextSeconds": 120,
   "revisionTail": 0
 }

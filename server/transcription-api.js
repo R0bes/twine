@@ -4,7 +4,7 @@ const crypto = require('node:crypto');
 const { transcriptWords } = require('./replay');
 const { createBuffer } = require('./transcription-buffer');
 const { createReconstructor } = require('./reconstruction');
-const { promoteContribution } = require('./transcription-review');
+const { reviewContributions, transcriptionView, REVIEW_ACTIONS } = require('./transcription-review');
 const { loadExperiment } = require('./experiment');
 const active = new Set();
 const client = createReconstructor();
@@ -17,11 +17,14 @@ function transcription(file, store, boardId, method, body, reconstruct = (input,
     fs.renameSync(file + '.tmp', file);
   };
   let state = read();
-  const response = () => ({ status: 200, state: state && {
-    id: state.id, cards: state.cards, total: state.words.length, error: state.error,
-    busy: active.has(file), revision: state.revision, metrics: state.metrics, experiment: state.experiment
-  } });
+  const response = () => transcriptionView(state, { busy: active.has(file) });
   if (method === 'GET') return response();
+  if (REVIEW_ACTIONS.has(body.action)) {
+    const result = reviewContributions(state, store, boardId, body);
+    if (result.status !== 200) return result;
+    save(state);
+    return response();
+  }
   if (active.has(file)) return { status: 409, error: 'busy' };
   if (body.action === 'import') {
     if (state) return { status: 409, error: 'transcript_exists' };
@@ -32,14 +35,14 @@ function transcription(file, store, boardId, method, body, reconstruct = (input,
     return response();
   }
   if (!state || body.revision !== state.revision) return { status: 409, error: 'stale_review' };
-  if (body.action === 'review') {
-    const card = state.cards.find(c => c.id === body.id);
-    if (!card || card.promoted || !['a','b'].includes(body.speaker) ||
-        typeof body.text !== 'string' || !body.text.trim() || body.text.length > 20000)
-      return { status: 400, error: 'invalid_review' };
-    Object.assign(card, { speaker: body.speaker, text: body.text, protected: true, confirmed: true });
-    const result = promoteContribution(store, boardId, state.id, card);
-    card.promoted = result.id;
+  if (body.action === 'raw' && state.error) {
+    const start = state.cards.length ? state.cards.at(-1).wordEnd + 1 : 0;
+    const batch = state.words.slice(start, start + 20);
+    const text = batch.map(w => w[1]).join(' ').trim();
+    if (!batch.length || !text) return { status: 400, error: 'invalid_review' };
+    state.cards.push({ id: 'word-' + start, speaker: null, text, wordStart: start,
+      wordEnd: batch.at(-1)[0], protected: true, confirmed: false });
+    state.error = null;
     state.revision++;
     save(state);
     return response();
@@ -66,6 +69,13 @@ function transcription(file, store, boardId, method, body, reconstruct = (input,
       buffer.append(batch);
       await buffer.process({ force: true });
       const snapshot = buffer.snapshot();
+      // Review may commit during inference. It is allowed to change segmentation
+      // and text within the existing prefix, but not the coverage boundary.
+      const latest = read();
+      if (!latest || latest.id !== state.id ||
+          (latest.cards.length ? latest.cards.at(-1).wordEnd + 1 : 0) !== start)
+        return { status: 409, error: 'stale_review' };
+      state = latest;
       state.cards.push(...snapshot.cards);
       const sameExperiment = JSON.stringify(state.experiment) === JSON.stringify(settings);
       if (!sameExperiment && state.metrics && state.experiment) {
@@ -84,4 +94,4 @@ function transcription(file, store, boardId, method, body, reconstruct = (input,
     } finally { active.delete(file); }
   })();
 }
-module.exports = { transcription, active };
+module.exports = { transcription, active, client };

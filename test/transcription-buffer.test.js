@@ -59,3 +59,27 @@ test('drains a backlog in bounded batches', async () => {
   assert.deepEqual(b.snapshot().cards.map(c => c.wordStart), Array.from({ length: 10 }, (_, i) => i));
   assert.throws(() => b.append(words(9, 1)), /non-contiguous/);
 });
+
+test('invalid model coverage retries smaller batches, retains failed usage and never skips raw words', async () => {
+  const calls = [];
+  const buffer = createBuffer({ minWords: 1, maxWords: 40, revisionTail: 0,
+    reconstruct: async input => {
+      calls.push(input.words.length);
+      if (calls.length === 1) {
+        const error = new Error('Invalid contribution or source coverage');
+        error.code = 'invalid_reconstruction';
+        error.metrics = { inputTokens: 100, outputTokens: 20 };
+        throw error;
+      }
+      return { ...result(input), metrics: { inputTokens: 50, outputTokens: 10 } };
+    } });
+  buffer.append(words(50, 40));
+  assert.equal(await buffer.process(), true);
+  assert.deepEqual(calls, [40, 20]);
+  assert.equal(buffer.snapshot().cards.at(-1).wordEnd, 69);
+  assert.equal(buffer.snapshot().words.length, 40);
+  assert.equal(buffer.snapshot().metrics.failures, 1);
+  assert.equal(buffer.snapshot().metrics.inputTokens, 150);
+  assert.equal(await buffer.process(), true);
+  assert.equal(buffer.snapshot().cards.at(-1).wordEnd, 89);
+});

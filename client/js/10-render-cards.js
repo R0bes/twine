@@ -561,9 +561,11 @@ function renderFlow() {
   const last = f.length ? num(f[f.length - 1].ord) : null;
   if (open) closeSec(last, null);
   else h += insHTML(last, null);
+  h += '<section id="transcription-card" class="transcription-card" aria-label="Transkription" hidden></section>';
   const spkP = me && spk && spk !== me ? spk : me;
-  h += `<div class="now${spkP !== me ? ' forother' : ''}" style="${me ? '--pc:' + pc(spkP) : ''}">${me ? `<button class="spkb" data-act="spkt" style="--pc:${pc(spkP)}" data-tip="${spkP === me ? 'Ich spreche' : 'Für ' + esc(pname(spkP)) + ' mitschreiben'}" aria-label="Sprecher:in wechseln, jetzt ${esc(pname(spkP))}"><i class="pdot"></i></button>` : ''}<textarea id="comp" data-key="comp" rows="1" placeholder="…" aria-label="Neue Karte jetzt" title="Enter: anlegen und Details öffnen · Strg+Enter: anlegen und weiterschreiben"${me ? '' : ' disabled'}></textarea>${me ? `<span class="recst"><i></i><i></i><i></i><i></i><i></i><b class="rect">0:00</b></span><button class="micb" data-act="mic" aria-label="Einsprechen" data-tip="Einsprechen">${ic('mic')}</button>` : ''}</div>`;
+  h += `<div class="now${spkP !== me ? ' forother' : ''}" style="${me ? '--pc:' + pc(spkP) : ''}">${me ? `<button class="spkb" data-act="spkt" style="--pc:${pc(spkP)}" data-tip="${spkP === me ? 'Ich spreche' : 'Für ' + esc(pname(spkP)) + ' mitschreiben'}" aria-label="Sprecher:in wechseln, jetzt ${esc(pname(spkP))}"><i class="pdot"></i></button>` : ''}<textarea id="comp" data-key="comp" rows="1" placeholder="…" aria-label="Neue Karte jetzt" title="Enter: anlegen und Details öffnen · Strg+Enter: anlegen und weiterschreiben"${me ? '' : ' disabled'}></textarea>${me ? `<span class="recst"><i></i><i></i><i></i><i></i><i></i><b class="rect">0:00</b></span><button class="micb" data-act="mic" aria-label="Transkription öffnen" data-tip="Transkription öffnen">${ic('mic')}</button>` : ''}</div>`;
   morph($('#flow'), h);
+  syncTranscriptionCard();
   morph($('#free'), freeItems().map(cardHTML).join(''));
 }
 /* Like innerHTML, but elements that would come out exactly the same stay where they are: the browser then only lays
@@ -583,7 +585,8 @@ function reconcile(target, fresh) {
     const had = old.get(morphKey(n));
     if (had && had.parentNode === target) {
       // a section is kept as a shell, its cards are compared one by one
-      if (had.classList.contains('secw') && sameShell(had, n)) {
+      if (had.id === 'transcription-card') use = had;
+      else if (had.classList.contains('secw') && sameShell(had, n)) {
         reconcile(had, n);
         use = had;
       } else if (had.isEqualNode(n) && !had.querySelector('textarea,input')) use = had;

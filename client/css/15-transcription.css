@@ -1,0 +1,89 @@
+/* A board-native input buffer, separate from normal agreement documents. */
+.transcription-card {
+  background: var(--card);
+  border-radius: 12px;
+  box-shadow: var(--sh);
+  border: 1px solid var(--line);
+  padding: 18px 20px 14px;
+  margin-bottom: 12px;
+  cursor: default;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.tc-header, .tc-heading, .tc-actions, .tc-turn-header, .tc-turn-actions,
+.tc-progress-label, .tc-review-head, .tc-speakers {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tc-header, .tc-review-head { justify-content: space-between; flex-wrap: wrap; }
+.tc-heading { flex-wrap: wrap; font-size: 19px; }
+.tc-heading > .i { width: 21px; height: 21px; color: var(--mute); }
+.tc-state, .tc-muted, .tc-progress-label, .tc-stats, .tc-source {
+  color: var(--mute);
+  font-size: 13px;
+}
+.tc-state.recording { color: var(--acc); }
+.tc-state.recording::before {
+  content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  background: currentColor; margin-right: 6px;
+}
+.tc-actions, .tc-turn-actions { flex-wrap: wrap; }
+.transcription-card button {
+  min-height: 34px;
+  min-width: 34px;
+}
+.tc-button {
+  display: inline-flex; gap: 7px; align-items: center; padding: 5px 10px;
+  font-size: 14px; border: 1px solid var(--line);
+}
+.tc-button .i, .tc-icon .i { width: 16px; height: 16px; }
+.tc-button:hover, .tc-icon:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.tc-icon { color: var(--mute); }
+.tc-icon[aria-pressed="true"], .tc-turn-actions [data-tr-action="review"]:not(:disabled) { color: var(--ink); }
+.tc-turn-actions [data-tr-action="review"]:not(:disabled) {
+  background: color-mix(in srgb, var(--pc) 16%, var(--card));
+}
+.tc-progress { margin: 14px 0; }
+.tc-bar { height: 5px; background: var(--line); border-radius: 6px; overflow: hidden; }
+.tc-bar > i { display: block; height: 100%; background: var(--mc, var(--acc)); }
+.tc-progress-label { margin-top: 5px; justify-content: space-between; }
+.tc-raw { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; margin: 12px 0; }
+.tc-raw > div + div { margin-top: 4px; }
+.tc-notice { margin: 10px 0; padding: 8px 10px; background: var(--bg); border-radius: 8px; font-size: 13px; }
+.tc-error { color: var(--acc); font-size: 13px; }
+.tc-notice .tc-button { margin-left: 8px; }
+.tc-review-head { margin: 16px 0 8px; }
+.tc-review-head b { font-size: 15px; }
+.tc-turns { display: grid; gap: 8px; }
+.tc-turn {
+  border-radius: 9px;
+  border-left: 3px solid var(--pc);
+  padding: 8px 12px 9px;
+  background: color-mix(in srgb, var(--pc) 7%, var(--card));
+  box-shadow: 0 1px 3px #0000000d;
+}
+.tc-turn-header { flex-wrap: wrap; }
+.tc-turn-actions { margin-left: auto; gap: 3px; }
+.tc-speakers { gap: 4px; flex-wrap: wrap; }
+.tc-speaker {
+  display: inline-flex; gap: 6px; align-items: center; padding: 3px 8px;
+  color: var(--mute); font-size: 13px;
+}
+.tc-speaker .pdot { width: 9px; height: 9px; background: var(--pc); border-radius: 50%; }
+.tc-speaker[aria-pressed="true"] { color: var(--ink); background: color-mix(in srgb, var(--pc) 16%, var(--card)); }
+.tc-speaker:not([aria-pressed="true"]) .pdot { opacity: .5; }
+.tc-text { white-space: pre-wrap; font-size: 16px; line-height: 1.48; margin: 6px 0; }
+.tc-turn .tc-text[data-tr-action] { cursor: text; }
+.tc-edit, .tc-split textarea, .tc-split select {
+  width: 100%; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--card); padding: 7px 9px; resize: vertical;
+}
+.tc-source, .tc-stats { margin-top: 6px; }
+.tc-source summary, .tc-stats summary { cursor: pointer; }
+.tc-source p, .tc-stats p { margin: 6px 0; }
+.tc-stats { border-top: 1px solid var(--line); padding-top: 9px; margin-top: 12px; }
+.tc-more, .tc-empty { margin: 10px 0; }
+.tc-split { padding-top: 10px; border-top: 1px solid var(--line); margin-top: 8px; }
+.tc-split label { display: block; font-size: 13px; color: var(--mute); }
+.tc-split-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }

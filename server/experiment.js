@@ -10,7 +10,7 @@ function loadExperiment(env = process.env, overrides = {}) {
     model: env.TWINE_RECONSTRUCTION_MODEL || 'qwen3.5:4b',
     prompt: env.OLLAMA_PROMPT_FILE ? fs.readFileSync(env.OLLAMA_PROMPT_FILE, 'utf8') : DEFAULT_PROMPT,
     temperature: 0, numCtx: 8192, numPredict: 1024,
-    intervalSeconds: 15, minWords: 15, maxWords: 60, contextSeconds: 120, revisionTail: 0
+    intervalSeconds: 15, minWords: 15, maxWords: 40, contextSeconds: 120, revisionTail: 0
   };
   for (const key of Object.keys(local)) {
     if (!Object.hasOwn(defaults, key)) throw new Error('Unknown experiment setting: ' + key);

@@ -3,6 +3,7 @@
    Skipped when no browser is found; set CHROME_PATH to point at one. */
 const test = require('node:test');
 const assert = require('node:assert');
+const http = require('node:http');
 const fs = require('fs'),
   path = require('path');
 const { startServer, ROOT } = require('./server');
@@ -29,12 +30,35 @@ const skip = !chrome
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 test('browser', { skip }, async t => {
-  const srv = await startServer();
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] });
-  t.after(async () => {
-    await browser.close();
-    await srv.stop();
+  let modelCalls = 0;
+  const model = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = JSON.parse(Buffer.concat(chunks).toString());
+    const { words } = JSON.parse(body.messages[1].content);
+    const contributions = [];
+    for (let i = 0; i < words.length; i += 5) {
+      const batch = words.slice(i, i + 5);
+      contributions.push({ speaker: i % 10 === 0 ? 'a' : 'b', text: batch.map(w => w[1]).join(' '),
+        wordStart: batch[0][0], wordEnd: batch.at(-1)[0] });
+    }
+    if (++modelCalls === 1) contributions[0].wordStart = 1; // exercise bounded structural retry
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ message: { content: JSON.stringify({ contributions, pendingFromWord: null }) },
+      prompt_eval_count: 20, eval_count: 10 }));
   });
+  await new Promise(resolve => model.listen(0, '127.0.0.1', resolve));
+  const srv = await startServer({ OLLAMA_URL: 'http://127.0.0.1:' + model.address().port,
+    TWINE_EXPERIMENT_FILE: '', OLLAMA_PROMPT_FILE: '' });
+  let browser;
+  t.after(async () => {
+    try { await browser?.close(); } finally {
+      await srv.stop();
+      model.closeAllConnections();
+      await new Promise(resolve => model.close(resolve));
+    }
+  });
+  browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] });
 
   // a fresh browser profile per person, collecting page errors (web fonts may be offline: ignored)
   async function person(name) {
@@ -327,5 +351,40 @@ test('browser', { skip }, async t => {
     await mira.click('.board [aria-label="Löschen"]');
     await mira.waitForFunction(() => document.querySelectorAll('.board').length === 1);
     assert.deepStrictEqual(mira.errors, []);
+  });
+
+  await t.test('transcription stays on the board, retries and preserves human review', async () => {
+    const page = await person('Review');
+    await page.$eval('#plus', e => e.click());
+    const frame = await boardOf(page);
+    await frame.waitForFunction(() => me === 'a');
+    await frame.$eval('[data-act="transcription"]', e => e.click());
+    const host = '#flow #transcription-card';
+    await frame.waitForSelector(host, { visible: true });
+    const fixture = path.join(srv.data, 'review-fixture.json');
+    fs.writeFileSync(fixture, JSON.stringify({ words: Array.from({ length: 50 }, (_, i) => ({
+      word: 'word' + i, start: i / 2, end: (i + 1) / 2, probability: 1
+    })) }));
+    const [chooser] = await Promise.all([page.waitForFileChooser(), frame.click(host + ' [data-tr-action="import"]')]);
+    await chooser.accept([fixture]);
+    await frame.waitForFunction(() => tr.state?.covered === 50 && !tr.processing && !tr.mutating, { timeout: 15000 });
+    assert.equal(await frame.evaluate(() => tr.state.metrics.failures), 1);
+    assert.ok(modelCalls >= 3);
+    const turn = host + ' .tc-turn:first-child';
+    await frame.$eval(turn + ' [data-tr-action="speaker"][data-speaker="b"]', e => e.click());
+    await frame.$eval(turn + ' textarea', e => {
+      e.value = 'Human correction';
+      e.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await frame.$eval(turn + ' [data-tr-action="save-edit"]', e => e.click());
+    await frame.waitForFunction(() => !tr.mutating && tr.state.cards[0].text === 'Human correction');
+    assert.equal(await frame.evaluate(() => tr.state.cards[0].speaker), 'b');
+    assert.equal(await frame.evaluate(() => tr.state.cards[0].protected), true);
+    await frame.$eval(turn + ' [data-tr-action="review"]', e => e.click());
+    await frame.waitForFunction(() => !tr.mutating && tr.state.cards[0].promoted &&
+      items.get(tr.state.cards[0].promoted)?.text === 'Human correction');
+    const promoted = await frame.evaluate(() => tr.state.cards[0].promoted);
+    await frame.waitForSelector('#flow .it[data-id="' + promoted + '"]');
+    assert.deepStrictEqual(page.errors, []);
   });
 });

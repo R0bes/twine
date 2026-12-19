@@ -415,8 +415,9 @@ document.addEventListener('click', e => {
       focusEd = 'ce:' + sel;
       render();
       break;
+    case 'transcription':
     case 'mic':
-      stt.on ? stopRec() : startRec();
+      openTranscriptionCard();
       break;
     case 'clock':
       if (me && sel) {

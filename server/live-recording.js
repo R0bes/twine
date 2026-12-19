@@ -3,11 +3,10 @@ const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { openAudiopsy } = require('./audiopsy-stream');
 const { createBuffer } = require('./transcription-buffer');
-const { createReconstructor } = require('./reconstruction');
-const { active } = require('./transcription-api');
+const { active, client } = require('./transcription-api');
+const { reviewContributions, transcriptionView, REVIEW_ACTIONS } = require('./transcription-review');
 const { loadExperiment } = require('./experiment');
 const sessions = new Map();
-const client = createReconstructor();
 
 function attachRecording(ws, { file, boardId, authorized, participants, connect = openAudiopsy, reconstruct = (input, options) => client.reconstruct(input, options),
   experiment }) {
@@ -18,7 +17,6 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
   let settings;
   try { settings = experiment || loadExperiment(); }
   catch (error) { send({ type: 'error', error: error.message }); ws.close(4003, 'Invalid experiment settings'); return; }
-  sessions.set(boardId, true);
   let stream, fd, state, finished = false, processing = null, ending = false;
   const audio = file.replace(/\.json$/, '.pcm');
   const save = () => {
@@ -28,6 +26,17 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
   const buffer = createBuffer({ ...settings, participants,
     reconstruct: input => reconstruct(input, settings) });
   let processTimer;
+  sessions.set(boardId, {
+    access(store, method, body) {
+      if (method === 'GET') return transcriptionView(state, { busy: !!processing, recording: true });
+      if (!state || !REVIEW_ACTIONS.has(body.action)) return { status: 409, error: 'recording_active' };
+      const result = reviewContributions(state, store, boardId, body);
+      if (result.status !== 200) return result;
+      buffer.replaceCards(state.cards);
+      save();
+      return transcriptionView(state, { busy: !!processing, recording: true });
+    }
+  });
   function persistBuffer() {
     const snap = buffer.snapshot();
     state.words = snap.words;

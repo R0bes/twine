@@ -1,7 +1,7 @@
 'use strict';
 const { validateResult } = require('./reconstruction');
 
-function createBuffer({ reconstruct, participants, minWords = 15, maxWords = 60,
+function createBuffer({ reconstruct, participants, minWords = 15, maxWords = 40,
   revisionTail = 3, contextSeconds = 120 } = {}) {
   if (typeof reconstruct !== 'function' || !Number.isInteger(minWords) || minWords < 1 ||
       !Number.isInteger(maxWords) || maxWords < minWords || maxWords > 2000 ||
@@ -52,50 +52,79 @@ function createBuffer({ reconstruct, participants, minWords = 15, maxWords = 60,
     // Never let revision context consume the entire new-word budget.
     while (keep < cards.length && covered - cards[keep].wordStart >= maxWords) keep++;
     const start = keep ? cards[keep - 1].wordEnd + 1 : base;
-    const batch = words.slice(start - base, start - base + maxWords);
+    let batch = words.slice(start - base, start - base + maxWords);
     const cutoff = batch[0][2] - contextSeconds;
     const context = cards.slice(0, keep).filter(c => words[c.wordEnd - base][3] >= cutoff)
       .map(c => ({ speaker: c.speaker, text: c.text }));
-    const input = { participants, context, words: structuredClone(batch) };
     const generation = revision;
     busy = true;
     lastAttempt = end;
     error = null;
-    const started = performance.now();
-    let reported;
-    metrics.attempts++;
     try {
-      const response = await reconstruct(input);
-      reported = response?.metrics;
-      const result = validateResult(input, response);
-      if (revision !== generation) { lastAttempt = -1; return false; }
-      // A pending suffix must not erase already visible contributions.
-      const next = result.pendingFromWord ?? batch.at(-1)[0] + 1;
-      if (next < covered) throw new Error('Reconstruction would remove existing coverage');
-      cards = cards.slice(0, keep).concat(result.contributions.map(c => ({
-        ...c, id: 'word-' + c.wordStart, protected: false, confirmed: false
-      })));
-      if (next > covered && next < end) lastAttempt = -1;
-      return next > covered;
-    } catch (err) {
-      error = err.message;
-      metrics.failures++;
-      return false;
-    } finally {
-      const elapsedMs = Math.round(performance.now() - started);
-      const inputTokens = Number.isSafeInteger(reported?.inputTokens) && reported.inputTokens >= 0 ? reported.inputTokens : null;
-      const outputTokens = Number.isSafeInteger(reported?.outputTokens) && reported.outputTokens >= 0 ? reported.outputTokens : null;
-      metrics.wallMs += elapsedMs;
-      if (inputTokens !== null && outputTokens !== null) {
-        metrics.inputTokens += inputTokens;
-        metrics.outputTokens += outputTokens;
-        metrics.tokenReports++;
+      // Only retry malformed model output, and only with a strictly smaller batch.
+      // Never trim away covered words when a revision overlaps an existing contribution.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const input = { participants, context, words: structuredClone(batch) };
+        const started = performance.now();
+        let reported, attemptError = null;
+        metrics.attempts++;
+        try {
+          const response = await reconstruct(input);
+          reported = response?.metrics;
+          const result = validateResult(input, response);
+          if (revision !== generation) { lastAttempt = -1; return false; }
+          const next = result.pendingFromWord ?? batch.at(-1)[0] + 1;
+          if (next < covered) throw new Error('Reconstruction would remove existing coverage');
+          cards = cards.slice(0, keep).concat(result.contributions.map(c => ({
+            ...c, id: 'word-' + c.wordStart, protected: false, confirmed: false
+          })));
+          if (next > covered && next < end) lastAttempt = -1;
+          error = null;
+          return next > covered;
+        } catch (err) {
+          reported ||= err.metrics;
+          attemptError = err.message;
+          metrics.failures++;
+          if (revision !== generation) { lastAttempt = -1; return false; }
+          const smaller = Math.max(covered - start + 1, 10, Math.floor(batch.length / 2));
+          if (err.code === 'invalid_reconstruction' && attempt < 2 && smaller < batch.length) {
+            batch = batch.slice(0, smaller);
+            continue;
+          }
+          error = err.message;
+          return false;
+        } finally {
+          const elapsedMs = Math.round(performance.now() - started);
+          const inputTokens = Number.isSafeInteger(reported?.inputTokens) && reported.inputTokens >= 0 ? reported.inputTokens : null;
+          const outputTokens = Number.isSafeInteger(reported?.outputTokens) && reported.outputTokens >= 0 ? reported.outputTokens : null;
+          metrics.wallMs += elapsedMs;
+          if (inputTokens !== null && outputTokens !== null) {
+            metrics.inputTokens += inputTokens;
+            metrics.outputTokens += outputTokens;
+            metrics.tokenReports++;
+          }
+          metrics.last = { elapsedMs, inputTokens, outputTokens, error: attemptError, wordCount: input.words.length };
+        }
       }
-      metrics.last = { elapsedMs, inputTokens, outputTokens, error, wordCount: batch.length };
-      busy = false;
-    }
+      return false;
+    } finally { busy = false; }
   }
-  return { append, process, review, snapshot };
+  function replaceCards(next) {
+    // All callers must preserve the covered source interval; never replace the raw words.
+    let index = base;
+    for (const card of next) {
+      if (card.wordStart !== index || !Number.isSafeInteger(card.wordEnd) || card.wordEnd < index ||
+          card.wordEnd >= base + words.length) throw new Error('Invalid reviewed coverage');
+      index = card.wordEnd + 1;
+    }
+    if (index !== (cards.length ? cards.at(-1).wordEnd + 1 : base))
+      throw new Error('Review changed covered source interval');
+    cards = structuredClone(next);
+    revision++;
+    lastAttempt = -1;
+  }
+
+  return { append, process, review, snapshot, replaceCards };
 }
 
 module.exports = { createBuffer };

@@ -27,6 +27,9 @@ test('accepts a pending suffix but rejects gaps and overlap', () => {
   assert.throws(() => validateResult(input, { contributions: [], pendingFromWord: null }));
 });
 
+const wireComplete = { ...complete, contributions: complete.contributions.map(c => ({
+  ...c, wordStart: c.wordStart - 10, wordEnd: c.wordEnd - 10 })) };
+
 test('requests structured output and reports metrics', async () => {
   const client = createReconstructor({ fetchImpl: async (url, options) => {
     assert.ok(url.endsWith('/api/chat'));
@@ -35,12 +38,16 @@ test('requests structured output and reports metrics', async () => {
     assert.equal(body.think, false);
     assert.equal(body.format.type, 'object');
     assert.deepEqual(body.options, { temperature: 0, num_ctx: 8192, num_predict: 1024 });
-    assert.deepEqual(JSON.parse(body.messages[1].content), input);
+    assert.deepEqual(JSON.parse(body.messages[1].content), { ...input,
+      words: input.words.map((w, i) => [i, ...w.slice(1)]) });
+    assert.equal(body.format.properties.contributions.items.properties.wordEnd.maximum, 1);
     return { ok: true, json: async () => ({
-      message: { content: JSON.stringify(complete) }, eval_count: 12
+      message: { content: JSON.stringify(wireComplete) }, eval_count: 12
     }) };
   } });
-  assert.equal((await client.reconstruct(input, { model: 'test' })).metrics.outputTokens, 12);
+  const response = await client.reconstruct(input, { model: 'test' });
+  assert.equal(response.metrics.outputTokens, 12);
+  assert.deepEqual(response.contributions, complete.contributions);
 });
 
 test('reports empty content when Ollama uses the output limit for thinking', async () => {
@@ -69,6 +76,6 @@ test('rejects concurrent calls and releases the lock after failure', async () =>
   release({ ok: false, status: 503 });
   await assert.rejects(first, /503/);
   const retry = client.reconstruct(input, { model: 'test' });
-  release({ ok: true, json: async () => ({ message: { content: JSON.stringify(complete) } }) });
+  release({ ok: true, json: async () => ({ message: { content: JSON.stringify(wireComplete) } }) });
   assert.equal((await retry).pendingFromWord, null);
 });

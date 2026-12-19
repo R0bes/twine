@@ -20,8 +20,12 @@ function promoteContribution(store, boardId, recordingId, contribution) {
       throw new Error('Card ID collision');
     return { id, created: false };
   }
-  const ord = store.query('items').reduce((max, { data }) =>
-    Number.isFinite(data.ord) ? Math.max(max, data.ord) : max, 0) + 1;
+  const ordered = store.query('items').map(({ data }) => data)
+    .filter(data => Number.isFinite(data.ord)).sort((a, b) => a.ord - b.ord);
+  const next = ordered.findIndex(data => data.source?.recordingId === recordingId &&
+    data.source.wordStart > contribution.wordStart);
+  const ord = next < 0 ? (ordered.at(-1)?.ord ?? 0) + 1 :
+    next === 0 ? ordered[0].ord - 1 : (ordered[next - 1].ord + ordered[next].ord) / 2;
   store.batch([[path, {
     type: 'card', bid: boardId, by: contribution.speaker, mode: 'flow',
     ord, role: '', title: '', text: contribution.text, ts: Date.now(),
@@ -31,4 +35,74 @@ function promoteContribution(store, boardId, recordingId, contribution) {
   return { id, created: true };
 }
 
-module.exports = { promoteContribution };
+const REVIEW_ACTIONS = new Set(['review', 'edit', 'split', 'merge', 'review-many']);
+const textOk = text => typeof text === 'string' && !!text.trim() && text.length <= 20000;
+
+// Edits may race with unrelated word arrival. A stale board revision is safe only when
+// the exact source interval, text and speaker being edited still match the user's view.
+function reviewContributions(state, store, boardId, body) {
+  if (!state || !REVIEW_ACTIONS.has(body.action)) return { status: 400, error: 'invalid_review' };
+  const cards = structuredClone(state.cards);
+  const current = body.revision === state.revision;
+  const matches = (card, expected) => !!card && !card.promoted &&
+    (expected ? ['wordStart', 'wordEnd', 'speaker', 'text'].every(k => card[k] === expected[k]) : current);
+  const conflict = () => ({ status: 409, error: 'stale_review' });
+  const invalid = () => ({ status: 400, error: 'invalid_review' });
+  const index = cards.findIndex(c => c.id === body.id);
+  const card = cards[index];
+  const promotions = [];
+  if (body.action === 'review-many') {
+    if (!Array.isArray(body.cards) || !body.cards.length || body.cards.length > 12 ||
+        new Set(body.cards.map(c => c?.id)).size !== body.cards.length) return invalid();
+    for (const patch of body.cards) {
+      const c = cards.find(c => c.id === patch?.id);
+      if (!matches(c, patch?.expected)) return conflict();
+      if (!['a', 'b'].includes(patch.speaker) || !textOk(patch.text)) return invalid();
+      Object.assign(c, { text: patch.text, speaker: patch.speaker, protected: true, confirmed: true });
+      promotions.push(c);
+    }
+  } else {
+    if (!matches(card, body.expected)) return conflict();
+    if (body.action === 'edit' || body.action === 'review') {
+      if (!textOk(body.text) || !['a', 'b', null].includes(body.speaker) ||
+          (body.action === 'review' && body.speaker === null)) return invalid();
+      Object.assign(card, { speaker: body.speaker, text: body.text, protected: true,
+        confirmed: body.action === 'review' });
+      if (body.action === 'review') promotions.push(card);
+    } else if (body.action === 'split') {
+      const cut = body.cut;
+      if (!Number.isSafeInteger(cut) || cut <= card.wordStart || cut > card.wordEnd ||
+          !textOk(body.leftText) || !textOk(body.rightText)) return invalid();
+      cards.splice(index, 1,
+        { ...card, wordEnd: cut - 1, text: body.leftText, protected: true, confirmed: false },
+        { id: 'word-' + cut, wordStart: cut, wordEnd: card.wordEnd,
+          text: body.rightText, speaker: null, protected: true, confirmed: false });
+    } else {
+      const next = cards[index + 1];
+      if (!matches(next, body.nextExpected) || next.wordStart !== card.wordEnd + 1) return conflict();
+      const text = card.text + ' ' + next.text;
+      if (!textOk(text)) return invalid();
+      cards.splice(index, 2, { ...card, wordEnd: next.wordEnd, text,
+        speaker: card.speaker === next.speaker ? card.speaker : null, protected: true, confirmed: false });
+    }
+  }
+  for (const c of promotions.sort((a, b) => a.wordStart - b.wordStart))
+    c.promoted = promoteContribution(store, boardId, state.id, c).id;
+  state.cards = cards;
+  state.revision++;
+  return { status: 200 };
+}
+
+function transcriptionView(state, { busy = false, recording = false } = {}) {
+  if (!state) return { status: 200, state: null };
+  const covered = state.cards.length ? state.cards.at(-1).wordEnd + 1 : 0;
+  return { status: 200, state: {
+    id: state.id, cards: state.cards.map(c => c.promoted ? c : { ...c,
+      sourceWords: state.words.slice(c.wordStart, c.wordEnd + 1).map(w => w[1]) }),
+    total: state.words.length, covered, raw: state.words.slice(covered, covered + 45).map(w => w[1]).join(' '),
+    error: state.error, busy, recording, revision: state.revision, metrics: state.metrics,
+    experiment: state.experiment
+  } };
+}
+
+module.exports = { promoteContribution, reviewContributions, transcriptionView, REVIEW_ACTIONS };

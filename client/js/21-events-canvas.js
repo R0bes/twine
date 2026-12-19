@@ -16,7 +16,7 @@ let bzTmp = null,
 vp.addEventListener('contextmenu', e => e.preventDefault());
 vp.addEventListener('pointerdown', e => {
   // the logo is the (deliberately quiet) link to the start page: don't capture the pointer for panning
-  if (e.target.closest('#head')) return;
+  if (e.target.closest('#head,#transcription-card')) return;
   down = true;
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   $('#pop').hidden = true;
@@ -662,6 +662,7 @@ function targetId(el, forLink) {
             : null;
 }
 world.addEventListener('click', e => {
+  if (e.target.closest('#transcription-card')) return;
   if (moved) return;
   {
     const ck = e.target.closest('.ck');

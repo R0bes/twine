@@ -87,10 +87,9 @@ async function api(req, res, url, body) {
     if (result?.fd !== undefined) return sendClip(req, res, result);
     out = result || { status: 404, error: 'audio_not_found' };
   }
-  else if (what === 'boards' && sub === 'transcription' && m === 'POST' && sessions.has(id))
-    out = { status: 409, error: 'recording_active' };
   else if (what === 'boards' && sub === 'transcription' && !iid && ['GET', 'POST'].includes(m))
-    out = await boards.buddy(id, token, (file, store) => transcription(file, store, id, m, body));
+    out = await boards.buddy(id, token, (file, store) =>
+      sessions.has(id) ? sessions.get(id).access(store, m, body) : transcription(file, store, id, m, body));
   else if (what === 'boards' && sub === 'buddy' && !iid && m === 'GET')
     out = boards.buddy(id, token, (file, store, b) => b.status(file));
   else if (what === 'boards' && sub === 'buddy' && iid === 'export' && m === 'GET')
