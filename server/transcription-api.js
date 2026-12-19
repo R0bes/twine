@@ -50,7 +50,7 @@ function transcription(file, store, boardId, method, body) {
     try {
       const start = state.cards.length ? state.cards.at(-1).wordEnd + 1 : 0;
       const batch = state.words.slice(start, start + 60);
-      if (!batch.length) return response();
+      if (!batch.length) { active.delete(file); return response(); }
       const people = store.get('meta/people') || {};
       const buffer = createBuffer({
         participants: { a: people.a?.n || 'A', b: people.b?.n || 'B' },
@@ -66,6 +66,7 @@ function transcription(file, store, boardId, method, body) {
       state.error = snapshot.error || (!snapshot.cards.length ? 'No completed contribution' : null);
       state.revision++;
       save(state);
+      active.delete(file);
       return response();
     } finally { active.delete(file); }
   })();
