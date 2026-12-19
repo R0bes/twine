@@ -430,9 +430,17 @@ test('browser', { skip }, async t => {
     assert.equal(await frame.$eval('#now-card .tc-partial', e => e.textContent.trim()), 'Next draft');
     await assertRawFinished(page, frame, index, 'file');
     // Reload from persisted raw data, not the capture object's transient text.
-    await frame.evaluate(() => location.reload());
-    await frame.waitForFunction(() => tr?.loaded && tr.state?.transcript === 'First Second');
-    assert.equal(await frame.$eval('#now-card .tc-final', e => e.textContent), 'First Second');
+    // Twine's parent shell owns the board iframe. Reload the actual user-facing page.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const reopened = await boardOf(page);
+    try {
+      await reopened.waitForFunction(() => tr?.loaded && tr.state?.transcript === 'First Second', { timeout: 15000 });
+    } catch (error) {
+      throw new Error('Reopening the board failed: ' + JSON.stringify(await reopened.evaluate(() => ({
+        cur, me, loaded: tr?.loaded, total: tr?.state?.total, recording: tr?.state?.recording
+      }))) + '; page errors: ' + page.errors.join(', '), { cause: error });
+    }
+    assert.equal(await reopened.$eval('#now-card .tc-final', e => e.textContent), 'First Second');
   });
   await t.test('a dropped audio file uses the same raw streaming path', async () => {
     const { page, frame } = await rawBoard('Drop');
