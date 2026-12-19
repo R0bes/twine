@@ -126,7 +126,7 @@ document.addEventListener('click', e => {
 
 // Decode a browser-supported audio file to mono PCM16, preserving its actual sample rate.
 // A small fixed-rate replay is deliberately faster than real time without flooding the ASR.
-const FILE_SAMPLE_RATE = 16000, FILE_SPEED = 2, AUDIO_QUOTA = 512 * 1024 * 1024;
+const FILE_SAMPLE_RATE = 16000, AUDIO_QUOTA = 512 * 1024 * 1024;
 const trWait = ms => new Promise(resolve => setTimeout(resolve, ms));
 function filePcmChunk(decoded, start, end) {
   const chunk = new ArrayBuffer((end - start) * 2), view = new DataView(chunk);
@@ -231,7 +231,8 @@ async function startRawTranscription(file = null) {
       socket.send(filePcmChunk(decoded, start, end));
       capture.status = 'Audio übertragen: ' + Math.floor(end / decoded.length * 100) + ' %';
       update();
-      if (end < decoded.length) await trWait((end - start) / decoded.sampleRate * 1000 / FILE_SPEED);
+      // Pace uploads like microphone audio so Audiopsy can process frames as they arrive.
+      if (end < decoded.length) await trWait((end - start) / decoded.sampleRate * 1000);
     }
     if (!stopped && !cleaned) sendEnd();
   }
