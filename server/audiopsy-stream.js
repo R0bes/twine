@@ -2,6 +2,17 @@
 const WebSocket = require('ws');
 const { EventEmitter } = require('node:events');
 
+function audiopsyWords(source, index, offset = 0) {
+  return source.map((w, i) => {
+    if (typeof w.word !== 'string' || !Number.isFinite(w.start) ||
+        !Number.isFinite(w.end) || w.start < 0 || w.end < w.start ||
+        !(w.probability == null || (Number.isFinite(w.probability) &&
+          w.probability >= 0 && w.probability <= 1)))
+      throw new Error('Invalid final word');
+    return [index + i, w.word, offset + w.start, offset + w.end, w.probability ?? null];
+  });
+}
+
 function openAudiopsy({ url = process.env.AUDIOPSY_URL || 'http://127.0.0.1:9500',
   token = process.env.AUDIOPSY_API_TOKEN?.trim(),
   model = process.env.AUDIOPSY_MODEL,
@@ -47,14 +58,7 @@ function openAudiopsy({ url = process.env.AUDIOPSY_URL || 'http://127.0.0.1:9500
         events.emit('partial', String(event.text || ''));
       } else if (event.type === 'final') {
         if (!ready || !Array.isArray(event.words)) throw new Error('Invalid final event');
-        const words = event.words.map((w, i) => {
-          if (typeof w.word !== 'string' || !Number.isFinite(w.start) ||
-              !Number.isFinite(w.end) || w.start < 0 || w.end < w.start ||
-              !(w.probability == null || (Number.isFinite(w.probability) &&
-                w.probability >= 0 && w.probability <= 1)))
-            throw new Error('Invalid final word');
-          return [index + i, w.word, w.start, w.end, w.probability ?? null];
-        });
+        const words = audiopsyWords(event.words, index);
         index += words.length;
         events.emit('final', { type: 'final', words });
       } else if (event.type === 'session_ended') {
@@ -85,4 +89,4 @@ function openAudiopsy({ url = process.env.AUDIOPSY_URL || 'http://127.0.0.1:9500
     socket.send(JSON.stringify({ type: 'end' }));
   }, abort() { fail('Recording aborted'); } };
 }
-module.exports = { openAudiopsy };
+module.exports = { openAudiopsy, audiopsyWords };

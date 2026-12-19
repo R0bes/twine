@@ -1,5 +1,5 @@
-/* One raw transcription view inside the existing Now Card. Both sources use the
-   authenticated recording websocket; no speaker reconstruction is requested. */
+/* Raw transcription inside the Now Card. Twine forwards microphone audio as a
+   live stream and submits file segments as separate Audiopsy requests. */
 let tr = null;
 let trPoll = null;
 const trPath = v => 'boards/' + encodeURIComponent(v.board) + '/transcription';
@@ -124,10 +124,29 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-tr-action="stop"]')) tr?.capture?.stop();
 });
 
-// Decode a browser-supported audio file to mono PCM16, preserving its actual sample rate.
-// A small fixed-rate replay is deliberately faster than real time without flooding the ASR.
-const FILE_SAMPLE_RATE = 16000, AUDIO_QUOTA = 512 * 1024 * 1024;
+const FILE_SAMPLE_RATE = 16000, FILE_SEGMENT_SECONDS = 300, AUDIO_QUOTA = 512 * 1024 * 1024;
 const trWait = ms => new Promise(resolve => setTimeout(resolve, ms));
+function fileSegmentEnd(decoded, start) {
+  const rate = decoded.sampleRate;
+  const limit = start + rate * FILE_SEGMENT_SECONDS;
+  if (limit >= decoded.length) return decoded.length;
+  const windowSize = Math.round(rate / 10);
+  const stride = Math.max(1, Math.round(rate / 1000));
+  const channels = Array.from({ length: decoded.numberOfChannels }, (_, i) => decoded.getChannelData(i));
+  // Look back up to five seconds for a quiet 100 ms window and cut in its middle.
+  for (let end = limit; end > limit - 5 * rate; end -= windowSize) {
+    let energy = 0, count = 0;
+    for (let i = end - windowSize; i < end; i += stride) {
+      for (const channel of channels) {
+        energy += channel[i] ** 2;
+        count++;
+      }
+    }
+    if (energy / count < 0.015 ** 2) return end - Math.floor(windowSize / 2);
+  }
+  return limit;
+}
+
 function filePcmChunk(decoded, start, end) {
   const chunk = new ArrayBuffer((end - start) * 2), view = new DataView(chunk);
   const channels = Array.from({ length: decoded.numberOfChannels }, (_, i) => decoded.getChannelData(i));
@@ -159,6 +178,7 @@ async function startRawTranscription(file = null) {
   if (document.activeElement === $('#comp')) document.activeElement.blur();
   paintTranscription();
   let context, decoded, media, node, source, socket, wake, timer, stopped = false, cleaned = false, ready = false, endSent = false;
+  let fileOffset = 0;
   const update = () => { if (tr === v) paintTranscription(); };
   async function releaseAudio() {
     media?.getTracks().forEach(track => track.stop());
@@ -201,7 +221,7 @@ async function startRawTranscription(file = null) {
     void releaseAudio();
     if (ready && socket?.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify({ type: 'end' }));
-      timer = setTimeout(() => fail('Abschluss nicht bestätigt. Bitte Transkription prüfen.'), 240000);
+      timer = setTimeout(() => fail('Abschluss nicht bestätigt. Bitte Transkription prüfen.'), file ? 250000 : 240000);
     } else fail('Verbindung unterbrochen.');
   }
   capture.stop = () => {
@@ -216,10 +236,14 @@ async function startRawTranscription(file = null) {
     node.port.postMessage('stop');
     timer = setTimeout(() => fail('Audioabschluss nicht bestätigt.'), 3000);
   };
-  async function streamFile() {
-    const step = Math.round(decoded.sampleRate / 4);
-    for (let start = 0; start < decoded.length && !stopped && !cleaned; start += step) {
-      // Bound the client websocket queue; the adapter independently bounds its upstream queue.
+  async function uploadFileSegment() {
+    if (stopped || cleaned) return;
+    if (fileOffset === decoded.length) { sendEnd(); return; }
+    const segmentEnd = fileSegmentEnd(decoded, fileOffset);
+    const step = 64 * 1024;
+    capture.status = 'Audioabschnitt wird übertragen …';
+    update();
+    while (fileOffset < segmentEnd) {
       const deadline = Date.now() + 15000;
       while (socket.bufferedAmount > 128 * 1024 && !stopped && !cleaned) {
         if (Date.now() > deadline) throw new Error('Audioverbindung überlastet.');
@@ -227,14 +251,14 @@ async function startRawTranscription(file = null) {
       }
       if (stopped || cleaned) return;
       if (socket.readyState !== WebSocket.OPEN) throw new Error('Audioverbindung unterbrochen.');
-      const end = Math.min(start + step, decoded.length);
-      socket.send(filePcmChunk(decoded, start, end));
-      capture.status = 'Audio übertragen: ' + Math.floor(end / decoded.length * 100) + ' %';
-      update();
-      // Pace uploads like microphone audio so Audiopsy can process frames as they arrive.
-      if (end < decoded.length) await trWait((end - start) / decoded.sampleRate * 1000);
+      const end = Math.min(fileOffset + step, segmentEnd);
+      socket.send(filePcmChunk(decoded, fileOffset, end));
+      fileOffset = end;
     }
-    if (!stopped && !cleaned) sendEnd();
+    socket.send(JSON.stringify({ type: 'segment' }));
+    capture.status = 'Transkribiere bis ' + Math.floor(fileOffset / decoded.length * 100) + ' % …';
+    update();
+    timer = setTimeout(() => fail('Audioabschnitt konnte nicht rechtzeitig transkribiert werden.'), 250000);
   }
   try {
     if (file) {
@@ -272,7 +296,7 @@ async function startRawTranscription(file = null) {
         ready = true;
         clearTimeout(timer);
         if (file) {
-          void streamFile().catch(error => fail(error.message));
+          void uploadFileSegment().catch(error => fail(error.message));
         } else {
           source = context.createMediaStreamSource(media);
           node = new AudioWorkletNode(context, 'twine-pcm');
@@ -299,6 +323,9 @@ async function startRawTranscription(file = null) {
         }
         update();
         if (tr === v) void refreshTranscription(v);
+      } else if (event.type === 'segment' && file && !stopped) {
+        clearTimeout(timer);
+        void uploadFileSegment().catch(error => fail(error.message));
       } else if (event.type === 'partial') {
         capture.partial = event.text; update();
       } else if (event.type === 'final') {

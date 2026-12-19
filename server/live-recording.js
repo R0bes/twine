@@ -2,13 +2,15 @@
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { openAudiopsy } = require('./audiopsy-stream');
+const { openAudiopsyFile } = require('./audiopsy-file');
 const { createBuffer } = require('./transcription-buffer');
 const { active, client } = require('./transcription-api');
 const { reviewContributions, transcriptionView, REVIEW_ACTIONS } = require('./transcription-review');
 const { loadExperiment } = require('./experiment');
 const sessions = new Map();
 
-function attachRecording(ws, { file, boardId, authorized, participants, connect = openAudiopsy, reconstruct = (input, options) => client.reconstruct(input, options),
+function attachRecording(ws, { file, boardId, authorized, participants, connect = openAudiopsy,
+  connectFile = openAudiopsyFile, reconstruct = (input, options) => client.reconstruct(input, options),
   experiment }) {
   const send = data => { if (ws.readyState === 1) ws.send(JSON.stringify(data)); };
   if (sessions.size || active.has(file) || fs.existsSync(file) || fs.existsSync(file.replace(/\.json$/, '.pcm'))) {
@@ -108,7 +110,8 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
         // Raw transcription must work without Ollama or an experiment configuration.
         if (!rawOnly) settings = experiment || loadExperiment();
         buffer = createBuffer({ ...settings, participants, reconstruct: input => reconstruct(input, settings) });
-        stream = connect({ sampleRate: msg.sampleRate });
+        const connectSource = rawOnly && msg.source === 'file' ? connectFile : connect;
+        stream = connectSource({ sampleRate: msg.sampleRate });
         fd = fs.openSync(audio, 'wx', 0o600);
         state = { id: crypto.randomUUID(), words: [], cards: [], revision: 0,
           error: null, recording: true, sampleRate: msg.sampleRate, audioBytes: 0,
@@ -118,6 +121,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
         save();
         stream.events.on('ready', () => send({ type: 'ready' }));
         stream.events.on('partial', text => send({ type: 'partial', text }));
+        stream.events.on('segment', () => send({ type: 'segment' }));
         stream.events.on('final', event => {
           if (finished) return;
           buffer.append(event.words);
@@ -130,6 +134,8 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
         });
         stream.events.on('end', () => { void finish(); });
         stream.events.on('failure', error => { void finish(error); });
+      } else if (msg.type === 'segment' && stream?.segment && !ending) {
+        stream.segment();
       } else if (msg.type === 'end' && stream && !ending) {
         ending = true; stream.end();
       } else throw new Error('Invalid recording command');

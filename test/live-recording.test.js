@@ -35,7 +35,7 @@ function fixture(t, reconstruct = async input => ({
   const stream = { events, sendAudio() {}, end() { events.emit('end'); },
     abort() { events.emit('failure', 'Recording aborted'); } };
   const config = { file, boardId: dir, authorized: () => true,
-    participants: { a: 'A', b: 'B' }, connect: () => stream, reconstruct };
+    participants: { a: 'A', b: 'B' }, connect: () => stream, connectFile: () => stream, reconstruct };
   return { dir, file, audio, ws, events, config,
     start(extra = {}) { attachRecording(ws, config); ws.command('start', { sampleRate: 48000, ...extra }); events.emit('ready'); },
     read() { return JSON.parse(fs.readFileSync(file, 'utf8')); } };

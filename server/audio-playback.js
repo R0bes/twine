@@ -1,6 +1,23 @@
 'use strict';
 const fs = require('node:fs');
 
+function pcmWavHeader(rate, bytes) {
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(bytes + 36, 4);
+  header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(1, 22); // mono
+  header.writeUInt32LE(rate, 24);
+  header.writeUInt32LE(rate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(bytes, 40);
+  return header;
+}
+
 // A WAV view over the original mono PCM16 file. Word intervals are inclusive.
 function openClip(buddyFile, store, boardId, cardId) {
   if (!/^[A-Za-z0-9_-]+$/.test(cardId)) return null;
@@ -35,19 +52,7 @@ function openClip(buddyFile, store, boardId, cardId) {
     const end = Math.min(samples, Math.ceil((last + 0.5) * rate)) * 2;
     const bytes = end - start;
     if (bytes <= 0 || bytes > 0xffffffff - 36) return null;
-    const header = Buffer.alloc(44);
-    header.write('RIFF', 0);
-    header.writeUInt32LE(bytes + 36, 4);
-    header.write('WAVEfmt ', 8);
-    header.writeUInt32LE(16, 16);
-    header.writeUInt16LE(1, 20); // PCM
-    header.writeUInt16LE(1, 22); // mono
-    header.writeUInt32LE(rate, 24);
-    header.writeUInt32LE(rate * 2, 28);
-    header.writeUInt16LE(2, 32);
-    header.writeUInt16LE(16, 34);
-    header.write('data', 36);
-    header.writeUInt32LE(bytes, 40);
+    const header = pcmWavHeader(rate, bytes);
     const clip = { fd, header, start, bytes };
     fd = undefined; // ownership passes to the HTTP response
     return clip;
@@ -104,4 +109,4 @@ function sendClip(req, res, clip) {
   stream.pipe(res);
 }
 
-module.exports = { openClip, sendClip };
+module.exports = { openClip, sendClip, pcmWavHeader };

@@ -37,8 +37,33 @@ test('browser', { skip }, async t => {
     res.writeHead(500).end('Ollama must not be used by raw transcription');
   });
   await new Promise(resolve => model.listen(0, '127.0.0.1', resolve));
-  const audiopsy = new WebSocketServer({ port: 0, host: '127.0.0.1' });
-  await new Promise(resolve => audiopsy.on('listening', resolve));
+  const files = [];
+  let fileRequests = 0;
+  const audiopsyHttp = http.createServer(async (req, res) => {
+    assert.equal(req.method, 'POST');
+    assert.equal(req.url, '/v1/audio/transcriptions');
+    assert.equal(req.headers.authorization, 'Bearer test-token');
+    const form = await new Request('http://localhost', {
+      method: 'POST', headers: req.headers, body: req, duplex: 'half'
+    }).formData();
+    assert.equal(form.get('response_format'), 'verbose_json');
+    assert.equal(form.get('timestamp_granularities[]'), 'word');
+    const wav = Buffer.from(await form.get('file').arrayBuffer());
+    assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(wav.readUInt32LE(24), 16000);
+    if (++fileRequests === 1) {
+      res.writeHead(503).end();
+      return;
+    }
+    files.push(wav.subarray(44));
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ words: [
+      { word: 'First', start: 0, end: 0.1, probability: 1 },
+      { word: 'Second', start: 0.1, end: 0.2, probability: 1 }
+    ] }));
+  });
+  const audiopsy = new WebSocketServer({ server: audiopsyHttp, path: '/ws/stream' });
+  await new Promise(resolve => audiopsyHttp.listen(0, '127.0.0.1', resolve));
   const streams = [];
   audiopsy.on('connection', (socket, request) => {
     assert.equal(request.headers.authorization, 'Bearer test-token');
@@ -68,7 +93,7 @@ test('browser', { skip }, async t => {
     });
   });
   const srv = await startServer({ OLLAMA_URL: 'http://127.0.0.1:' + model.address().port,
-    AUDIOPSY_URL: 'http://127.0.0.1:' + audiopsy.address().port,
+    AUDIOPSY_URL: 'http://127.0.0.1:' + audiopsyHttp.address().port,
     AUDIOPSY_API_TOKEN: 'test-token',
     TWINE_EXPERIMENT_FILE: '', OLLAMA_PROMPT_FILE: '' });
   let browser;
@@ -79,6 +104,8 @@ test('browser', { skip }, async t => {
       await new Promise(resolve => model.close(resolve));
       for (const socket of audiopsy.clients) socket.terminate();
       await new Promise(resolve => audiopsy.close(resolve));
+      audiopsyHttp.closeAllConnections();
+      await new Promise(resolve => audiopsyHttp.close(resolve));
     }
   });
   browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox',
@@ -412,25 +439,26 @@ test('browser', { skip }, async t => {
     assert.equal(saved.recording, false);
     assert.equal(saved.cards.length, 0);
     assert.equal(saved.words.length, 2);
-    assert.ok(streams[streamIndex].ended);
-    assert.deepEqual(fs.readFileSync(base + '.pcm'), Buffer.concat(streams[streamIndex].chunks));
     if (source === 'file') {
+      assert.equal(streams.length, 0);
+      assert.deepEqual(fs.readFileSync(base + '.pcm'), files[streamIndex]);
       assert.equal(saved.sampleRate, 16000);
       assert.equal(saved.audioBytes, frames * 2);
       assert.equal(saved.fileName, 'speech.wav');
+    } else {
+      assert.ok(streams[streamIndex].ended);
+      assert.deepEqual(fs.readFileSync(base + '.pcm'), Buffer.concat(streams[streamIndex].chunks));
     }
     assert.equal(modelCalls, 0);
     assert.deepStrictEqual(page.errors, []);
   }
-  await t.test('audio file picker turns Now Card into a continuous raw transcription', async () => {
+  await t.test('audio file picker submits WAV to Audiopsy and persists the raw transcription', async () => {
     const { page, frame } = await rawBoard('File');
-    const index = streams.length;
+    const index = files.length;
     const [chooser] = await Promise.all([page.waitForFileChooser(), frame.click('#now-card [data-act="audiofile"]')]);
     await chooser.accept([fixture]);
-    await frame.waitForFunction(() => tr.capture?.text === 'First' && tr.capture?.partial === 'Next draft');
-    assert.equal(await frame.$eval('#now-card .tc-final', e => e.textContent), 'First');
-    assert.equal(await frame.$eval('#now-card .tc-partial', e => e.textContent.trim()), 'Next draft');
     await assertRawFinished(page, frame, index, 'file');
+    assert.equal(fileRequests, 2, 'only the failed file segment was retried');
     // Reload from persisted raw data, not the capture object's transient text.
     // Twine's parent shell owns the board iframe. Reload the actual user-facing page.
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -444,9 +472,9 @@ test('browser', { skip }, async t => {
     }
     assert.equal(await reopened.$eval('#now-card .tc-final', e => e.textContent), 'First Second');
   });
-  await t.test('a dropped audio file uses the same raw streaming path', async () => {
+  await t.test('a dropped audio file uses the same Audiopsy file endpoint', async () => {
     const { page, frame } = await rawBoard('Drop');
-    const index = streams.length;
+    const index = files.length;
     await frame.$eval('#now-card', (el, bytes) => {
       const dt = new DataTransfer();
       dt.items.add(new File([new Uint8Array(bytes)], 'speech.wav', { type: 'audio/wav' }));
