@@ -6,6 +6,7 @@ const { createBuffer } = require('./transcription-buffer');
 const { createReconstructor } = require('./reconstruction');
 const { reviewContributions, transcriptionView, REVIEW_ACTIONS } = require('./transcription-review');
 const { loadExperiment } = require('./experiment');
+const { ensureTranscriptionSection, changeRawStatements } = require('./transcription-section');
 const active = new Set();
 const client = createReconstructor();
 
@@ -18,7 +19,16 @@ function transcription(file, store, boardId, method, body, reconstruct = (input,
   };
   let state = read();
   const response = () => transcriptionView(state, { busy: active.has(file) });
-  if (method === 'GET') return response();
+  if (method === 'GET') {
+    ensureTranscriptionSection(state, store, boardId);
+    return response();
+  }
+  if (body.action === 'split-raw' || body.action === 'merge-raw') {
+    const result = changeRawStatements(state, body);
+    if (result.status !== 200) return result;
+    save(state);
+    return response();
+  }
   if (REVIEW_ACTIONS.has(body.action)) {
     const result = reviewContributions(state, store, boardId, body);
     if (result.status !== 200) return result;

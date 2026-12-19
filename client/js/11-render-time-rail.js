@@ -76,15 +76,16 @@ function renderRail() {
   const s = view.s,
     fs = (11.5 / s).toFixed(2),
     top = 40,
-    nr = wrect(now),
+    nr = wrect(now.closest('.secw') || now),
     section = now.classList.contains('transcribing'),
     nowY = nr.y + (section ? 22 : nr.h / 2),
     endY = section ? nr.y + nr.h - 14 : nowY,
+    railEndY = section ? wrect(flow).y + wrect(flow).h : endY,
     nowTs = Date.now();
   const b = boards.find(x => x.id === cur);
   const anchors = [],
     anchorLbl = [];
-  let h = `<i class="ln" style="top:${top - 40}px;height:${Math.max(0, endY - top + 68)}px;-webkit-mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 22px),transparent);mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 22px),transparent)"></i>`;
+  let h = `<i class="ln" style="top:${top - 40}px;height:${Math.max(0, railEndY - top + 68)}px;-webkit-mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 22px),transparent);mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 22px),transparent)"></i>`;
   let slot = null;
   flow.querySelectorAll('.it').forEach(el => {
     const it = items.get(el.dataset.id);
@@ -138,8 +139,8 @@ function renderRail() {
         html: `<span class="tl ${it.role === 'zeitpunkt' ? 'm' : sec ? 'a' : 'c'}${t.approx || t.auto ? ' ap' : ''}${bad}${dg}" style="top:${y}px;font-size:${fs}px">${t.approx && !t.auto ? '~' : ''}${hm(new Date(t.ts))}</span>`
       });
   });
-  if (railPrev) anchors.sort((a, b) => a.y - b.y);
   anchors.push({ y: nowY, ts: nowTs, now: true });
+  if (railPrev || section) anchors.sort((a, b) => a.y - b.y);
   railAnchors = anchors;
   railTop = top;
   const labels = [],

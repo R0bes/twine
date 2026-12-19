@@ -205,6 +205,8 @@ class Boards {
       });
       for (const { id, ...o } of items) {
         o.bid = out.id;
+        // A board export does not include the recording sidecar.
+        delete o.transcription;
         if (o.on) o.on = remap(o.on);
         for (const k of ['src', 'dst']) if (o[k] && typeof o[k] === 'object') o[k] = { id: remap(o[k].id) };
         store.write('set', 'items/' + map.get(id), o);

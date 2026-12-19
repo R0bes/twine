@@ -10,7 +10,7 @@ function syncTranscriptionCard() {
   if (tr?.board !== cur) {
     tr?.capture?.stop();
     if (trPoll) clearInterval(trPoll);
-    const v = tr = { board: cur, state: null, capture: null, loaded: false, fetching: false, notice: '', last: null };
+    const v = tr = { board: cur, state: null, capture: null, loaded: false, fetching: false, notice: '', last: null, splitStart: null };
     void refreshTranscription(v);
     trPoll = setInterval(() => {
       if (tr === v && cur === v.board) void refreshTranscription(v);
@@ -46,15 +46,13 @@ function renderTranscriptionCard() {
   if (!host.firstElementChild) host.innerHTML = `<header class="tc-header">
     <div class="tc-heading"><span class="tc-source-icon"></span><b class="tc-title"></b><span class="tc-filename"></span></div>
     <div class="tc-controls"><span class="tc-state"></span><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
-    </header><article class="tc-content" tabindex="0" aria-label="Rohtranskript">
-      <div class="tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div>
-    </article>
+    </header><div class="tc-statements"></div>
     <div class="tc-notice" role="status" hidden></div>`;
   const source = c?.source || s?.source;
   const isLive = source === 'microphone';
   const recording = !!c || !!s?.recording;
-  const content = host.querySelector('.tc-content');
-  const follow = content.scrollHeight - content.clientHeight - content.scrollTop < 35;
+  const statements = host.querySelector('.tc-statements');
+  const drafts = !c && !recording && s?.statements?.length ? s.statements : null;
   const savedText = s?.transcript || '';
   const text = c && c.count >= (s?.total || 0) ? c.text : savedText;
   const partial = c?.partial || '';
@@ -74,14 +72,36 @@ function renderTranscriptionCard() {
   const stop = host.querySelector('.tc-stop');
   stop.hidden = !c;
   stop.disabled = !!c?.stopping;
-  const finalEl = host.querySelector('.tc-final'), partialEl = host.querySelector('.tc-partial');
-  const finalText = text || (!partial && recording ? 'Warte auf transkribierten Text …' : '');
-  const textChanged = finalEl.textContent !== finalText || partialEl.textContent !== (partial ? (text ? ' ' : '') + partial : '');
+  const key = drafts ? s.id + ':' + s.revision + ':' + tr.splitStart : 'live';
+  let textChanged = statements.dataset.view !== key;
   if (textChanged) {
-    finalEl.textContent = finalText;
-    finalEl.classList.toggle('tc-placeholder', !text);
-    partialEl.textContent = partial ? (text ? ' ' : '') + partial : '';
-    if (follow) content.scrollTop = content.scrollHeight;
+    statements.dataset.view = key;
+    statements.innerHTML = drafts ? drafts.map(({ start, end, text }, i) => {
+      const splitting = start === tr.splitStart;
+      return `<article class="tc-content" tabindex="0" aria-label="Rohtranskript" data-tr-start="${start}">
+        ${splitting ? `<textarea readonly aria-label="Trennstelle im Text wählen">${esc(text)}</textarea>`
+          : `<div class="tc-text"><span class="tc-final">${esc(text)}</span><span class="tc-partial"></span></div>`}
+        <div class="tc-draft-actions">${splitting
+          ? '<button data-tr-action="apply-split">Hier teilen</button><button data-tr-action="cancel-split">Abbrechen</button>'
+          : `${end > start + 1 ? '<button data-tr-action="split">Teilen</button>' : ''}
+             ${i + 1 < drafts.length ? '<button data-tr-action="merge">Mit nächster Karte zusammenführen</button>' : ''}`}
+        </div></article>`;
+    }).join('') : `<article class="tc-content" tabindex="0" aria-label="Rohtranskript">
+      <div class="tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div></article>`;
+  }
+  if (!drafts) {
+    const content = statements.firstElementChild;
+    const follow = content.scrollHeight - content.clientHeight - content.scrollTop < 35;
+    const finalEl = content.querySelector('.tc-final'), partialEl = content.querySelector('.tc-partial');
+    const finalText = text || (!partial && recording ? 'Warte auf transkribierten Text …' : '');
+    const partialText = partial ? (text ? ' ' : '') + partial : '';
+    if (finalEl.textContent !== finalText || partialEl.textContent !== partialText) {
+      finalEl.textContent = finalText;
+      finalEl.classList.toggle('tc-placeholder', !text);
+      partialEl.textContent = partialText;
+      if (follow) content.scrollTop = content.scrollHeight;
+      textChanged = true;
+    }
   }
   const notice = host.querySelector('.tc-notice');
   const noticeText = tr.notice || (s?.mode === 'raw' ? s.error || '' : '');
@@ -127,8 +147,64 @@ for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) document.addE
   }
 });
 document.addEventListener('click', e => {
-  if (e.target.closest('[data-tr-action="stop"]')) tr?.capture?.stop();
+  const button = e.target.closest('[data-tr-action]');
+  if (!button) return;
+  if (button.dataset.trAction === 'stop') tr?.capture?.stop();
+  else void editTranscriptionDraft(button);
 });
+
+async function editTranscriptionDraft(button) {
+  const v = tr, state = v?.state;
+  if (!state?.statements || v.editing) return;
+  const card = button.closest('[data-tr-start]');
+  const start = Number(card.dataset.trStart);
+  const statement = state.statements.find(item => item.start === start);
+  if (!statement) return;
+  const action = button.dataset.trAction;
+  if (action === 'split' || action === 'cancel-split') {
+    v.splitStart = action === 'split' ? start : null;
+    paintTranscription();
+    const target = $('#transcription-card [data-tr-start="' + start + '"]');
+    if (action === 'split') {
+      const text = target.querySelector('textarea');
+      const offset = statement.offsets[Math.floor(statement.offsets.length / 2)];
+      text.focus();
+      text.setSelectionRange(offset, offset);
+    } else target.querySelector('[data-tr-action="split"]')?.focus();
+    return;
+  }
+  let cut = statement.end;
+  if (action === 'apply-split') {
+    const caret = card.querySelector('textarea').selectionStart;
+    const offsets = statement.offsets;
+    if (!caret || caret >= statement.text.length)
+      return toast('Setze den Cursor zwischen zwei Wörter.', 3000, true);
+    let nearest = 1;
+    for (let i = 2; i < offsets.length; i++)
+      if (Math.abs(offsets[i] - caret) < Math.abs(offsets[nearest] - caret)) nearest = i;
+    cut = start + nearest;
+  }
+  v.editing = true;
+  button.disabled = true;
+  try {
+    const result = await api('POST', trPath(v), {
+      action: action === 'merge' ? 'merge-raw' : 'split-raw', cut, revision: state.revision
+    });
+    if (tr !== v) return;
+    if (!v.state || result.state.revision >= v.state.revision) v.state = result.state;
+    v.splitStart = null;
+    paintTranscription();
+    $('#transcription-card [data-tr-start="' + start + '"]')?.focus();
+  } catch {
+    if (tr === v) {
+      toast('Änderung konnte nicht gespeichert werden. Bitte erneut versuchen.', 3000, true);
+      void refreshTranscription(v);
+    }
+  } finally {
+    v.editing = false;
+    button.disabled = false;
+  }
+}
 
 const FILE_SAMPLE_RATE = 16000, FILE_SEGMENT_SECONDS = 300, AUDIO_QUOTA = 512 * 1024 * 1024;
 const trWait = ms => new Promise(resolve => setTimeout(resolve, ms));

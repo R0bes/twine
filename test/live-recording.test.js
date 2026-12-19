@@ -194,7 +194,8 @@ for (const source of ['microphone', 'file']) test(`raw ${source} transcription s
   f.ws.emit('message', original, true);
   f.events.emit('partial', 'Draft');
   f.events.emit('final', { type: 'final', words: [[0, 'First', 0, 0.1, 0.9]] });
-  const state = sessions.get(f.dir).access(null, 'GET', {}).state;
+  const store = new (require('../server/store').Store)(path.join(f.dir, 'board.json'));
+  const state = sessions.get(f.dir).access(store, 'GET', {}).state;
   assert.equal(state.transcript, 'First');
   assert.equal(state.recording, true);
   assert.equal(state.source, source);

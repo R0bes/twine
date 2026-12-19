@@ -7,6 +7,7 @@ const { createBuffer } = require('./transcription-buffer');
 const { active, client } = require('./transcription-api');
 const { reviewContributions, transcriptionView, REVIEW_ACTIONS } = require('./transcription-review');
 const { loadExperiment } = require('./experiment');
+const { ensureTranscriptionSection } = require('./transcription-section');
 const sessions = new Map();
 
 function attachRecording(ws, { file, boardId, authorized, participants, connect = openAudiopsy,
@@ -26,7 +27,10 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
   let processTimer;
   sessions.set(boardId, {
     access(store, method, body) {
-      if (method === 'GET') return transcriptionView(state, { busy: !!processing, recording: true });
+      if (method === 'GET') {
+        ensureTranscriptionSection(state, store, boardId);
+        return transcriptionView(state, { busy: !!processing, recording: true });
+      }
       if (!state || rawOnly || !REVIEW_ACTIONS.has(body.action)) return { status: 409, error: 'recording_active' };
       const result = reviewContributions(state, store, boardId, body);
       if (result.status !== 200) return result;

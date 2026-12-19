@@ -503,6 +503,8 @@ function renderFlow() {
     open = null;
     return o;
   };
+  const spkP = me && spk && spk !== me ? spk : me;
+  const nowCard = `<div id="now-card" class="now${spkP !== me ? ' forother' : ''}" style="${me ? '--pc:' + pc(spkP) : ''}">${me ? `<button class="spkb" data-act="spkt" style="--pc:${pc(spkP)}" data-tip="${spkP === me ? 'Ich spreche' : 'Für ' + esc(pname(spkP)) + ' mitschreiben'}" aria-label="Sprecher:in wechseln, jetzt ${esc(pname(spkP))}"><i class="pdot"></i></button>` : ''}<textarea id="comp" data-key="comp" rows="1" placeholder="…" aria-label="Neue Karte jetzt" title="Enter: anlegen und Details öffnen · Strg+Enter: anlegen und weiterschreiben"${me ? '' : ' disabled'}></textarea>${me ? `<span class="recst"><i></i><i></i><i></i><i></i><i></i><b class="rect">0:00</b></span><button class="micb" data-act="audiofile" aria-label="Audiodatei öffnen" data-tip="Audiodatei öffnen">${ic('audiofile')}</button><button class="micb" data-act="mic" aria-label="Live-Transkription starten" data-tip="Live-Transkription starten">${ic('mic')}</button>` : ''}<section id="transcription-card" aria-label="Transkription" hidden></section></div>`;
   let lastTs = null;
   const airy = (() => {
     const seq = f.map(x => x.id),
@@ -545,9 +547,9 @@ function renderFlow() {
       const c = colorOf(it);
       if (!closed) h += insHTML(prev, o);
       h +=
-        `<div class="secw${sel === it.id ? ' sel' : ''}${c ? ' sb' : ''}${isObj(it.del) ? ' delreq' : ''}${me && !it.del && !accepted(it, me) && !fresh.has(it.id) ? ' todo' : ''}" data-sec="${esc(it.id)}" style="${c ? '--sb:' + c : ''}">` +
+        `<div class="secw${sel === it.id ? ' sel' : ''}${c ? ' sb' : ''}${isObj(it.del) ? ' delreq' : ''}${me && !it.transcription && !it.del && !accepted(it, me) && !fresh.has(it.id) ? ' todo' : ''}" data-sec="${esc(it.id)}" style="${c ? '--sb:' + c : ''}">` +
         handle(it.id, 'top') +
-        cardHTML(it);
+        (it.transcription ? nowCard : cardHTML(it));
       open = it;
     } else {
       if (!closed) h += insHTML(prev, o, open && open.id);
@@ -561,8 +563,7 @@ function renderFlow() {
   const last = f.length ? num(f[f.length - 1].ord) : null;
   if (open) closeSec(last, null);
   else h += insHTML(last, null);
-  const spkP = me && spk && spk !== me ? spk : me;
-  h += `<div id="now-card" class="now${spkP !== me ? ' forother' : ''}" style="${me ? '--pc:' + pc(spkP) : ''}">${me ? `<button class="spkb" data-act="spkt" style="--pc:${pc(spkP)}" data-tip="${spkP === me ? 'Ich spreche' : 'Für ' + esc(pname(spkP)) + ' mitschreiben'}" aria-label="Sprecher:in wechseln, jetzt ${esc(pname(spkP))}"><i class="pdot"></i></button>` : ''}<textarea id="comp" data-key="comp" rows="1" placeholder="…" aria-label="Neue Karte jetzt" title="Enter: anlegen und Details öffnen · Strg+Enter: anlegen und weiterschreiben"${me ? '' : ' disabled'}></textarea>${me ? `<span class="recst"><i></i><i></i><i></i><i></i><i></i><b class="rect">0:00</b></span><button class="micb" data-act="audiofile" aria-label="Audiodatei öffnen" data-tip="Audiodatei öffnen">${ic('audiofile')}</button><button class="micb" data-act="mic" aria-label="Live-Transkription starten" data-tip="Live-Transkription starten">${ic('mic')}</button>` : ''}<section id="transcription-card" aria-label="Transkription" hidden></section></div>`;
+  if (!f.some(it => it.transcription)) h += nowCard;
   morph($('#flow'), h);
   syncTranscriptionCard();
   morph($('#free'), freeItems().map(cardHTML).join(''));
@@ -603,6 +604,17 @@ function reconcile(target, fresh) {
 function morph(el, html) {
   const t = document.createElement('template');
   t.innerHTML = html;
+  // Move the existing recorder into its section when the board first receives it.
+  // This keeps the capture UI and its scroll position during the board update.
+  if (el.id === 'flow' && tr?.board === cur) {
+    const currentNow = el.querySelector('#now-card');
+    const nextSection = t.content.querySelector('.secw > #now-card')?.parentElement;
+    if (currentNow?.parentElement === el && nextSection) {
+      const shell = nextSection.cloneNode(false);
+      el.insertBefore(shell, currentNow);
+      shell.append(currentNow);
+    }
+  }
   reconcile(el, t.content);
 }
 function sectionOf(ord, skip) {

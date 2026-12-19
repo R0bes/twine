@@ -430,6 +430,8 @@ test('browser', { skip }, async t => {
     assert.equal(await frame.$eval('#now-card .tc-partial', e => e.textContent), '');
     assert.equal(await frame.$eval('#now-card', e => e.sameElement), true, 'the Now Card itself remains in place');
     assert.ok(await frame.$('#now-card.transcribing article[aria-label="Rohtranskript"]'));
+    await frame.waitForFunction(() => items.get(tr.state.id)?.role === 'abschnitt' &&
+      document.querySelector('#now-card').closest('.secw')?.dataset.sec === tr.state.id);
     assert.equal(await frame.$eval('#rail .tl.n', e => e.textContent), 'Jetzt');
     assert.ok(await frame.$('#rail .rcon.now-link'));
     assert.equal((await frame.$$('#rail .rd.m.rn')).length, 2, 'the Now range has a start and end marker');
@@ -463,6 +465,11 @@ test('browser', { skip }, async t => {
     await chooser.accept([fixture]);
     await assertRawFinished(page, frame, index, 'file');
     assert.equal(fileRequests, 2, 'only the failed file segment was retried');
+    await frame.click('[data-tr-action="split"]');
+    await frame.waitForSelector('.tc-content textarea');
+    await frame.click('[data-tr-action="apply-split"]');
+    await frame.waitForFunction(() => document.querySelectorAll('.tc-content[data-tr-start]').length === 2);
+    assert.deepEqual(await frame.$$eval('.tc-final', els => els.map(e => e.textContent)), ['First', 'Second']);
     // Reload from persisted raw data, not the capture object's transient text.
     // Twine's parent shell owns the board iframe. Reload the actual user-facing page.
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -474,7 +481,11 @@ test('browser', { skip }, async t => {
         cur, me, loaded: tr?.loaded, total: tr?.state?.total, recording: tr?.state?.recording
       }))) + '; page errors: ' + page.errors.join(', '), { cause: error });
     }
-    assert.equal(await reopened.$eval('#now-card .tc-final', e => e.textContent), 'First Second');
+    await reopened.waitForFunction(() => document.querySelectorAll('.tc-content[data-tr-start]').length === 2);
+    assert.deepEqual(await reopened.$$eval('.tc-final', els => els.map(e => e.textContent)), ['First', 'Second']);
+    await reopened.click('[data-tr-action="merge"]');
+    await reopened.waitForFunction(() => document.querySelector('.tc-final')?.textContent === 'First Second');
+    assert.deepEqual(await reopened.evaluate(() => tr.state.statements.map(s => s.text)), ['First Second']);
   });
   await t.test('a dropped audio file uses the same Audiopsy file endpoint', async () => {
     const { page, frame } = await rawBoard('Drop');
