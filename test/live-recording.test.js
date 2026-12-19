@@ -1,0 +1,108 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { EventEmitter, once } = require('node:events');
+const { attachRecording } = require('../server/live-recording');
+
+class Browser extends EventEmitter {
+  readyState = 1;
+  messages = [];
+  send(raw) { this.messages.push(JSON.parse(raw)); }
+  close(code) {
+    if (this.readyState !== 1) return;
+    this.readyState = 3;
+    this.code = code;
+    this.emit('close');
+  }
+  command(type, extra = {}) {
+    this.emit('message', Buffer.from(JSON.stringify({ type, ...extra })), false);
+  }
+}
+
+function fixture(t, reconstruct = async input => ({
+  contributions: [{ speaker: 'a', text: 'Hello', wordStart: input.words[0][0],
+    wordEnd: input.words.at(-1)[0] }], pendingFromWord: null
+})) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twine-live-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'recording.json');
+  const audio = path.join(dir, 'recording.pcm');
+  const ws = new Browser();
+  const events = new EventEmitter();
+  const stream = { events, sendAudio() {}, end() { events.emit('end'); },
+    abort() { events.emit('failure', 'Recording aborted'); } };
+  const config = { file, boardId: dir, authorized: () => true,
+    participants: { a: 'A', b: 'B' }, connect: () => stream, reconstruct };
+  return { dir, file, audio, ws, events, config,
+    start() { attachRecording(ws, config); ws.command('start', { sampleRate: 48000 }); events.emit('ready'); },
+    read() { return JSON.parse(fs.readFileSync(file, 'utf8')); } };
+}
+
+test('F02 rejects a second board while recording', async t => {
+  const f = fixture(t);
+  f.start();
+  const other = new Browser();
+  attachRecording(other, { ...f.config, boardId: 'other', file: path.join(f.dir, 'other.json') });
+  assert.equal(other.code, 4009);
+  const closed = once(f.ws, 'close');
+  f.ws.command('end');
+  await closed;
+});
+
+test('F03 preserves existing PCM even without transcript', t => {
+  const f = fixture(t);
+  fs.writeFileSync(f.audio, 'original');
+  attachRecording(f.ws, f.config);
+  assert.equal(f.ws.code, 4009);
+  assert.equal(fs.readFileSync(f.audio, 'utf8'), 'original');
+});
+
+test('F04 persists all PCM and final words on stop', async t => {
+  const f = fixture(t);
+  f.start();
+  const chunks = [Buffer.from([1, 2, 3, 4]), Buffer.from([5, 6])];
+  for (const chunk of chunks) f.ws.emit('message', chunk, true);
+  f.events.emit('final', { type: 'final', words: [[0, 'Hello', 0, 1, 1]] });
+  const closed = once(f.ws, 'close');
+  f.ws.command('end');
+  await closed;
+  assert.deepEqual(fs.readFileSync(f.audio), Buffer.concat(chunks));
+  assert.equal(f.read().audioBytes, 6);
+  assert.equal(f.read().words.length, 1);
+  assert.equal(f.read().cards.length, 1);
+  assert.equal(f.read().recording, false);
+});
+
+test('F05 preserves raw words when reconstruction fails', async t => {
+  const f = fixture(t, async () => { throw new Error('model unavailable'); });
+  f.start();
+  f.events.emit('final', { type: 'final', words: [[0, 'Hello', 0, 1, 1]] });
+  const closed = once(f.ws, 'close');
+  f.ws.command('end');
+  await closed;
+  assert.equal(f.read().recording, false);
+  assert.equal(f.read().words.length, 1);
+  assert.match(f.read().error, /model unavailable/);
+});
+
+test('F09 reports pending words at finalization', async t => {
+  const f = fixture(t, async input => ({ contributions: [], pendingFromWord: input.words[0][0] }));
+  f.start();
+  f.events.emit('final', { type: 'final', words: [[0, 'Hello', 0, 1, 1]] });
+  const closed = once(f.ws, 'close');
+  f.ws.command('end');
+  await closed;
+  assert.match(f.read().error, /Unprocessed/);
+});
+
+test('F10 retains original error instead of abort error', async t => {
+  const f = fixture(t);
+  f.start();
+  const closed = once(f.ws, 'close');
+  f.ws.command('invalid');
+  await closed;
+  assert.equal(f.read().error, 'Invalid recording command');
+});
