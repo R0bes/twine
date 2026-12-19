@@ -9,7 +9,7 @@ const client = createReconstructor();
 
 function attachRecording(ws, { file, boardId, authorized, participants }) {
   const send = data => { if (ws.readyState === 1) ws.send(JSON.stringify(data)); };
-  if (sessions.has(boardId) || fs.existsSync(file)) {
+  if (sessions.size || fs.existsSync(file) || fs.existsSync(file.replace(/\.json$/, '.pcm'))) {
     ws.close(4009, 'recording exists'); return;
   }
   sessions.set(boardId, true);
@@ -49,8 +49,8 @@ function attachRecording(ws, { file, boardId, authorized, participants }) {
     try {
       if (fd !== undefined) { fs.closeSync(fd); fd = undefined; }
       if (state) {
-        await processing;
-        if (!error) await kick(true);
+        await processing?.catch(() => { state.error = 'Reconstruction failed'; });
+        if (!error) await kick(true).catch(() => { state.error = 'Reconstruction failed'; });
         state.recording = false;
         state.error = error || state.error;
         save();
@@ -75,7 +75,7 @@ function attachRecording(ws, { file, boardId, authorized, participants }) {
         if (!stream || ending || fd === undefined) throw new Error('Recording not ready');
         if (state.audioBytes + raw.length > 512 * 1024 * 1024) throw new Error('Audio quota reached');
         stream.sendAudio(raw);
-        fs.writeSync(fd, raw);
+        fs.writeFileSync(fd, raw);
         state.audioBytes += raw.length;
         return;
       }
