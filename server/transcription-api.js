@@ -70,4 +70,4 @@ function transcription(file, store, boardId, method, body) {
     } finally { active.delete(file); }
   })();
 }
-module.exports = { transcription };
+module.exports = { transcription, active };
