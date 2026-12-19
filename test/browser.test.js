@@ -264,6 +264,34 @@ test('browser', { skip }, async t => {
     await wheel(0, -9000);
   });
 
+  await t.test('a promoted card plays original audio and can stop it', async () => {
+    const id = await miraB.evaluate(() => cur);
+    const base = path.join(srv.data, 'boards', 'temp', id + '.transcription');
+    fs.writeFileSync(base + '.pcm', Buffer.alloc(8000 * 2 * 4));
+    fs.writeFileSync(base + '.json', JSON.stringify({
+      id: 'test-recording', sampleRate: 8000, revision: 1, recording: false,
+      words: [[0, 'Hello', 0, 3.5, 1]],
+      cards: [{ id: 'word-0', speaker: 'a', text: 'Hello', wordStart: 0, wordEnd: 0 }]
+    }));
+    const promoted = await miraB.evaluate(async id => {
+      const result = await api('POST', 'boards/' + id + '/transcription', {
+        revision: 1, action: 'review', id: 'word-0', speaker: 'a', text: 'Hello'
+      });
+      return result.state.cards[0].promoted;
+    }, id);
+    const selector = `[data-act="sourceAudio"][data-id="${promoted}"]`;
+    await miraB.waitForSelector(selector);
+    // The test before this one changes the canvas position; bring the card into view.
+    await miraB.evaluate(() => { view = { x: 70, y: 30, s: 1 }; apply(); });
+    await miraB.click(selector);
+    await miraB.waitForFunction(id => sourcePlayback?.cardId === id &&
+      !sourcePlayback.audio.paused && sourcePlayback.audio.currentTime > 0, {}, promoted);
+    assert.equal(await miraB.$eval(selector, e => e.getAttribute('aria-pressed')), 'true');
+    await miraB.click(selector);
+    await miraB.waitForFunction(() => sourcePlayback === null);
+    assert.equal(await miraB.$eval(selector, e => e.getAttribute('aria-pressed')), 'false');
+  });
+
   await t.test('the board has no menu; the logo leads back to the start page', async () => {
     assert.strictEqual(await miraB.$('#bmenu'), null);
     await miraB.$eval('#brand', e => e.click());

@@ -364,6 +364,7 @@ function cardHTML(it) {
     const hv = own ? '' : ' hv';
     badges += `<span class="hbx${hv}">${hb}${mid}${bot}</span>`;
   }
+  if (me && !it.del && typeof it.source?.recordingId === 'string') badges += sourceAudioButton(id);
   badges += agree;
   const ttl =
     own && me

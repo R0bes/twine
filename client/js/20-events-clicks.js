@@ -38,6 +38,9 @@ document.addEventListener('click', e => {
     it = sel ? items.get(sel) : null;
   if (confirmDel && a !== 'del') confirmDel = null;
   switch (a) {
+    case 'sourceAudio':
+      toggleSourceAudio(b.dataset.id);
+      break;
     case 'focusm': {
       const pop = $('#pop');
       if (!pop.hidden && pop.dataset.kind === 'focus') {

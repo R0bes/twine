@@ -72,3 +72,9 @@ Physische Audiosegmentierung und Löschung des Originals, komplexes Rundenmanage
 ## Vorgehen
 
 Vor Beginn lokalen Worktree und Remote synchronisieren, vorhandene Implementierungen wiederverwenden. Kleine kohärente Commits, vorhandene Tests plus gezielte Regressionstests. Code und technische Kommentare auf Englisch. Bei Abweichungen dokumentieren. Ziel ist ein praktisch erprobbarer Prototyp, nicht die endgültige Architektur.
+
+## AP06 – Originalaudio und Wiedergabe
+
+Bestätigte Karten mit Quellenreferenz können das Originalaudio über den authentifizierten Board-Endpunkt `GET /api/boards/:id/audio/:cardId` wiedergeben. Twine löst das inklusive Wortintervall anhand der gespeicherten Aufnahme auf, ergänzt jeweils 500 ms (begrenzt auf die tatsächliche PCM-Datei) und liefert Mono-PCM16 als WAV mit HTTP-Byte-Range-Unterstützung. Die Aufnahme bleibt unverändert; es werden keine Clip-Dateien erzeugt. Pro Board-Ansicht läuft höchstens eine Wiedergabe, die sich über dieselbe Schaltfläche stoppen lässt. JSON-Importe ohne Audio und nicht mehr vorhandene Aufnahmen liefern einen Fehler statt fremdes oder erfundenes Audio.
+
+Lokaler Akzeptanztest: echte Smartphone-Aufnahme beenden, mindestens zwei benachbarte Beiträge bestätigen, beide Karten nacheinander abspielen und die Überlappung am Sprecherwechsel beurteilen. Wiedergabe durch erneuten Klick stoppen, Board verlassen und den Wiedergabestopp prüfen. Originalaufnahme vor/nach der Wiedergabe per Dateigröße oder Hash vergleichen. Ohne Audio importierte Beiträge dürfen nicht abgespielt werden. Der HTTP-Regressionstest deckt die Zuordnung, WAV-Header, Puffer, Range-Requests, Zugriffsgrenzen und fehlendes Audio mit temporären Daten ab.

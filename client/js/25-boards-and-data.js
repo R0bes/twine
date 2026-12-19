@@ -3,6 +3,7 @@ const boardId = new URLSearchParams(location.search).get('b');
 function pickBoard() {
   const id = boardId;
   if (id !== cur) {
+    stopSourceAudio();
     cur = id;
     sel = null;
     editingId = null;
@@ -40,6 +41,7 @@ function pickBoard() {
             });
             for (const id of fresh) if (!m.has(id) && items.has(id)) m.set(id, items.get(id));
             items = m;
+            if (sourcePlayback && !items.has(sourcePlayback.cardId)) stopSourceAudio();
             safeRender();
           },
           e =>

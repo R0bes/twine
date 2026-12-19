@@ -10,6 +10,7 @@ const { Boards } = require('./boards');
 const { attachRecording, sessions } = require('./live-recording');
 const { transcription, active } = require('./transcription-api');
 const { migrate } = require('./migrate');
+const { openClip, sendClip } = require('./audio-playback');
 
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -80,6 +81,12 @@ async function api(req, res, url, body) {
   else if (what === 'boards' && sub === 'invites' && iid && m === 'POST')
     out = boards.answer(id, token, iid, body.accept === true);
   else if (what === 'boards' && sub === 'invites' && iid && m === 'DELETE') out = boards.answer(id, token, iid, null);
+  else if (what === 'boards' && sub === 'audio' && iid && ['GET', 'HEAD'].includes(m) &&
+           url.pathname.split('/').length === 6) {
+    const result = boards.buddy(id, token, (file, store) => openClip(file, store, id, iid));
+    if (result?.fd !== undefined) return sendClip(req, res, result);
+    out = result || { status: 404, error: 'audio_not_found' };
+  }
   else if (what === 'boards' && sub === 'transcription' && m === 'POST' && sessions.has(id))
     out = { status: 409, error: 'recording_active' };
   else if (what === 'boards' && sub === 'transcription' && !iid && ['GET', 'POST'].includes(m))
