@@ -3,9 +3,10 @@ const WebSocket = require('ws');
 const { EventEmitter } = require('node:events');
 
 function openAudiopsy({ url = process.env.AUDIOPSY_URL || 'http://127.0.0.1:9500',
-  token = process.env.AUDIOPSY_API_TOKEN, model = process.env.AUDIOPSY_MODEL,
+  token = process.env.AUDIOPSY_API_TOKEN?.trim() || process.env.AUDIOPSY_TOKEN?.trim(),
+  model = process.env.AUDIOPSY_MODEL,
   language = 'de', sampleRate = 48000, Socket = WebSocket } = {}) {
-  if (!token) throw new Error('Audiopsy token is required');
+  if (!token) throw new Error('Set AUDIOPSY_API_TOKEN in the Twine server environment');
   if (!Number.isInteger(sampleRate) || sampleRate < 8000 || sampleRate > 96000)
     throw new Error('Invalid sample rate');
   const endpoint = new URL(url);
@@ -65,6 +66,10 @@ function openAudiopsy({ url = process.env.AUDIOPSY_URL || 'http://127.0.0.1:9500
     } catch (error) { fail(error.message); }
   });
   socket.on('error', () => fail('Audiopsy connection failed'));
+  socket.on('unexpected-response', (request, response) => {
+    const rejected = response.statusCode === 401 || response.statusCode === 403;
+    fail(rejected ? 'Audiopsy rejected the configured client token' : 'Audiopsy connection failed');
+  });
   socket.on('close', () => { if (!ended) fail('Audiopsy disconnected before session end'); });
   function sendAudio(pcm) {
     if (!ready || ending || ended) throw new Error('Stream is not accepting audio');
