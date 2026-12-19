@@ -34,7 +34,7 @@ function createBuffer({ reconstruct, participants, minWords = 15, maxWords = 60,
     const text = patch.text ?? card.text;
     const speaker = Object.hasOwn(patch, 'speaker') ? patch.speaker : card.speaker;
     if (typeof text !== 'string' || !text.trim() || !['a', 'b', null].includes(speaker) ||
-        (confirm && speaker === null)) throw new Error('Invalid review');
+        ((confirm || card.confirmed) && speaker === null)) throw new Error('Invalid review');
     cards[index] = { ...card, text, speaker, protected: true, confirmed: card.confirmed || confirm };
     revision++;
     return structuredClone(cards[index]);
