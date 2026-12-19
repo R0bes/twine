@@ -1,0 +1,81 @@
+'use strict';
+const { validateResult } = require('./reconstruction');
+
+function createBuffer({ reconstruct, participants, minWords = 15, maxWords = 60,
+  revisionTail = 3, contextSeconds = 120 } = {}) {
+  if (typeof reconstruct !== 'function' || !Number.isInteger(minWords) || minWords < 1 ||
+      !Number.isInteger(maxWords) || maxWords < minWords || maxWords > 2000 ||
+      !Number.isInteger(revisionTail) || revisionTail < 0 ||
+      !Number.isFinite(contextSeconds) || contextSeconds < 0)
+    throw new Error('Invalid buffer configuration');
+  const words = [];
+  let cards = [], base = null, busy = false, revision = 0, lastAttempt = -1;
+  let error = null;
+  const snapshot = () => structuredClone({ cards, words, busy, error });
+  function append(batch) {
+    if (!Array.isArray(batch) || !batch.length) return;
+    const first = base ?? batch[0][0];
+    const expected = first + words.length;
+    for (let i = 0; i < batch.length; i++) {
+      const w = batch[i];
+      if (!Array.isArray(w) || w.length !== 5 || !Number.isSafeInteger(w[0]) ||
+          w[0] < 0 || w[0] !== expected + i || typeof w[1] !== 'string' ||
+          !Number.isFinite(w[2]) || !Number.isFinite(w[3]) || w[2] < 0 || w[3] < w[2] ||
+          !(w[4] === null || (Number.isFinite(w[4]) && w[4] >= 0 && w[4] <= 1)))
+        throw new Error('Invalid or non-contiguous source words');
+    }
+    base = first;
+    words.push(...structuredClone(batch));
+  }
+  function review(id, patch = {}, confirm = false) {
+    const index = cards.findIndex(c => c.id === id);
+    if (index < 0) throw new Error('Unknown contribution');
+    const card = cards[index];
+    const text = patch.text ?? card.text;
+    const speaker = Object.hasOwn(patch, 'speaker') ? patch.speaker : card.speaker;
+    if (typeof text !== 'string' || !text.trim() || !['a', 'b', null].includes(speaker) ||
+        ((confirm || card.confirmed) && speaker === null)) throw new Error('Invalid review');
+    cards[index] = { ...card, text, speaker, protected: true, confirmed: card.confirmed || confirm };
+    revision++;
+    return structuredClone(cards[index]);
+  }
+  async function process({ force = false } = {}) {
+    if (busy || !words.length) return false;
+    const end = base + words.length;
+    const covered = cards.length ? cards.at(-1).wordEnd + 1 : base;
+    if (!force && (end - covered < minWords || lastAttempt === end)) return false;
+    if (covered === end) return false;
+    let keep = Math.max(0, cards.length - revisionTail);
+    for (let i = keep; i < cards.length; i++) if (cards[i].protected) keep = i + 1;
+    // Never let revision context consume the entire new-word budget.
+    while (keep < cards.length && covered - cards[keep].wordStart >= maxWords) keep++;
+    const start = keep ? cards[keep - 1].wordEnd + 1 : base;
+    const batch = words.slice(start - base, start - base + maxWords);
+    const cutoff = batch[0][2] - contextSeconds;
+    const context = cards.slice(0, keep).filter(c => words[c.wordEnd - base][3] >= cutoff)
+      .map(c => ({ speaker: c.speaker, text: c.text }));
+    const input = { participants, context, words: structuredClone(batch) };
+    const generation = revision;
+    busy = true;
+    lastAttempt = end;
+    error = null;
+    try {
+      const result = validateResult(input, await reconstruct(input));
+      if (revision !== generation) { lastAttempt = -1; return false; }
+      // A pending suffix must not erase already visible contributions.
+      const next = result.pendingFromWord ?? batch.at(-1)[0] + 1;
+      if (next < covered) throw new Error('Reconstruction would remove existing coverage');
+      cards = cards.slice(0, keep).concat(result.contributions.map(c => ({
+        ...c, id: 'word-' + c.wordStart, protected: false, confirmed: false
+      })));
+      if (next > covered && next < end) lastAttempt = -1;
+      return next > covered;
+    } catch (err) {
+      error = err.message;
+      return false;
+    } finally { busy = false; }
+  }
+  return { append, process, review, snapshot };
+}
+
+module.exports = { createBuffer };

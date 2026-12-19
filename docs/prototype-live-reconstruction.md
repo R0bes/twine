@@ -33,7 +33,37 @@ Maximal ein laufender Ollama-Aufruf; neue Wörter sammeln. Veraltete Ergebnisse 
 
 ## Experimentelle Startwerte
 
-3–4B quantisiertes installiertes Modell, 15 s Intervall, mindestens 15 neue Wörter, 120 s vorheriger Kontext, 3 revidierbare Beiträge, Temperature 0; Sprechpausen bevorzugen. Werte sind Hypothesen, keine optimierten Vorgaben. Prompt separat editierbar. Semantische Sprecherzuordnung ist keine akustische Diarisierung.
+qwen3.5:4b (Q4_K_M), `think: false`, `num_ctx: 8192`, `num_predict: 1024`, Temperature 0; 15 s Intervall, mindestens 15 neue Wörter, 120 s vorheriger Kontext, 3 revidierbare Beiträge; Sprechpausen bevorzugen. Die Werte sind ein lokaler Startpunkt, keine optimierten Vorgaben. Prompt separat editierbar. Semantische Sprecherzuordnung ist keine akustische Diarisierung.
+
+Erste lokale AP02-Messung am 19.12.2026 mit identischem deutschen 120-Wort-Ausschnitt, `temperature: 0`, `num_ctx: 8192`, `num_predict: 1024` und deaktiviertem Thinking:
+
+| Modell | Laufzeit | Ausgabe-Tokens (Tokens/s) | Beiträge / Sprecherwechsel | Struktur und Abdeckung |
+|---|---:|---:|---:|---|
+| qwen3.5:4b | 7,4 s | 533 (73,5) | 9 / 8 | Valide; 120/120 Wörter |
+| qwen3.5:9b | 21,8 s | 415 (33,3) | 6 / 5 | Pending-Grenze ungültig; 119/120 Wörter |
+| gemma4:12b | 58,1 s | 392 (20,4) | 8 / 7 | Pending-Grenze ungültig; 120 Wörter abgedeckt |
+| llama3.2:3b | 14,0 s | 1.024 (102,7) | – | JSON bei Generationslimit abgeschnitten |
+
+Ein 40-Wort-Ausschnitt mit qwen3.5:4b dauerte 4,1 s und war valide. Auf zwei weiteren 120-Wort-Ausschnitten war qwen3.5:4b einmal valide und einmal wegen `pendingFromWord` ungültig; ein zusätzlich präzisierter Prompt behob diesen Fehler nicht zuverlässig. Die präzisere Anweisung korrigierte den ungültigen Pending-Wert für qwen3.5:9b und gemma4:12b im ersten Ausschnitt. llama3.2:3b lieferte auch mit 2048 Ausgabetokens unvollständiges JSON.
+
+Messumgebung: Ollama 0.40.2, RTX 3060 mit 12 GiB VRAM und Intel Core i9-13900K. Während der Requests wurden maximal etwa 9,0 GiB GPU-Speicher für 4b, 11,0 GiB für 9b, 11,5 GiB für Gemma und 8,2 GiB für Llama beobachtet. Ollama meldete 9b mit 19 % CPU / 81 % GPU; die anderen Modelle waren GPU-resident. Es handelt sich um Systemmessungen, nicht um isolierte Modellmessungen. Mangels verifizierter Referenz sind Sprecherlabels und Textkorrekturen keine Genauigkeitsmessung; alle Vorschläge bleiben menschlich zu prüfen.
+
+Validierung des Integrationspatches: Rekonstruktionstests 6/6 bestanden. Gesamtsuite: 48 bestanden; vier Browser-Checks scheiterten mit `renderCard is not defined` beziehungsweise `renderSeat is not defined` (der Browser-Suite-Fehler wird zusätzlich vom Test-Runner gezählt). Betroffen sind „a new board asks for nothing and shows the owner“, „name changes arrive at the other person“, „the people open into a card with both of them, yourself last and editable“ sowie „import, rename, export and delete on the start page“. Diese Fehler wurden nicht geändert.
+
+### Zusatzvergleich kleinerer Modelle (19.12.2026)
+
+Gleiche Ausschnitte mit dem bestehenden JSON-Schema und den AP02-Prompts:
+
+| Modell | 40 Wörter | 120 Wörter | Spitzen-GPU-Speicher (Systemmessung) |
+|---|---|---|---:|
+| qwen3.5:4b (Referenz) | 4,1 s; valide; 40/40 Wörter; lexikalischer Token-Recall/-Precision 97,5 % / 97,5 % | 7,4 s; valide; 120/120 Wörter; 96,7 % / 99,1 % | 9,0 GiB |
+| granite4.2:3b Q4_K_M | Bei 3.072 Ausgabetokens parsebar, aber 42 Ein-Wort-Beiträge, 41 Sprecherwechsel und ungültige Quellintervalle; lexikalischer Token-Recall/-Precision 95,0 % / 90,5 % | JSON auch bei 3.072 Ausgabetokens abgeschnitten (32,6 s) | 7,8 GiB |
+
+Die lexikalischen Werte sind nur ein case-/interpunktionsbereinigter Token-Abgleich mit der Quelle, keine semantische Genauigkeit. Granite benötigte bei 40 Wörtern 17,1 s und blieb strukturell unbrauchbar. Trotz etwas geringerem gemessenen Gesamtspeicher liefert es keine vergleichbare Rekonstruktion. Die native Ollama-Variante ist `granite4.2:3b` (Q4_K_M, 2,24 GB); Thinking war mit `options.think: false` deaktiviert.
+
+Verfügbarkeit und Grenzen: `lfm3:1.7b` ist im Ollama-Registry vorhanden, verlangt aber Ollama >= 0.40.13; installiert ist 0.40.2. Ein offizielles Q4_K_M-GGUF ist unter [LiquidAI/LFM3-1.7B-GGUF](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF) verfügbar. Deshalb waren LFM3-CPU-Inferenz und LFM3-Gleichzeitigkeit mit Audiopsy in diesem Lauf nicht testbar. Das offizielle [IBM Granite 4.2 3B GGUF](https://huggingface.co/ibm-granite/granite-4.2-3b-GGUF) enthält ebenfalls Q4_K_M. Für K2 Horizon lieferte `k2-horizon:3.7b` keinen Ollama-Manifest; das optionale GGUF-Repository [IFM/K2-Horizon-3.7B-GGUF](https://huggingface.co/IFM/K2-Horizon-3.7B-GGUF) enthält eine Datei `K2-Horizon-4B-Q4_K_M.gguf` und wurde nicht getestet. Der optionale native `qwen3.5:2b`-Download wurde aus Zeitgründen abgebrochen, bevor das Modell vollständig verfügbar war.
+
+Audiopsy war während der Granite-Requests mit `large-v3` auf CUDA geladen, meldete aber `active_sessions: 0`; dies misst keine gleichzeitige Whisper-Inferenz. Der GPU-Speicherwert ist die gesamte Systembelegung, kein isolierter Modellbedarf. Details und Rohantworten des Zusatzvergleichs liegen lokal unter `/tmp/twine-reconstruction-evaluation/additional-evaluation-report.json`. Kein getesteter zusätzlicher Kandidat erwies sich als gleichwertige, ressourcenschonendere Alternative zu qwen3.5:4b; LFM3 bleibt bis zu einer freigegebenen Ollama-Aktualisierung unbewertet.
 
 ## Nicht Bestandteil dieses Sprints
 

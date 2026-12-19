@@ -223,6 +223,12 @@ class Boards {
   }
 
   // owner or admin: the board is deleted (permanent ones are moved to <data>/trash). Second person: leaves it.
+  recordingBusy(id) {
+    const a = this.access.get(id);
+    return require('./live-recording').sessions.has(id) || !!(a &&
+      require('./transcription-api').active.has(this.file(a.kind, id, '.transcription.json')));
+  }
+
   remove(id, token) {
     const a = this.access.get(id),
       seat = this.seat(id, token);
@@ -235,6 +241,7 @@ class Boards {
       this.notify(id);
       return { status: 200 };
     }
+    if (this.recordingBusy(id)) return fail(409, 'recording_active');
     if (s) {
       clearTimeout(s.store.timer);
       s.store.persist();
@@ -247,7 +254,7 @@ class Boards {
   }
   drop(id) {
     const { kind } = this.access.get(id);
-    for (const ext of ['.json', '.access.json', '.buddy.json']) {
+    for (const ext of ['.json', '.access.json', '.buddy.json', '.transcription.json', '.transcription.pcm', '.transcription.json.tmp']) {
       const f = this.file(kind, id, ext);
       if (!fs.existsSync(f)) continue;
       if (kind === 'keep') {
@@ -425,7 +432,7 @@ class Boards {
 
   sweep() {
     for (const [id, a] of this.access)
-      if (a.kind === 'temp' && !this.live.has(id) && Date.now() - fs.statSync(this.file('temp', id)).mtimeMs > this.ttl)
+      if (a.kind === 'temp' && !this.live.has(id) && !this.recordingBusy(id) && Date.now() - fs.statSync(this.file('temp', id)).mtimeMs > this.ttl)
         this.drop(id);
   }
 
