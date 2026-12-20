@@ -33,9 +33,23 @@
 .tc-stop:hover { background: color-mix(in srgb, #e03131 11%, transparent); }
 .tc-content { --pc: var(--acc); background: color-mix(in srgb, var(--acc) 6%, var(--card)); margin: 6px 0 0; user-select: text; }
 .tc-card-header .tc-badge { --rk: var(--acc); }
+.tc-card-header { flex-wrap: wrap; }
+.tc-time { white-space: nowrap; }
 .tc-proposals { margin-top: 12px; }
 .tc-proposals > h3 { margin: 0 4px; color: var(--mute); font-size: 13px; font-weight: 600; }
-.tc-content textarea { width: 100%; min-height: 84px; field-sizing: content; resize: none; color: var(--ink);
-  background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px; line-height: inherit; }
+.tc-merge { margin-top: 6px; }
+.tc-merge:not(:hover):not(:focus-within) button { opacity: 0.65; }
+.tc-split-editor { cursor: text; user-select: none; }
+.tc-split-marker {
+  position: relative; display: inline-block; vertical-align: text-bottom; z-index: 1;
+  width: 12px; min-width: 12px; height: 1.15em; min-height: 0; margin-right: 2px;
+  padding: 0; border-radius: 3px; background: transparent; cursor: ew-resize; touch-action: none;
+}
+.tc-split-marker::before, .tc-split-marker::after {
+  content: ''; position: absolute; left: 50%; transform: translateX(-50%); background: var(--acc); pointer-events: none;
+}
+.tc-split-marker::before { top: 0; bottom: 0; width: 2px; border-radius: 2px; }
+.tc-split-marker::after { top: -3px; width: 7px; height: 7px; border-radius: 50%; }
+.tc-split-marker:hover, .tc-split-marker:focus-visible { background: color-mix(in srgb, var(--acc) 18%, transparent); }
 .tc-partial, .tc-placeholder { color: var(--mute); }
 .tc-notice { margin: 8px 6px 0; }

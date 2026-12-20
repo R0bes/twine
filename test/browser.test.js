@@ -59,7 +59,8 @@ test('browser', { skip }, async t => {
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ words: [
       { word: 'First', start: 0, end: 0.1, probability: 1 },
-      { word: 'Second', start: 0.1, end: 0.2, probability: 1 }
+      { word: 'Second', start: 0.1, end: 0.2, probability: 1 },
+      { word: 'Third', start: 0.2, end: 0.3, probability: 1 }
     ] }));
   });
   const audiopsy = new WebSocketServer({ server: audiopsyHttp, path: '/ws/stream' });
@@ -442,11 +443,12 @@ test('browser', { skip }, async t => {
     return { page, frame };
   }
   async function assertRawFinished(page, frame, streamIndex, source) {
-    await frame.waitForFunction(() => !tr.capture && tr.state?.transcript === 'First Second' && !tr.state.recording,
-      { timeout: 20000 });
+    const expected = source === 'file' ? 'First Second Third' : 'First Second';
+    await frame.waitForFunction(text => !tr.capture && tr.state?.transcript === text && !tr.state.recording,
+      { timeout: 20000 }, expected);
     assert.equal(await frame.$eval('#now-card .tc-final', e => e.textContent), '');
     assert.equal(await frame.$eval('.tc-raw', e => e.hidden), true);
-    assert.equal(await frame.$eval('.tc-proposal-text', e => e.textContent), 'First Second');
+    assert.equal(await frame.$eval('.tc-proposal-text', e => e.textContent), expected);
     assert.ok(await frame.$eval('.tc-proposals', el =>
       el.compareDocumentPosition(document.querySelector('.tc-raw')) & Node.DOCUMENT_POSITION_FOLLOWING));
     assert.equal(await frame.$eval('#now-card .tc-partial', e => e.textContent), '');
@@ -477,7 +479,7 @@ test('browser', { skip }, async t => {
     assert.equal(saved.error, null);
     assert.equal(saved.recording, false);
     assert.equal(saved.cards.length, 0);
-    assert.equal(saved.words.length, 2);
+    assert.equal(saved.words.length, source === 'file' ? 3 : 2);
     if (source === 'file') {
       assert.equal(streams.length, 0);
       assert.deepEqual(fs.readFileSync(base + '.pcm'), files[streamIndex]);
@@ -499,30 +501,45 @@ test('browser', { skip }, async t => {
     await assertRawFinished(page, frame, index, 'file');
     assert.equal(fileRequests, 2, 'only the failed file segment was retried');
     await frame.click('[data-tr-action="split"]');
-    await frame.waitForSelector('.tc-content textarea');
+    const marker = await frame.waitForSelector('.tc-split-marker');
+    const first = await marker.boundingBox();
+    assert.match(await marker.evaluate(el => el.getAttribute('aria-label')), /Wort 1/);
+    await page.keyboard.press('ArrowRight');
+    assert.match(await marker.evaluate(el => el.getAttribute('aria-label')), /Wort 2/);
+    const second = await marker.boundingBox();
+    await page.mouse.move(second.x + second.width / 2, second.y + second.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2, { steps: 4 });
+    await page.mouse.up();
+    assert.match(await marker.evaluate(el => el.getAttribute('aria-label')), /Wort 1/);
+    await page.keyboard.press('ArrowRight');
     await frame.click('[data-tr-action="apply-split"]');
     await frame.waitForFunction(() => document.querySelectorAll('.tc-content[data-tr-start]').length === 2);
-    assert.deepEqual(await frame.$$eval('.tc-proposal-text', els => els.map(e => e.textContent)), ['First', 'Second']);
+    assert.deepEqual(await frame.$$eval('.tc-proposal-text', els => els.map(e => e.textContent)), ['First Second', 'Third']);
+    assert.deepEqual(await frame.$$eval('.tc-time', els => els.map(e => e.textContent)),
+      ['Start 0:00 · Dauer 0:00,2', 'Start 0:00,2 · Dauer 0:00,1']);
     assert.equal(await frame.$eval('.tc-raw .tc-final', e => e.textContent), '');
-    assert.ok(await frame.$('.tc-content > .ih button[aria-label="Mit nächster Karte zusammenführen"] svg'));
+    assert.ok(await frame.$('.tc-content + .ins.tc-merge + .tc-content'));
+    assert.ok(await frame.$('.ins.tc-merge button[aria-label="Vorschläge zusammenführen"] svg'));
     // Reload from persisted raw data, not the capture object's transient text.
     // Twine's parent shell owns the board iframe. Reload the actual user-facing page.
     await page.reload({ waitUntil: 'domcontentloaded' });
     const reopened = await boardOf(page);
     try {
-      await reopened.waitForFunction(() => tr?.loaded && tr.state?.transcript === 'First Second', { timeout: 15000 });
+      await reopened.waitForFunction(() => tr?.loaded && tr.state?.transcript === 'First Second Third', { timeout: 15000 });
     } catch (error) {
       throw new Error('Reopening the board failed: ' + JSON.stringify(await reopened.evaluate(() => ({
         cur, me, loaded: tr?.loaded, total: tr?.state?.total, recording: tr?.state?.recording
       }))) + '; page errors: ' + page.errors.join(', '), { cause: error });
     }
     await reopened.waitForFunction(() => document.querySelectorAll('.tc-content[data-tr-start]').length === 2);
-    assert.deepEqual(await reopened.$$eval('.tc-proposal-text', els => els.map(e => e.textContent)), ['First', 'Second']);
+    assert.deepEqual(await reopened.$$eval('.tc-proposal-text', els => els.map(e => e.textContent)), ['First Second', 'Third']);
     assert.equal(await reopened.$eval('.tc-raw', e => e.hidden), true);
     await reopened.click('[data-tr-action="merge"]');
     await reopened.waitForFunction(() => document.querySelectorAll('.tc-proposal-text').length === 1 &&
-      document.querySelector('.tc-proposal-text')?.textContent === 'First Second');
-    assert.deepEqual(await reopened.evaluate(() => tr.state.statements.map(s => s.text)), ['First Second']);
+      document.querySelector('.tc-proposal-text')?.textContent === 'First Second Third');
+    assert.deepEqual(await reopened.evaluate(() => tr.state.statements.map(s => s.text)), ['First Second Third']);
+    assert.equal(await reopened.$eval('.tc-time', el => el.textContent), 'Start 0:00 · Dauer 0:00,3');
   });
   await t.test('a dropped audio file uses the same Audiopsy file endpoint', async () => {
     const { page, frame } = await rawBoard('Drop');

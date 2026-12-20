@@ -44,14 +44,16 @@ function rawStatements(state) {
   if (!state.recording) bounds.push(state.words.length);
   return bounds.slice(0, -1).map((start, i) => {
     const end = bounds[i + 1], offsets = [];
-    let text = '';
+    const startTime = state.words[start][2];
+    let text = '', endTime = startTime;
     for (let j = start; j < end; j++) {
       const word = state.words[j][1].trim().replace(/\s+([,.;:!?…])/g, '$1');
       if (text && !/^[,.;:!?…]/.test(word)) text += ' ';
       offsets.push(text.length);
       text += word;
+      endTime = Math.max(endTime, state.words[j][3]);
     }
-    return { start, end, text, offsets };
+    return { start, end, text, offsets, startTime, duration: endTime - startTime };
   });
 }
 

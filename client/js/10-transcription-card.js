@@ -9,7 +9,8 @@ function syncTranscriptionCard() {
   if (tr?.board !== cur) {
     tr?.capture?.stop();
     if (trPoll) clearInterval(trPoll);
-    const v = tr = { board: cur, state: null, capture: null, loaded: false, fetching: false, notice: '', last: null, splitStart: null };
+    const v = tr = { board: cur, state: null, capture: null, loaded: false, fetching: false,
+      notice: '', last: null, splitStart: null, splitCut: null };
     void refreshTranscription(v);
     trPoll = setInterval(() => {
       if (tr === v && cur === v.board) void refreshTranscription(v);
@@ -45,6 +46,60 @@ function transcriptCardHeader(title, actions = '') {
   });
 }
 
+function transcriptTime(seconds) {
+  const tenths = Math.round(seconds * 10);
+  return mmss(tenths / 10) + (tenths % 10 ? ',' + tenths % 10 : '');
+}
+
+function installTranscriptSplit(editor, statement) {
+  const v = tr, marker = editor.querySelector('button');
+  const before = marker.previousElementSibling, after = marker.nextElementSibling;
+  const offsets = statement.offsets;
+  function move(index) {
+    const cut = Math.max(1, Math.min(offsets.length - 1, index));
+    const offset = offsets[cut];
+    v.splitCut = statement.start + cut;
+    before.textContent = statement.text.slice(0, offset);
+    after.textContent = statement.text.slice(offset);
+    marker.setAttribute('aria-label', `Trennstelle nach Wort ${cut}. Mit den Pfeiltasten verschieben.`);
+  }
+  function position(e) {
+    const { clientX: x, clientY: y } = e;
+    const caret = document.caretPositionFromPoint?.(x, y);
+    const range = caret ? null : document.caretRangeFromPoint?.(x, y);
+    const node = caret?.offsetNode ?? range?.startContainer;
+    if (!node || !editor.contains(node)) return;
+    const prefix = document.createRange();
+    prefix.selectNodeContents(editor);
+    prefix.setEnd(node, caret ? caret.offset : range.startOffset);
+    const target = prefix.toString().length;
+    let closest = 1;
+    for (let i = 2; i < offsets.length; i++)
+      if (Math.abs(offsets[i] - target) < Math.abs(offsets[closest] - target)) closest = i;
+    move(closest);
+  }
+  editor.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (marker.contains(e.target)) editor.setPointerCapture(e.pointerId);
+    else position(e);
+    marker.focus({ preventScroll: true });
+  });
+  editor.addEventListener('pointermove', e => {
+    if (editor.hasPointerCapture(e.pointerId)) position(e);
+  });
+  editor.addEventListener('click', e => e.stopPropagation());
+  marker.addEventListener('keydown', e => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const index = v.splitCut - statement.start;
+    move(e.key === 'Home' ? 1 : e.key === 'End' ? offsets.length - 1 : index + (e.key === 'ArrowLeft' ? -1 : 1));
+  });
+  move(v.splitCut === null ? Math.floor(offsets.length / 2) : v.splitCut - statement.start);
+}
+
 function renderTranscriptionCard() {
   const host = $('#transcription-card'), now = $('#now-card');
   if (!host || !now || !tr || tr.board !== cur) return false;
@@ -72,6 +127,10 @@ function renderTranscriptionCard() {
   const statements = host.querySelector('.tc-statements');
   const proposalState = tr.state;
   const drafts = proposalState?.statements || [];
+  if (tr.splitStart !== null && !drafts.some(d => d.start === tr.splitStart && d.end > d.start + 1)) {
+    tr.splitStart = null;
+    tr.splitCut = null;
+  }
   const pending = (c?.pending || tr.last?.pending || []).filter(w => w[0] >= (proposalState?.total ?? 0));
   const savedText = proposalState?.unassignedText ?? proposalState?.transcript ?? '';
   const text = [savedText, ...pending.map(w => w[1].trim())].join(' ').trim().replace(/\s+([,.;:!?…])/g, '$1');
@@ -99,18 +158,24 @@ function renderTranscriptionCard() {
   let textChanged = statements.dataset.view !== key;
   if (textChanged) {
     statements.dataset.view = key;
-    statements.innerHTML = drafts.map(({ start, end, text }, i) => {
+    statements.innerHTML = drafts.map(({ start, end, text, startTime, duration }, i) => {
       const splitting = start === tr.splitStart;
       const actions = recording ? '' : splitting
         ? transcriptAction('apply-split', 'check', 'Hier teilen') + transcriptAction('cancel-split', 'x', 'Abbrechen')
-        : (end > start + 1 ? transcriptAction('split', 'split', 'Karte teilen') : '') +
-          (i + 1 < drafts.length ? transcriptAction('merge', 'merge', 'Mit nächster Karte zusammenführen') : '');
+        : end > start + 1 ? transcriptAction('split', 'split', 'Karte teilen') : '';
+      const time = `<span class="tm tc-time">Start ${transcriptTime(startTime)} · Dauer ${transcriptTime(duration)}</span>`;
+      const merge = !recording && !splitting && tr.splitStart === null && i + 1 < drafts.length
+        ? `<div class="ins tc-merge" data-tr-start="${start}">
+            <button type="button" data-tr-action="merge" aria-label="Vorschläge zusammenführen" title="Vorschläge zusammenführen">${ic('merge')}</button>
+          </div>` : '';
       return `<article class="tc-content" tabindex="0" aria-label="Kartenvorschlag" data-tr-start="${start}">
-        ${transcriptCardHeader('Vorschlag', actions)}
-        ${splitting ? `<textarea readonly aria-label="Trennstelle im Text wählen">${esc(text)}</textarea>`
+        ${transcriptCardHeader('Vorschlag', time + actions)}
+        ${splitting ? '<div class="tx tc-split-editor"><span></span><button type="button" class="tc-split-marker" title="Trennstelle ziehen"></button><span></span></div>'
           : `<div class="tx tc-text tc-proposal-text">${esc(text)}</div>`}
-        </article>`;
+        </article>${merge}`;
     }).join('');
+    const editor = statements.querySelector('.tc-split-editor');
+    if (editor) installTranscriptSplit(editor, drafts.find(item => item.start === tr.splitStart));
   }
   const raw = host.querySelector('.tc-raw');
   const showRaw = recording || !!text || !!partial;
@@ -190,27 +255,13 @@ async function editTranscriptionDraft(button) {
   const action = button.dataset.trAction;
   if (action === 'split' || action === 'cancel-split') {
     v.splitStart = action === 'split' ? start : null;
+    v.splitCut = null;
     paintTranscription();
     const target = $('#transcription-card [data-tr-start="' + start + '"]');
-    if (action === 'split') {
-      const text = target.querySelector('textarea');
-      const offset = statement.offsets[Math.floor(statement.offsets.length / 2)];
-      text.focus();
-      text.setSelectionRange(offset, offset);
-    } else target.querySelector('[data-tr-action="split"]')?.focus();
+    target.querySelector(action === 'split' ? '.tc-split-marker' : '[data-tr-action="split"]')?.focus();
     return;
   }
-  let cut = statement.end;
-  if (action === 'apply-split') {
-    const caret = card.querySelector('textarea').selectionStart;
-    const offsets = statement.offsets;
-    if (!caret || caret >= statement.text.length)
-      return toast('Setze den Cursor zwischen zwei Wörter.', 3000, true);
-    let nearest = 1;
-    for (let i = 2; i < offsets.length; i++)
-      if (Math.abs(offsets[i] - caret) < Math.abs(offsets[nearest] - caret)) nearest = i;
-    cut = start + nearest;
-  }
+  const cut = action === 'apply-split' ? v.splitCut : statement.end;
   v.editing = true;
   button.disabled = true;
   try {
@@ -220,6 +271,7 @@ async function editTranscriptionDraft(button) {
     if (tr !== v) return;
     if (!v.state || result.state.revision >= v.state.revision) v.state = result.state;
     v.splitStart = null;
+    v.splitCut = null;
     paintTranscription();
     $('#transcription-card [data-tr-start="' + start + '"]')?.focus();
   } catch {
