@@ -234,7 +234,8 @@
     frame.id = 'board';
     frame.title = 'Board';
     frame.allow = 'microphone; clipboard-read; clipboard-write; fullscreen';
-    frame.src = '/?frame&b=' + encodeURIComponent(id);
+    const target = new URLSearchParams(location.search).get('card');
+    frame.src = '/?frame&b=' + encodeURIComponent(id) + (target ? '&card=' + encodeURIComponent(target) : '');
     document.body.append(frame);
     const mine = frame;
     // a board that has something to ask first (or cannot load) is shown anyway
