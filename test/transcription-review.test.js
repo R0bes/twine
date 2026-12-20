@@ -39,25 +39,50 @@ test('rejects unconfirmed and unresolved contributions', () => {
   assert.equal(s.query().length, 0);
 });
 
-test('raw proposals use sentence endings, pauses and a maximum length while keeping the open tail', () => {
-  const words = Array.from({ length: 77 }, (_, i) => {
-    const time = i * 0.25 + (i >= 20 ? 1.5 : 0);
-    return [i, i === 11 ? 'Satzende.' : 'Wort' + i, time, time + 0.2];
-  });
+test('raw proposals need a finished sentence and a pause, and stay stable while words arrive', () => {
+  let time = 0;
+  const words = [];
+  const say = (text, pause = 0.05) => {
+    time += pause;
+    words.push([words.length, text, time, time += 0.2]);
+  };
+  for (const text of ['Ich', 'sage', 'das.', 'Und', 'weiter', 'geht', 'es']) say(text); // no pause after "das."
+  say('nach', 3); // thinking pause inside the sentence
+  say('einer', 0.05); say('Pause...');
+  say('genau', 2); say('so.'); // trailing off is not a sentence end
+  say('Ja.', 0.6); // a short answer is a statement of its own
+  say('Gut', 0.6);
   const ranges = state => rawStatements(state).map(({ start, end }) => [start, end]);
-  assert.deepEqual(ranges({ words: words.slice(0, 20), recording: true }), [[0, 12]]);
-  const state = { words, mode: 'raw', recording: true, revision: 1 };
-  assert.deepEqual(ranges(state), [[0, 12], [12, 20], [20, 75]]);
-  state.recording = false;
-  assert.deepEqual(ranges(state), [[0, 12], [12, 20], [20, 75], [75, 77]]);
+  assert.deepEqual(ranges({ words, recording: true }), [[0, 12], [12, 13]]);
+  const state = { words, mode: 'raw', recording: false, revision: 1 };
+  assert.deepEqual(ranges(state), [[0, 12], [12, 13], [13, 14]]);
   assert.equal(changeRawStatements(state, { action: 'merge-raw', cut: 12, revision: 1 }).status, 200);
-  assert.deepEqual(ranges(state), [[0, 20], [20, 75], [75, 77]]);
+  assert.deepEqual(ranges(state), [[0, 13], [13, 14]]);
+  assert.equal(changeRawStatements(state, { action: 'split-raw', cut: 5, revision: 2 }).status, 200);
+  assert.deepEqual(state.fixedCuts, [5]);
   assert.equal(state.words, words);
+});
+
+test('overlong statements are cut at their best sentence end or longest pause without moving earlier cuts', () => {
+  const build = (ends, pauses) => {
+    let time = 0;
+    return Array.from({ length: 200 }, (_, i) => {
+      time += pauses[i] ?? 0.05;
+      return [i, 'Wort' + i + (ends.includes(i) ? '.' : ''), time, time += 0.2];
+    });
+  };
+  const cuts = words => rawStatements({ words, recording: true }).map(s => s.end);
+  const words = build([30, 49], { 60: 2, 120: 1 });
+  assert.deepEqual(cuts(words), [50, 120]);
+  for (let n = 1; n <= words.length; n++) {
+    const partial = cuts(words.slice(0, n));
+    assert.deepEqual(partial, [50, 120].slice(0, partial.length));
+  }
 });
 
 test('only the open words appear as raw text across incoming batches', () => {
   const words = Array.from({ length: 14 }, (_, i) =>
-    [i, i === 11 ? 'Satzende.' : 'Wort' + i, i * 0.3, i * 0.3 + 0.1]);
+    [i, i === 11 ? 'Satzende.' : 'Wort' + i, i * 0.3 + (i > 11 ? 1 : 0), i * 0.3 + 0.1 + (i > 11 ? 1 : 0)]);
   const state = { words: words.slice(0, 12), cards: [], mode: 'raw', recording: true };
   let view = transcriptionView(state).state;
   assert.deepEqual(view.statements, []);

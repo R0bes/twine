@@ -24,6 +24,7 @@ Einzige Abhängigkeit: `ws`. Konfiguration über Umgebungsvariablen; `make` lies
 | `HOST` | `127.0.0.1` | Adresse |
 | `TWINE_DATA` | `./data` | Datenverzeichnis |
 | `TWINE_ADMIN` | leer | Admin-Passwort für dauerhafte Boards |
+| `TWINE_BOUNDARY_MODEL` | leer | Ollama-Modell, das nach der Aufnahme zu Unrecht getrennte Kartenvorschläge zusammenführt (`OLLAMA_URL` für eine andere Adresse) |
 | `TWINE_TRUST_PROXY` | aus | `1` hinter einem Reverse Proxy (Client-IP, `Secure`-Cookie) |
 | `TWINE_TTL_DAYS`, `TWINE_MAX_MB`, `TWINE_MAX_BOARDS`, `TWINE_CREATE_PER_HOUR` | 7, 2, 200, 10 | Grenzen für kleine Boards |
 

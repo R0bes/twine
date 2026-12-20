@@ -30,6 +30,7 @@ async function startServer(env = {}) {
       TWINE_DATA: data,
       TWINE_ADMIN: 'secret',
       TWINE_JOIN_DELAY: '30',
+      TWINE_BOUNDARY_MODEL: '', // a local .env must not switch on model calls
       ...env
     }
   });

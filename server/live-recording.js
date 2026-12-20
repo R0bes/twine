@@ -142,6 +142,9 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
           error: null, recording: true, sampleRate: msg.sampleRate, audioBytes,
           ...(rawOnly ? { mode: 'raw', source: msg.source, inputStart: wordOffset,
             cuts: rawStatements({ ...base, recording: false }).map(s => s.end),
+            // The boundary reviewer starts here and never joins separate recordings.
+            reviewedTo: base.reviewedTo ?? wordOffset,
+            fixedCuts: [...(base.fixedCuts || []), ...(wordOffset ? [wordOffset] : [])],
             fileName: msg.source === 'file' && typeof msg.fileName === 'string' ? msg.fileName.slice(0, 255) : undefined
           } : { experiment: settings }) };
         save();

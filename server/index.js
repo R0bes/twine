@@ -13,6 +13,7 @@ const { WebSocketServer } = require('ws');
 const { Boards } = require('./boards');
 const { attachRecording, sessions } = require('./live-recording');
 const { transcription, active } = require('./transcription-api');
+const { createBoundaryReviewer } = require('./boundary-review');
 const { migrate } = require('./migrate');
 const { openClip, sendClip } = require('./audio-playback');
 
@@ -21,6 +22,11 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = path.resolve(process.env.TWINE_DATA || path.join(__dirname, '..', 'data'));
 const CLIENT = path.resolve(__dirname, '..', 'client');
 const TRUST_PROXY = process.env.TWINE_TRUST_PROXY === '1';
+
+// Optional: without a model the proposals come from the segmentation rule alone.
+const boundaryReviewer = process.env.TWINE_BOUNDARY_MODEL?.trim()
+  ? createBoundaryReviewer({ model: process.env.TWINE_BOUNDARY_MODEL.trim(), paused: () => sessions.size > 0 })
+  : null;
 
 fs.mkdirSync(DATA, { recursive: true });
 const migrated = migrate(DATA);
@@ -94,6 +100,8 @@ async function api(req, res, url, body) {
   else if (what === 'boards' && sub === 'transcription' && !iid && ['GET', 'POST'].includes(m))
     out = await boards.buddy(id, token, (file, store) => {
       const actor = boards.seat(id, token);
+      // Open boards poll this endpoint, so an interrupted review resumes here.
+      if (m === 'GET') void boundaryReviewer?.review(file.replace(/\.buddy\.json$/, '.transcription.json'));
       return sessions.has(id) ? sessions.get(id).access(store, m, body, actor)
         : transcription(file, store, id, m, body, undefined, actor);
     });
