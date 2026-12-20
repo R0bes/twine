@@ -125,3 +125,12 @@ body.shared #now-card { outline: 2px solid var(--acc); outline-offset: 3px; bord
 
 .it .draft-speaker[aria-pressed='false'] { opacity: .45; }
 .it .draft-speaker[aria-pressed='true'] { opacity: 1; outline: 1px solid var(--speaker); }
+
+.it .card-speaker { background: var(--speaker); color: white; border-radius: 50%; width: 25px; height: 25px; border: 0; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; }
+.draft-footer { display: flex; justify-content: flex-end; padding: 3px 6px; }
+#now-card [hidden] { display: none !important; }
+.tc-state { color: var(--acc); font-weight: 600; }
+.live-mic { color: var(--acc) !important; animation: live-mic-pulse 1.5s ease-in-out infinite; }
+@keyframes live-mic-pulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .live-mic { animation: none; } }
+.tc-input-controls .tc-progress { margin-left: auto; }
