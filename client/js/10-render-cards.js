@@ -456,6 +456,8 @@ const insHTML = (a, b, sec, close, extra = '') =>
   `<div class="ins" data-a="${a ?? ''}" data-b="${b ?? ''}"${sec ? ` data-sec="${esc(sec)}"` : ''}${close ? ` data-close="${esc(close)}"` : ''}><button data-act="ins" aria-label="Hier einfügen">${ic('plus')}</button>${extra}</div>`;
 /* sections: a Zeitabschnitt holds the cards after it up to endOrd; without endOrd it is empty */
 function renderFlow() {
+  const previousInput = $('#now-card')?.getBoundingClientRect();
+  const followInput = previousInput && previousInput.top >= 0 && previousInput.bottom <= window.innerHeight + 24 && !down && !drag;
   const f = flowItems();
   let h = '',
     open = null;
@@ -471,7 +473,7 @@ function renderFlow() {
     return o;
   };
   const spkP = author();
-  const nowCard = `<div id="now-card" class="now">${me ? ['a', 'b'].map(p => `<button class="spkb" data-act="spkt" data-v="${p}" style="--pc:${pc(p)}" aria-pressed="${p === spkP}" aria-label="${esc(pname(p))}" data-tip="${esc(pname(p))}"><i class="pdot"></i></button>`).join('') : ''}<textarea id="comp" data-key="comp" rows="1" placeholder="Text eingeben …" aria-label="Text eingeben" title="Enter: Karte anlegen und Details öffnen · Strg+Enter: anlegen und weiterschreiben"${me ? '' : ' disabled'}></textarea>${me ? `<button class="micb" data-act="audiofile" aria-label="Audiodatei öffnen" data-tip="Audiodatei öffnen">${ic('audiofile')}</button><button class="micb" data-act="mic" aria-label="Live-Transkription starten" data-tip="Live-Transkription starten">${ic('mic')}</button><button class="micb comp-send" data-act="compsend" aria-label="Text senden" data-tip="Text senden">➤</button>` : ''}<section id="transcription-card" aria-label="Input-Bereich" hidden></section></div>`;
+  const nowCard = `<div id="now-card" class="now">${me ? `<button class="spkb composer-speaker" data-act="spkt" style="--pc:${pc(spkP)}" aria-label="Sprecher wechseln, aktuell ${esc(pname(spkP))}">${esc(/^Person [AB]$/.test(pname(spkP)) ? spkP.toUpperCase() : Array.from(pname(spkP).trim())[0]?.toUpperCase() || spkP.toUpperCase())}</button>` : ''}<textarea id="comp" data-key="comp" rows="1" placeholder="Text eingeben …" aria-label="Text eingeben" title="Enter: Karte anlegen und Details öffnen · Strg+Enter: anlegen und weiterschreiben"${me ? '' : ' disabled'}></textarea>${me ? `<button class="micb" data-act="audiofile" aria-label="Audiodatei öffnen" data-tip="Audiodatei öffnen">${ic('audiofile')}</button><button class="micb" data-act="mic" aria-label="Live-Transkription starten" data-tip="Live-Transkription starten">${ic('mic')}</button><button class="micb comp-send" data-act="compsend" aria-label="Text senden" data-tip="Text senden">➤</button>` : ''}<section id="transcription-card" aria-label="Input-Bereich" hidden></section></div>`;
   let lastTs = null;
   const airy = (() => {
     const seq = f.map(x => x.id),
@@ -533,6 +535,13 @@ function renderFlow() {
   if (!f.some(it => it.transcription)) h += nowCard;
   morph($('#flow'), h);
   syncTranscriptionCard();
+  if (followInput) {
+    const nextInput = $('#now-card')?.getBoundingClientRect();
+    if (nextInput && Math.abs(nextInput.bottom - previousInput.bottom) > 1) {
+      view.y -= nextInput.bottom - previousInput.bottom;
+      apply();
+    }
+  }
   morph($('#free'), freeItems().map(cardHTML).join(''));
 }
 /* Like innerHTML, but elements that would come out exactly the same stay where they are: the browser then only lays
