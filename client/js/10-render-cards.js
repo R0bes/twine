@@ -179,11 +179,6 @@ function speakerButton(id, it) {
   const name = speaker ? pname(speaker) : 'Nicht zugeordnet';
   const initial = speaker ? (/^Person [AB]$/.test(name) ? speaker.toUpperCase() : Array.from(name.trim())[0]?.toUpperCase() || speaker.toUpperCase()) : '?';
   const style = speaker ? pc(speaker) : 'var(--mute)';
-  if (me && it.draft) return ['a', 'b'].map(p => {
-    const label = pname(p);
-    const letter = /^Person [AB]$/.test(label) ? p.toUpperCase() : Array.from(label.trim())[0]?.toUpperCase() || p.toUpperCase();
-    return `<button class="mini card-speaker draft-speaker" style="--speaker:${pc(p)}" data-act="speaker" data-id="${esc(id)}" data-v="${p}" aria-pressed="${p === speaker}" aria-label="${esc(label)}">${esc(letter)}</button>`;
-  }).join('');
   return me
     ? `<button class="mini card-speaker" style="--speaker:${style}" data-act="speaker" data-id="${esc(id)}" aria-label="Sprecher wechseln, aktuell ${esc(name)}">${esc(initial)}</button>`
     : `<span class="mini card-speaker" style="--speaker:${style}" title="${esc(name)}">${esc(initial)}</span>`;
@@ -333,7 +328,7 @@ function cardHTML(it) {
       : nOut
         ? `<span class="rio" data-rio="${esc(id)}" data-dir="out" title="${nOut} ausgehende Referenz${nOut > 1 ? 'en' : ''}">${ic('rout')}<b class="cnt">${nOut > 99 ? ':D' : nOut}</b></span>`
         : '');
-  const speaker = speakerButton(id, it) + (it.draft ? draftAcceptHTML(id) : '');
+  const speaker = speakerButton(id, it);
   // header buttons (date, time, history); answer + reference anchors sit right in the middle, delete bottom right.
   // Expanded: always visible. Collapsed: they fade in after a longer hover. Same buttons, same tooltips in both.
   let side = '';
@@ -455,7 +450,7 @@ function cardHTML(it) {
     ? `<span class="lkb" data-tip="${esc(pname(lk))} bearbeitet gerade">${esc(initials(pname(lk)))}</span>`
     : '';
   const header = conversationCardHeader({ badge: grip + icon, title: sym + ttl, between: when, controls: cat + badges });
-  return `<div class="${cls.join(' ')}" data-id="${esc(id)}" data-ord="${num(it.ord)}" style="${style}">${lkb}${tabs ? `<span class="ftabs">${tabs}</span>` : ''}${header}${side}${x}${body}${after}</div>`;
+  return `<div class="${cls.join(' ')}" data-id="${esc(id)}" data-ord="${num(it.ord)}" style="${style}">${lkb}${tabs ? `<span class="ftabs">${tabs}</span>` : ''}${header}${side}${x}${body}${after}${it.draft ? `<div class="draft-footer">${draftAcceptHTML(id)}</div>` : ''}</div>`;
 }
 const insHTML = (a, b, sec, close, extra = '') =>
   `<div class="ins" data-a="${a ?? ''}" data-b="${b ?? ''}"${sec ? ` data-sec="${esc(sec)}"` : ''}${close ? ` data-close="${esc(close)}"` : ''}><button data-act="ins" aria-label="Hier einfügen">${ic('plus')}</button>${extra}</div>`;
@@ -470,7 +465,7 @@ function renderFlow() {
       : '';
   const closeSec = (a, b) => {
     h += (open.transcription ? nowCard : insHTML(a, b, open.id) + handle(open.id, 'bot')) +
-      '</div>' + insHTML(a, b, null, open.id);
+      '</div>' + (open.transcription && b == null ? '' : insHTML(a, b, null, open.id));
     const o = open;
     open = null;
     return o;
