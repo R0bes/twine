@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { promoteContribution, transcriptionView } = require('../server/transcription-review');
-const { rawStatements, changeRawStatements, recoverInput } = require('../server/transcription-section');
+const { rawStatements, changeRawStatements, acceptRawStatements, recoverInput } = require('../server/transcription-section');
 
 function store() {
   const docs = new Map();
@@ -126,4 +126,44 @@ test('an interrupted recording still offers proposals', () => {
   assert.equal(state.recording, false);
   assert.match(state.error, /interrupted/);
   assert.deepEqual(rawStatements(state).map(s => s.text), ['Eins.', 'Zwei.']);
+});
+
+test('a turn is divided at clear pauses, and long cards get paragraphs', () => {
+  const words = [];
+  let time = 0;
+  const say = (text, pause = 0.05) => {
+    for (const word of text.split(' ')) {
+      time += pause;
+      words.push([words.length, word, time, time += 0.2, 1]);
+      pause = 0.05;
+    }
+  };
+  say('Das war gut.');
+  say('Und dann noch das.', 1.5); // a paragraph, not a new card
+  say('Neuer Gedanke, der', 2.5);
+  say('erst stockt', 9); // thinking in the middle of a sentence
+  say('und abbricht', 11);
+  const state = { mode: 'raw', words, recording: true, awaitingSpeakers: true, inputStart: 0, cuts: [],
+    speakers: words.map(() => 'a'), speakersTo: words.length };
+  const texts = () => rawStatements(state).map(s => s.text);
+  assert.deepEqual(texts(), ['Das war gut.\n\nUnd dann noch das.', 'Neuer Gedanke, der erst stockt']);
+  const [first] = rawStatements(state);
+  assert.equal(first.text.slice(first.offsets[3]), 'Und dann noch das.');
+});
+
+test('a closing question is suggested as such and can be corrected', () => {
+  const words = ['Was', 'soll', 'das?', 'Egal.', 'Kommst', 'du?'].map((w, i) => [i, w, i, i + 0.5, 1]);
+  const state = { mode: 'raw', words, recording: false, revision: 1, cuts: [4], speakers: ['a', 'a', 'a', 'a', 'b', 'b'] };
+  const kinds = () => rawStatements(state).map(s => s.kind);
+  assert.deepEqual(kinds(), ['', 'frage'], 'a question that is talked over is no question to the other person');
+  assert.equal(changeRawStatements(state, { action: 'kind-raw', start: 4, kind: 'regel' }).status, 400);
+  assert.equal(changeRawStatements(state, { action: 'kind-raw', start: 3, kind: 'frage' }).status, 409);
+  assert.equal(changeRawStatements(state, { action: 'kind-raw', start: 0, kind: 'frage' }).status, 200);
+  assert.deepEqual(kinds(), ['frage', 'frage']);
+  const s = store();
+  const accept = kind => acceptRawStatements(state, s, 'b1', 'a', [{ start: 4, end: 6, speaker: 'b', kind }]);
+  state.id = 'input-b1';
+  assert.equal(accept('').status, 409, 'what is accepted must be what was shown');
+  assert.equal(accept('frage').status, 200);
+  assert.equal(s.query('items').find(({ data }) => data.text === 'Kommst du?').data.role, 'frage');
 });

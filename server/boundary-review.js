@@ -31,7 +31,8 @@ function createBoundaryReviewer({ model, url = process.env.OLLAMA_URL || 'http:/
   // The two statements meeting at a cut, or null if the cut is gone or not ours to change.
   function joinable(state, statements, cut) {
     const i = statements.findIndex(s => s.start === cut);
-    if (i < 1 || state.fixedCuts?.includes(cut) || state.speakers?.[cut]) return null; // voices beat text
+    if (i < 1 || state.fixedCuts?.includes(cut) ||
+        (state.speakers?.[cut] && state.speakers[cut] !== state.speakers[cut - 1])) return null; // voices beat text
     const left = statements[i - 1], right = statements[i];
     if (state.accepted?.[left.start] || state.accepted?.[right.start] ||
         right.end - left.start > MAX_JOINED_WORDS) return null;

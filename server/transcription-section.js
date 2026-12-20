@@ -19,9 +19,16 @@ function ensureTranscriptionSection(state, store, boardId) {
 }
 
 const MIN_FORCED_WORDS = 12;
-const MAX_STATEMENT_WORDS = 80;
-const SENTENCE_PAUSE = 0.5;
+// Without known voices a pause may hide a change of speaker, so even short ones count.
+const UNKNOWN_VOICES = { sentencePause: 0.5, anyPause: Infinity, maxWords: 80 };
+// Inside a turn only a clear pause starts a new thought. In recorded conversations 1 to 3 seconds give nearly the
+// same cards; long silence separates thoughts even if the sentence was never finished.
+const ONE_VOICE = { sentencePause: 2, anyPause: 10, maxWords: 120 };
+const PARAGRAPH_PAUSE = 1;
+const PARAGRAPH_WORDS = 50;
+const KINDS = ['', 'frage'];
 const END_OF_SENTENCE = /[.!?][»”’"')\]]*$/;
+const QUESTION = /\?[»”’"')\]]*$/;
 const TRAILING_OFF = /(\.{2,}|…)[»”’"')\]]*$/;
 
 function endsSentence(word) {
@@ -31,13 +38,14 @@ function endsSentence(word) {
 
 // Punctuation from speech recognition and thinking pauses are each unreliable alone, so a cut needs both.
 // Cuts depend only on words already seen, which keeps published cuts stable while recording.
-function suggestedCuts(words, from = 0) {
+function suggestedCuts(words, from = 0, to = words.length, { sentencePause, anyPause, maxWords } = UNKNOWN_VOICES) {
   const cuts = [];
   let start = from;
   const pauseBefore = i => words[i][2] - words[i - 1][3];
-  for (let i = from + 1; i < words.length; i++) {
-    let cut = endsSentence(words[i - 1]) && pauseBefore(i) >= SENTENCE_PAUSE ? i : null;
-    if (cut === null && i - start >= MAX_STATEMENT_WORDS) {
+  for (let i = from + 1; i < to; i++) {
+    const pause = pauseBefore(i);
+    let cut = pause >= anyPause || (endsSentence(words[i - 1]) && pause >= sentencePause) ? i : null;
+    if (cut === null && i - start >= maxWords) {
       // Overlong statement: prefer its best sentence end, then its longest pause.
       let best = -Infinity;
       for (let k = start + MIN_FORCED_WORDS; k <= i; k++) {
@@ -53,16 +61,21 @@ function suggestedCuts(words, from = 0) {
   return cuts;
 }
 
-// Cuts between different detected speakers in words[from, to).
-function turnCuts({ speakers }, from, to) {
+// Cuts in words[from, to) with detected speakers: where the speaker changes and at clear pauses within a turn.
+function turnCuts({ words, speakers }, from, to) {
   const cuts = [];
-  for (let i = from + 1; i < to; i++) if (speakers[i] !== speakers[i - 1]) cuts.push(i);
+  for (let start = from, i = from + 1; i <= to; i++) {
+    if (i < to && speakers[i] === speakers[i - 1]) continue;
+    cuts.push(...suggestedCuts(words, start, i, ONE_VOICE));
+    if (i < to) cuts.push(i);
+    start = i;
+  }
   return cuts;
 }
 
 function statementCuts(state) {
   if (state.inputStart === undefined) return state.cuts ?? suggestedCuts(state.words);
-  // With speaker detection a turn becomes a proposal once the other person has taken over.
+  // With speaker detection a turn becomes a proposal once the other person takes over or a new thought begins.
   if (state.awaitingSpeakers)
     return [...state.cuts, ...turnCuts(state, state.inputStart, state.speakersTo ?? state.inputStart)];
   return [...state.cuts, ...suggestedCuts(state.words, state.inputStart)];
@@ -88,7 +101,7 @@ function assignSpeakers(state, { start, words: voices }, order) {
   return true;
 }
 
-// Fixes the proposals of an input: one per speaker turn, and by the rule where the voices are unknown.
+// Fixes the proposals of an input: by speaker turns, and by the rule where the voices are unknown.
 function closeInput(state) {
   if (state.inputStart === undefined) return;
   const { words, inputStart } = state;
@@ -124,15 +137,23 @@ function rawStatements(state) {
     const speaker = state.acceptedSpeakers?.[start] ?? state.speakers?.[start] ?? nextSpeaker;
     nextSpeaker = speaker === 'a' ? 'b' : 'a';
     const startTime = state.words[start][2];
-    let text = '', endTime = startTime;
+    let text = '', endTime = startTime, paragraph = start;
     for (let j = start; j < end; j++) {
       const word = state.words[j][1].trim().replace(/\s+([,.;:!?…])/g, '$1');
-      if (text && !/^[,.;:!?…]/.test(word)) text += ' ';
+      if (text && !/^[,.;:!?…]/.test(word)) {
+        const before = state.words[j - 1];
+        const breaks = endsSentence(before) &&
+          (state.words[j][2] - before[3] >= PARAGRAPH_PAUSE || j - paragraph >= PARAGRAPH_WORDS);
+        text += breaks ? '\n\n' : ' ';
+        if (breaks) paragraph = j;
+      }
       offsets.push(text.length);
       text += word;
       endTime = Math.max(endTime, state.words[j][3]);
     }
-    return { start, end, text, offsets, startTime, duration: endTime - startTime, speaker };
+    // Only a question at the end is meant for the other person; one that is talked over is often rhetorical.
+    const kind = state.kinds?.[start] ?? (QUESTION.test(text) ? 'frage' : '');
+    return { start, end, text, offsets, startTime, duration: endTime - startTime, speaker, kind };
   });
 }
 
@@ -155,7 +176,18 @@ function changeSpeakers(state, body) {
   return { status: 200 };
 }
 
+// Corrects the suggested kind of an open proposal. Allowed while recording, since it moves no words.
+function changeKind(state, { start, kind }) {
+  if (!KINDS.includes(kind)) return { status: 400, error: 'invalid_review' };
+  if (state.accepted?.[start] || !rawStatements(state).some(s => s.start === start))
+    return { status: 409, error: 'stale_review' };
+  state.kinds = { ...state.kinds, [start]: kind };
+  state.revision++;
+  return { status: 200 };
+}
+
 function changeRawStatements(state, body) {
+  if (state?.mode === 'raw' && body.action === 'kind-raw') return changeKind(state, body);
   if (state?.mode !== 'raw' || state.recording || body.revision !== state.revision)
     return { status: 409, error: 'stale_review' };
   if (body.action === 'speaker-raw' || body.action === 'swap-raw') return changeSpeakers(state, body);
@@ -185,7 +217,8 @@ function acceptRawStatements(state, store, boardId, actor, ranges) {
   const cards = [...requested].sort(([a], [b]) => a - b).map(([start, range]) => {
     const statement = byStart.get(start);
     return statement && statement.end === range?.end &&
-      (range.speaker === undefined || statement.speaker === range.speaker) ? statement : null;
+      (range.speaker === undefined || statement.speaker === range.speaker) &&
+      (range.kind === undefined || statement.kind === range.kind) ? statement : null;
   });
   if (cards.some(s => !s || !s.text)) return { status: 409, error: 'stale_review' };
   ensureTranscriptionSection(state, store, boardId);
@@ -211,6 +244,7 @@ function acceptRawStatements(state, store, boardId, actor, ranges) {
       const left = next < 0 ? endOrd : ordered[next - 1]?.ord ?? section.ord;
       const ord = next < 0 ? left + 1 : (left + ordered[next].ord) / 2;
       const card = { type: 'card', bid: boardId, by: statement.speaker, mode: 'flow', ord,
+        ...(statement.kind ? { role: statement.kind } : {}),
         ...(statement.speaker === actor ? {} : { wb: actor }),
         title: '', text: statement.text, ts: Date.now(), v: 1, acc: {},
         source: { recordingId: state.id, wordStart: statement.start, wordEnd: statement.end - 1 } };

@@ -622,6 +622,9 @@ test('browser', { skip }, async t => {
         !el.dispatchEvent(new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true })));
       assert.ok(claimed, 'the wheel scrolls the board over ' + selector);
     }
+    await frame.click('[data-tr-action="kind"]');
+    await frame.waitForFunction(() => tr.state.statements[0].kind === 'frage' &&
+      document.querySelector('.tc-kind').textContent === 'Frage');
     await frame.click('[data-tr-action="swap"]');
     await frame.waitForFunction(() => tr.state.statements[0].speaker === 'b');
     assert.deepEqual(await proposals(), ['b:First', 'a:Second Third']);

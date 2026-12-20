@@ -43,7 +43,7 @@ async function refreshTranscription(v) {
 const transcriptAction = (action, symbol, label) =>
   `<button class="mini" type="button" data-tr-action="${action}" aria-label="${label}" title="${label}">${ic(symbol)}</button>`;
 
-function transcriptCardHeader(title, actions = '', speaker = '', editable = false) {
+function transcriptCardHeader(title, actions = '', speaker = '', editable = false, symbol = ic('transcript')) {
   const name = pname(speaker);
   const tag = editable ? 'button' : 'span';
   const attribution = speaker ? `<${tag} class="tc-speaker" ${editable
@@ -51,7 +51,7 @@ function transcriptCardHeader(title, actions = '', speaker = '', editable = fals
     <i aria-hidden="true" style="--speaker-color:${esc(pc(speaker))}"></i>
     ${esc(name === '?' ? 'Person ' + speaker.toUpperCase() : name)}</${tag}>` : '';
   return conversationCardHeader({
-    badge: `<span class="ab tc-badge" aria-hidden="true">${ic('transcript')}</span>`,
+    badge: `<span class="ab tc-badge" aria-hidden="true">${symbol}</span>`,
     title: `<span class="ttl">${title}</span>${attribution}`, controls: actions, className: 'tc-card-header'
   });
 }
@@ -203,25 +203,28 @@ function renderTranscriptionCard() {
   queue.textContent = tr.queue.length + (tr.queue.length === 1 ? ' Audioeingabe wartet.' : ' Audioeingaben warten.');
   statements.parentElement.hidden = !drafts.length;
   const key = drafts.length
-    ? proposalState.id + ':' + (recording ? drafts.map(d => d.start + '-' + d.end + d.speaker).join(',') : proposalState.revision) +
+    ? proposalState.id + ':' + (recording ? drafts.map(d => d.start + '-' + d.end + d.speaker + d.kind).join(',') : proposalState.revision) +
       ':' + recording + ':' + me + ':' + tr.splitStart + ':' + ['a', 'b'].map(p => pname(p) + pc(p)).join(',')
     : '';
   let textChanged = statements.dataset.view !== key;
   if (textChanged) {
     statements.dataset.view = key;
-    statements.innerHTML = drafts.map(({ start, end, text, startTime, duration, speaker }, i) => {
+    statements.innerHTML = drafts.map(({ start, end, text, startTime, duration, speaker, kind }, i) => {
       const splitting = start === tr.splitStart;
       const actions = !me ? '' : splitting
         ? transcriptAction('apply-split', 'check', 'Hier teilen') + transcriptAction('cancel-split', 'x', 'Abbrechen')
         : (!recording && end > start + 1 ? transcriptAction('split', 'split', 'Karte teilen') : '') +
           transcriptAction('accept', 'check', 'Vorschlag annehmen');
       const time = `<span class="tm tc-time">Start ${transcriptTime(startTime)} · Dauer ${transcriptTime(duration)}</span>`;
+      const label = esc(ROLES[kind]);
+      const kindLabel = !me || splitting ? label
+        : `<button type="button" class="tc-kind" data-tr-action="kind" title="${kind ? 'Doch keine Frage' : 'Als Frage kennzeichnen'}" aria-label="Art: ${label}. ${kind ? 'Als Aussage' : 'Als Frage'} kennzeichnen">${label}</button>`;
       const merge = me && !recording && !splitting && tr.splitStart === null && drafts[i + 1]?.start === end
         ? `<div class="ins tc-merge" data-tr-start="${start}">
             <button type="button" data-tr-action="merge" aria-label="Vorschläge zusammenführen" title="Vorschläge zusammenführen">${ic('merge')}</button>
           </div>` : '';
       return `<article class="tc-content" tabindex="0" aria-label="Kartenvorschlag" data-tr-start="${start}" style="--pc:${esc(pc(speaker))}">
-        ${transcriptCardHeader('Vorschlag', time + actions, speaker, !!me && !recording && !splitting)}
+        ${transcriptCardHeader(kindLabel, time + actions, speaker, !!me && !recording && !splitting, ic(MOVES[kind]?.[1] || 'transcript'))}
         ${splitting ? '<div class="tx tc-split-editor"><span></span><button type="button" class="tc-split-marker" title="Trennstelle ziehen"></button><span></span></div>'
           : `<div class="tx tc-text tc-proposal-text">${esc(text)}</div>`}
         </article>${merge}`;
@@ -419,7 +422,8 @@ async function editTranscriptionDraft(button) {
   const accepting = action === 'accept' || action === 'accept-all';
   const request = accepting
     ? { action: 'accept-raw', ranges: (action === 'accept-all' ? state.statements : [statement])
-      .map(({ start, end, speaker }) => ({ start, end, speaker })) }
+      .map(({ start, end, speaker, kind }) => ({ start, end, speaker, kind })) }
+    : action === 'kind' ? { action: 'kind-raw', start, kind: statement.kind ? '' : 'frage' }
     : action === 'speaker' || action === 'swap'
     ? { action: action + '-raw', start: statement?.start, revision: state.revision }
     : { action: action === 'merge' ? 'merge-raw' : 'split-raw',

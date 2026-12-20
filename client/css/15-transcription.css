@@ -85,3 +85,5 @@ button.tc-speaker:hover, button.tc-speaker:focus-visible { background: color-mix
 .tc-voice span { flex: 1; color: var(--mute); }
 .tc-voice-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tc-voices .mini { width: auto; padding: 0 7px; color: var(--acc); white-space: nowrap; }
+.tc-kind { padding: 1px 5px; margin-left: -5px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.tc-kind:hover, .tc-kind:focus-visible { background: color-mix(in srgb, var(--acc) 14%, transparent); }

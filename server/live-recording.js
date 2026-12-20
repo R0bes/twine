@@ -7,7 +7,7 @@ const { createBuffer } = require('./transcription-buffer');
 const { active, client } = require('./transcription-api');
 const { reviewContributions, transcriptionView, REVIEW_ACTIONS } = require('./transcription-review');
 const { loadExperiment } = require('./experiment');
-const { ensureTranscriptionSection, inputSectionId, rawStatements, acceptRawStatements, assignSpeakers,
+const { ensureTranscriptionSection, inputSectionId, rawStatements, acceptRawStatements, changeRawStatements, assignSpeakers,
   closeInput, recoverInput } = require('./transcription-section');
 const { readVoices, speakerOrder, recognizeSpeakers, learnVoices } = require('./voices');
 const sessions = new Map();
@@ -51,8 +51,9 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
         ensureTranscriptionSection(state, store, boardId);
         return transcriptionView(state, { busy: !!processing, recording: true });
       }
-      if (state && rawOnly && body.action === 'accept-raw') {
-        const result = acceptRawStatements(state, store, boardId, actor, body.ranges);
+      if (state && rawOnly && ['accept-raw', 'kind-raw'].includes(body.action)) {
+        const result = body.action === 'kind-raw' ? changeRawStatements(state, body)
+          : acceptRawStatements(state, store, boardId, actor, body.ranges);
         if (result.status !== 200) return result;
         save();
         return transcriptionView(state, { recording: true });

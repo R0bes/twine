@@ -249,11 +249,11 @@ test('raw proposals follow the detected voices once the recording ends', async t
   const live = await record([[0, 'Ja.', 0, 0.2, 1], [1, 'Gut.', 2, 2.2, 1], [2, 'Nein', 2.3, 2.5, 1]], [0, 0, 1]);
   assert.deepEqual(live.statements, []);
   assert.equal(live.unassignedText, 'Ja. Gut. Nein');
-  assert.deepEqual(proposals(), ['a:Ja. Gut.', 'b:Nein'], 'a pause of the same speaker does not cut');
+  assert.deepEqual(proposals(), ['a:Ja.\n\nGut.', 'b:Nein'], 'a pause of the same speaker does not cut');
   // A later input without usable voices falls back to the rule and keeps the earlier proposals.
   const second = await record([[0, 'Eins.', 0, 0.2, 1], [1, 'Zwei.', 2, 2.2, 1]], [null, null]);
   assert.equal(second.statements.length, 2);
-  assert.deepEqual(proposals(), ['a:Ja. Gut.', 'b:Nein', 'a:Eins.', 'b:Zwei.']);
+  assert.deepEqual(proposals(), ['a:Ja.\n\nGut.', 'b:Nein', 'a:Eins.', 'b:Zwei.']);
   assert.equal(f.read().awaitingSpeakers, undefined);
 });
 
