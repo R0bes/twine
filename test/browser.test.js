@@ -481,6 +481,7 @@ test('browser', { skip }, async t => {
     mira.on('dialog', dialog => { mira.errors.push('Unexpected board deletion dialog'); void dialog.dismiss(); });
     await mira.click('.board [aria-label="Löschen"]');
     await mira.waitForSelector('.board [aria-label="Löschen bestätigen"]');
+    assert.equal(await mira.$eval('.board .del.armed', e => e.textContent), '', 'only the check mark');
     assert.equal((await mira.$$('.board')).length, 2);
     await mira.keyboard.press('Escape');
     await mira.waitForSelector('.board [aria-label="Löschen bestätigen"]', { hidden: true });

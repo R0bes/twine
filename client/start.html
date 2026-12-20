@@ -64,7 +64,6 @@
   .acts button { opacity: .5; }
   .acts button:hover, .acts button:focus-visible { opacity: 1; color: var(--acc); background: color-mix(in srgb, var(--acc) 10%, transparent); }
   .acts button.del:hover, .acts button.del:focus-visible, .acts button.del.armed { color: #e03131; background: #e0313115; opacity: 1; }
-  .acts button.del.armed { display: flex; gap: 5px; width: auto; padding: 0 7px; font-size: .75rem; white-space: nowrap; }
   .line:hover .acts, .line:focus-within .acts, .line:has(.del.armed) .acts { opacity: 1; transform: none; pointer-events: auto; }
   @media (hover: none) { .acts { opacity: 1; transform: none; pointer-events: auto; } }
   /* the code slots: small rings in the colours of the icon columns; while the grid is open, each stands over its column */
@@ -341,7 +340,7 @@
         resetRemoval?.();
         x.classList.add('armed');
         x.setAttribute('aria-label', label + ' bestätigen');
-        x.innerHTML = icon('M5 12l5 5L20 7') + '<span>' + label + '?</span>';
+        x.innerHTML = icon('M5 12l5 5L20 7');
         resetRemoval = () => {
           x.classList.remove('armed');
           x.setAttribute('aria-label', label);
