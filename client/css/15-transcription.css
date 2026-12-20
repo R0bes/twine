@@ -134,3 +134,12 @@ body.shared #now-card { outline: 2px solid var(--acc); outline-offset: 3px; bord
 @keyframes live-mic-pulse { 50% { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .live-mic { animation: none; } }
 .tc-input-controls .tc-progress { margin-left: auto; }
+
+#now-card .live-mic, #now-card .live-mic svg { color: var(--acc) !important; stroke: var(--acc) !important; }
+#now-card .live-mic svg * { stroke: var(--acc) !important; }
+#now-card .composer-speaker { background: var(--pc); color: white; border-radius: 50%; width: 25px; height: 25px; flex: 0 0 25px; border: 0; font-weight: 600; }
+#now-card:not(.transcribing) { position: relative; padding-right: 36px; }
+#now-card:not(.transcribing) > .composer-speaker { position: absolute; top: 5px; right: 5px; }
+.it.draft { position: relative; }
+.it.draft .draft-footer { position: absolute; bottom: 3px; right: 5px; padding: 0; }
+.it.draft .tx { padding-right: 26px; }
