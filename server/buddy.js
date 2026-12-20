@@ -73,6 +73,9 @@ const INSTRUCTIONS = `Dies ist ein Buddy-Exchange aus Twine. Antworte mit genau 
  "add":{"cards":[],"links":[]},"update":{"cards":[],"links":[]},"delete":["<id>"],
  "integratedRounds":["<id jeder Runde, deren Transkript du eingearbeitet hast>"],"buddyState":{}}
 Regeln:
+- Klassifiziere Gesprächsbeiträge mit den vorhandenen role- und flags-Werten; erfinde keine neuen Kartentypen.
+- Beziehungen zwischen Beiträgen können als links vorgeschlagen werden, wenn sie im Gespräch begründet sind.
+- Eigenständige analytische Beobachtungen gehören in buddyState.insights als Liste von Objekten mit text und cardIds. Trenne Beobachtungen von Interpretationen; ändere keine Originalaussage dafür.
 - Bestehende ids bleiben unverändert. Neue ids beginnen mit "n": n1, n2, …
 - Karte: {"id","by":"a"|"b" (wer spricht),"role":""|"frage"|"antwort"|"wunsch"|"reaktion"|"regel"|"zeitpunkt"|"abschnitt","title","text","ord":Zahl (Reihenfolge),"flags":["wichtig"|"schluessel"|"merken"]}
 - Zeitabschnitt (Karte mit role "abschnitt"): zusätzlich "endOrd" (ord der letzten enthaltenen Karte) und "color" (#rrggbb).
