@@ -269,6 +269,10 @@ test('a turn becomes a proposal as soon as the other person takes over', async t
   f.start({ mode: 'raw', source: 'microphone', sampleRate: 16000 });
   const view = (method = 'GET', body = {}) => sessions.get('b1').access(store, method, body, 'a').state;
   const proposals = () => view().statements.map(s => s.speaker + ':' + s.text);
+  f.ws.emit('message', Buffer.alloc(32000 * 2), true);
+  f.ws.command('mark', { kind: 'wichtig' });
+  f.ws.command('mark', { kind: 'unknown' });
+  assert.deepEqual(f.read().marks, [{ kind: 'wichtig', time: 1 }]);
   f.events.emit('final', { type: 'final', words: spoken(5) });
   f.events.emit('speakers', { start: 0, words: [0, 0] });
   assert.deepEqual(proposals(), []);

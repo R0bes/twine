@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { promoteContribution, transcriptionView } = require('../server/transcription-review');
-const { rawStatements, changeRawStatements, acceptRawStatements, recoverInput } = require('../server/transcription-section');
+const { addMark, rawStatements, changeRawStatements, acceptRawStatements, recoverInput } = require('../server/transcription-section');
 
 function store() {
   const docs = new Map();
@@ -166,4 +166,19 @@ test('a closing question is suggested as such and can be corrected', () => {
   assert.equal(accept('').status, 409, 'what is accepted must be what was shown');
   assert.equal(accept('frage').status, 200);
   assert.equal(s.query('items').find(({ data }) => data.text === 'Kommst du?').data.role, 'frage');
+});
+
+test('markers belong to what had just been said and reach the card', () => {
+  const words = Array.from({ length: 6 }, (_, i) => [i, 'w' + i, i * 2, i * 2 + 1, 1]);
+  const state = { id: 'input-b1', mode: 'raw', words: words.slice(0, 5), recording: true, awaitingSpeakers: true,
+    inputStart: 0, cuts: [], revision: 1, speakers: ['a', 'a', 'b', 'b', 'a'], speakersTo: 5 };
+  addMark(state, 'wichtig', 3);
+  addMark(state, 'frage', 4.5); // pressed while b had just begun: meant for a
+  addMark(state, 'wichtig', 30); // still being spoken
+  assert.equal(addMark(state, 'anything', 3), false);
+  const view = () => rawStatements(state).map(s => [s.speaker, s.kind, ...s.flags]);
+  assert.deepEqual(view(), [['a', 'frage', 'wichtig'], ['b', '']]);
+  const s = store();
+  assert.equal(acceptRawStatements(state, s, 'b1', 'a', [{ start: 0, end: 2 }]).status, 200);
+  assert.deepEqual(s.query('items').find(({ data }) => data.source).data.flags, ['wichtig']);
 });

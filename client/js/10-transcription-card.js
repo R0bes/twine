@@ -131,7 +131,7 @@ function renderTranscriptionCard() {
       ${transcriptCardHeader('Eingabe')}
       <div class="tc-progress" role="status" hidden><span class="tc-spinner">${ic('spinner')}</span><span class="tc-progress-text"></span></div>
       <div class="tx tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div>
-      <div class="tc-input-controls"><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
+      <div class="tc-input-controls"><button class="mini tc-recorder-open" data-tr-action="recorder" aria-label="Aufnahmeansicht" title="Aufnahmeansicht" hidden>${ic('i_wichtig')}</button><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
       <div class="tc-queue" role="status" hidden></div>
     </article>`;
     const controls = host.querySelector('.tc-input-controls');
@@ -193,6 +193,7 @@ function renderTranscriptionCard() {
   progressLabel.textContent = progressText;
   const stop = host.querySelector('.tc-stop');
   stop.hidden = !c;
+  host.querySelector('.tc-recorder-open').hidden = !(c?.showBoard && !c.stopping && recorderScreen.matches);
   stop.disabled = !!c?.stopping;
   const acceptAll = host.querySelector('.tc-accept-all');
   acceptAll.hidden = !me || !drafts.length;
@@ -203,13 +204,13 @@ function renderTranscriptionCard() {
   queue.textContent = tr.queue.length + (tr.queue.length === 1 ? ' Audioeingabe wartet.' : ' Audioeingaben warten.');
   statements.parentElement.hidden = !drafts.length;
   const key = drafts.length
-    ? proposalState.id + ':' + (recording ? drafts.map(d => d.start + '-' + d.end + d.speaker + d.kind).join(',') : proposalState.revision) +
+    ? proposalState.id + ':' + (recording ? drafts.map(d => d.start + '-' + d.end + d.speaker + d.kind + d.flags).join(',') : proposalState.revision) +
       ':' + recording + ':' + me + ':' + tr.splitStart + ':' + ['a', 'b'].map(p => pname(p) + pc(p)).join(',')
     : '';
   let textChanged = statements.dataset.view !== key;
   if (textChanged) {
     statements.dataset.view = key;
-    statements.innerHTML = drafts.map(({ start, end, text, startTime, duration, speaker, kind, title }, i) => {
+    statements.innerHTML = drafts.map(({ start, end, text, startTime, duration, speaker, kind, title, flags }, i) => {
       const splitting = start === tr.splitStart;
       const actions = !me ? '' : splitting
         ? transcriptAction('apply-split', 'check', 'Hier teilen') + transcriptAction('cancel-split', 'x', 'Abbrechen')
@@ -219,13 +220,14 @@ function renderTranscriptionCard() {
       const label = esc(ROLES[kind]);
       const kindLabel = !me || splitting ? label
         : `<button type="button" class="tc-kind" data-tr-action="kind" title="${kind ? 'Doch keine Frage' : 'Als Frage kennzeichnen'}" aria-label="Art: ${label}. ${kind ? 'Als Aussage' : 'Als Frage'} kennzeichnen">${label}</button>`;
+      const flagLabels = flags.map(k => `<span class="tc-flag" style="color:${FLAGS[k][2]}" title="${esc(FLAGS[k][0])}">${ic(FLAGS[k][1])}</span>`).join('');
       const titleLabel = !title ? '' : `<span class="tc-suggested-title">${esc(title)}${me && !splitting ? transcriptAction('untitle', 'x', 'Titelvorschlag entfernen') : ''}</span>`;
       const merge = me && !recording && !splitting && tr.splitStart === null && drafts[i + 1]?.start === end
         ? `<div class="ins tc-merge" data-tr-start="${start}">
             <button type="button" data-tr-action="merge" aria-label="Vorschläge zusammenführen" title="Vorschläge zusammenführen">${ic('merge')}</button>
           </div>` : '';
       return `<article class="tc-content" tabindex="0" aria-label="Kartenvorschlag" data-tr-start="${start}" style="--pc:${esc(pc(speaker))}">
-        ${transcriptCardHeader(kindLabel + titleLabel, time + actions, speaker, !!me && !recording && !splitting, ic(MOVES[kind]?.[1] || 'transcript'))}
+        ${transcriptCardHeader(kindLabel + flagLabels + titleLabel, time + actions, speaker, !!me && !recording && !splitting, ic(MOVES[kind]?.[1] || 'transcript'))}
         ${splitting ? '<div class="tx tc-split-editor"><span></span><button type="button" class="tc-split-marker" title="Trennstelle ziehen"></button><span></span></div>'
           : `<div class="tx tc-text tc-proposal-text">${esc(text)}</div>`}
         </article>${merge}`;
@@ -278,7 +280,7 @@ function renderVoiceSetup(panel) {
     `<button class="mini" type="button" data-tr-action="${action}" ${extra}>${label}</button>`;
   const status = p => sampling?.person === p
     ? sampling.state === 'recording' ? 'Bitte sprechen …' : sampling.state === 'checking' ? 'Wird geprüft …' : 'Mikrofon startet …'
-    : voices[p] ? 'Stimme bekannt' : 'Noch keine Stimme';
+    : voices[p] ? 'Stimme bekannt' : 'Stimme fehlt';
   panel.innerHTML = `<h3>Wer ist wer?</h3>
     <p>Jede Person spricht einmal etwa ${VOICE_SAMPLE_SECONDS} Sekunden allein, so wie später im Gespräch. Gespeichert wird nur ein Stimmprofil bei diesem Board, nicht die Aufnahme.</p>
     ${['a', 'b'].map(p => `<div class="tc-voice${sampling?.person === p && sampling.state === 'recording' ? ' recording' : ''}" style="--pc:${esc(pc(p))}">
@@ -366,6 +368,7 @@ function paintTranscription() {
     renderRail();
     drawMini();
   }
+  renderRecorder();
 }
 
 function selectAudioFile() {
@@ -401,6 +404,11 @@ document.addEventListener('click', e => {
   if (!button) return;
   if (button.dataset.trAction === 'stop') tr?.capture?.stop();
   else if (button.dataset.trAction.startsWith('voice')) void voiceAction(button);
+  else if (button.dataset.trAction === 'mark') markRecording(button);
+  else if (button.dataset.trAction.startsWith('recorder')) {
+    if (tr?.capture) tr.capture.showBoard = button.dataset.trAction === 'recorder-board';
+    paintTranscription();
+  }
   else void editTranscriptionDraft(button);
 });
 
@@ -511,6 +519,8 @@ async function startRawTranscription(file = null) {
     if (cleaned) return;
     cleaned = true;
     clearTimeout(timer);
+    document.removeEventListener('visibilitychange', keepScreenOn);
+    window.removeEventListener('beforeunload', onLeaving);
     await releaseAudio();
     socket?.close();
     if (ready) v.last = { mode: 'raw', source: capture.source, fileName: capture.fileName,
@@ -546,6 +556,19 @@ async function startRawTranscription(file = null) {
       timer = setTimeout(() => fail('Abschluss nicht bestätigt. Bitte Transkription prüfen.'), 300000 + seconds * 1000);
     } else fail('Verbindung unterbrochen.');
   }
+  capture.mark = kind => {
+    if (!ready || stopped || cleaned || socket.readyState !== WebSocket.OPEN) return false;
+    socket.send(JSON.stringify({ type: 'mark', kind }));
+    return true;
+  };
+  // The system drops the lock whenever the page is hidden, e.g. by a call or the power button.
+  function keepScreenOn() {
+    if (document.visibilityState !== 'visible' || !navigator.wakeLock) return;
+    navigator.wakeLock.request('screen').then(lock => {
+      if (cleaned || stopped) void lock.release(); else wake = lock;
+    }).catch(() => {});
+  }
+  const onLeaving = e => { if (!stopped && !cleaned) e.preventDefault(); };
   capture.stop = () => {
     if (stopped || cleaned) return;
     stopped = true;
@@ -631,9 +654,9 @@ async function startRawTranscription(file = null) {
           for (const track of media.getTracks()) track.onended = () => {
             if (!stopped && !cleaned) fail('Mikrofon nicht mehr verfügbar.');
           };
-          navigator.wakeLock?.request('screen').then(lock => {
-            if (cleaned || stopped) void lock.release(); else wake = lock;
-          }).catch(() => {});
+          keepScreenOn();
+          document.addEventListener('visibilitychange', keepScreenOn);
+          window.addEventListener('beforeunload', onLeaving);
         }
         update();
         if (tr === v) void refreshTranscription(v);

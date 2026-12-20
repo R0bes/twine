@@ -30,7 +30,7 @@ Ollama ist lokale Rekonstruktionshilfe, nicht Buddy. Orange für native Twine-Fu
 - AP09 Responsive Board: dynamische Kartenbreite, vertikale Bildschirme, Board-Grenzen, Resize to Screen.
 - AP10 Mobile View: Kartenproportionen, Touch, Einfüge-Buttons.
 - AP11 Multi-Device Access: parallele Anmeldung, Gerätezuordnung, QR-Code, Check-in.
-- AP12 Recording Controller: reduzierte Smartphone-Ansicht, Display aktiv, Schutz vor versehentlichem Stoppen.
+- AP12 Recording Controller: reduzierte Smartphone-Ansicht, Display aktiv, Schutz vor versehentlichem Stoppen. **Umgesetzt**, mit echtem Smartphone noch zu erproben.
 - AP13 Shared Screen Mode: Gemeinsam/Ich, explizite Bestätigung durch beide, keine automatische inhaltliche Zustimmung.
 - AP14 Presence & Waiting States: Beitritt, Wartezustand, Verlassen, Verbindungsabbruch.
 - AP15 Question Status: beantwortete und offene Fragen korrekt darstellen.
@@ -46,7 +46,7 @@ Ollama ist lokale Rekonstruktionshilfe, nicht Buddy. Orange für native Twine-Fu
 ## D – Conversation Experience
 
 - AP21 Session Rhythm: Ziele, optionale Zeitrahmen, Slots, Pausen; kein erzwungener Aufnahmestopp.
-- AP22 Live Bookmarks: Smartphone und gesprochene Hinweise.
+- AP22 Live Bookmarks: Smartphone (**umgesetzt**: Wichtig, Frage) und gesprochene Hinweise (offen).
 - AP23 Interaction Timeline: während Aufnahme sichtbare Karten, Fokus, gespeicherte Änderungen, Bestätigung, Playback; keine kleinteilige Maus-/Tastaturüberwachung. Geräte serverseitig zeitlich korrelieren.
 - AP24 Communication Layers: Gespräch, Meta-Gespräch, Buddy-Kontext.
 - AP25 Annotations: Wahrnehmung, Intention, Kontext; bevorzugt aus gesprochenen Folgebeiträgen.

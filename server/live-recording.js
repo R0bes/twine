@@ -7,7 +7,7 @@ const { createBuffer } = require('./transcription-buffer');
 const { active, client } = require('./transcription-api');
 const { reviewContributions, transcriptionView, REVIEW_ACTIONS } = require('./transcription-review');
 const { loadExperiment } = require('./experiment');
-const { ensureTranscriptionSection, inputSectionId, rawStatements, acceptRawStatements, changeRawStatements, assignSpeakers,
+const { addMark, ensureTranscriptionSection, inputSectionId, rawStatements, acceptRawStatements, changeRawStatements, assignSpeakers,
   closeInput, recoverInput } = require('./transcription-section');
 const { readVoices, speakerOrder, recognizeSpeakers, learnVoices } = require('./voices');
 const sessions = new Map();
@@ -195,6 +195,11 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
         });
         stream.events.on('end', () => { void finish(); });
         stream.events.on('failure', error => { void finish(error); });
+      } else if (msg.type === 'mark' && stream && rawOnly) {
+        if (addMark(state, msg.kind, state.audioBytes / (2 * state.sampleRate))) {
+          state.revision++;
+          save();
+        }
       } else if (msg.type === 'end' && stream && !ending) {
         ending = true; stream.end();
       } else throw new Error('Invalid recording command');

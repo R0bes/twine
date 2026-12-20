@@ -27,6 +27,8 @@ const ONE_VOICE = { sentencePause: 2, anyPause: 10, maxWords: 120 };
 const PARAGRAPH_PAUSE = 1;
 const PARAGRAPH_WORDS = 50;
 const KINDS = ['', 'frage'];
+const MARKS = ['wichtig', 'frage'];
+const REACTION_SECONDS = 1; // people press a marker after they heard something
 const END_OF_SENTENCE = /[.!?][»”’"')\]]*$/;
 const QUESTION = /\?[»”’"')\]]*$/;
 const TRAILING_OFF = /(\.{2,}|…)[»”’"')\]]*$/;
@@ -127,6 +129,17 @@ function recoverInput(state) {
   return state;
 }
 
+// A marker set during a recording, at a time of the audio.
+function addMark(state, kind, time) {
+  if (!MARKS.includes(kind)) return false;
+  state.marks = [...(state.marks || []), { kind, time: Math.max(0, time - REACTION_SECONDS) }];
+  return true;
+}
+
+// Markers count for what was being said or had just been said.
+const marksOf = (state, start, end) => (state.marks || []).filter(({ time }) =>
+  time >= state.words[start][2] && time < (state.words[end]?.[2] ?? Infinity)).map(mark => mark.kind);
+
 // A suggested title belongs to exactly these words; dividing or joining cards drops it.
 const titleKey = ({ start, end }) => start + '-' + end;
 
@@ -155,8 +168,10 @@ function rawStatements(state) {
       endTime = Math.max(endTime, state.words[j][3]);
     }
     // Only a question at the end is meant for the other person; one that is talked over is often rhetorical.
-    const kind = state.kinds?.[start] ?? (QUESTION.test(text) ? 'frage' : '');
+    const marks = marksOf(state, start, end);
+    const kind = state.kinds?.[start] ?? (QUESTION.test(text) || marks.includes('frage') ? 'frage' : '');
     return { start, end, text, offsets, startTime, duration: endTime - startTime, speaker, kind,
+      flags: marks.includes('wichtig') ? ['wichtig'] : [],
       title: state.titles?.[titleKey({ start, end })] || '' };
   });
 }
@@ -258,6 +273,7 @@ function acceptRawStatements(state, store, boardId, actor, ranges) {
       const ord = next < 0 ? left + 1 : (left + ordered[next].ord) / 2;
       const card = { type: 'card', bid: boardId, by: statement.speaker, mode: 'flow', ord,
         ...(statement.kind ? { role: statement.kind } : {}),
+        ...(statement.flags.length ? { flags: statement.flags } : {}),
         ...(statement.speaker === actor ? {} : { wb: actor }),
         // Only a title that was on screen is taken over.
         title: requested.get(statement.start).title === statement.title ? statement.title : '', text: statement.text, ts: Date.now(), v: 1, acc: {},
@@ -276,5 +292,5 @@ function acceptRawStatements(state, store, boardId, actor, ranges) {
   return { status: 200 };
 }
 
-module.exports = { titleKey, ensureTranscriptionSection, inputSectionId, statementCuts, rawStatements,
+module.exports = { titleKey, addMark, ensureTranscriptionSection, inputSectionId, statementCuts, rawStatements,
   changeRawStatements, acceptRawStatements, assignSpeakers, closeInput, recoverInput };
