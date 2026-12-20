@@ -471,7 +471,7 @@ test('browser', { skip }, async t => {
     const frame = await boardOf(page);
     await frame.waitForFunction(() => me === 'a' && tr?.loaded && !tr.state);
     await frame.waitForSelector('.tc-raw #comp', { visible: true });
-    assert.equal(await frame.$eval('#now-card .tc-title', el => el.textContent), 'Input');
+    assert.equal(await frame.$eval('#now-card .tc-title', el => el.textContent), 'Eingabe');
     await frame.$eval('#now-card', el => { el.sameElement = true; });
     return { page, frame };
   }
@@ -497,7 +497,7 @@ test('browser', { skip }, async t => {
       document.querySelector('#now-card').closest('.secw')?.dataset.sec === tr.state.id);
     assert.equal(await frame.$eval('#rail .tl.n', e => e.textContent), 'Jetzt');
     assert.ok(await frame.$('#rail .rcon.now-link'));
-    assert.equal((await frame.$$('#rail .rd.m.rn')).length, 2, 'the Now range has a start and end marker');
+    assert.equal((await frame.$('#rail .rd.rn')).length, 1, 'Now has a single marker');
     assert.ok(await frame.$('.tc-raw #comp'));
     assert.equal(await frame.evaluate(() => tr.state.cards.length), 0);
     const id = await frame.evaluate(() => cur);
