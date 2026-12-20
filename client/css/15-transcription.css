@@ -48,32 +48,23 @@
 .tc-stop { color: #e03131; width: 32px; height: 32px; }
 .tc-stop:hover { background: color-mix(in srgb, #e03131 11%, transparent); }
 .tc-content { --pc: var(--acc); background: color-mix(in srgb, var(--pc) 7%, var(--card)); margin: 6px 0 0; user-select: text; }
-.tc-card-header .tc-badge { --rk: var(--pc); }
-.tc-card-header { flex-wrap: wrap; }
-.tc-time { white-space: nowrap; }
-.tc-speaker { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; }
-button.tc-speaker { padding: 1px 5px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; cursor: pointer; }
-button.tc-speaker:hover, button.tc-speaker:focus-visible { background: color-mix(in srgb, var(--acc) 14%, transparent); }
-.tc-speaker i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--speaker-color); }
-.tc-card-header [data-tr-action="accept"],
-.tc-card-header [data-tr-action="split"],
-.tc-card-header [data-tr-action="apply-split"] { color: var(--pc); }
-.tc-proposals { margin-top: 12px; }
-.tc-proposals > h3 { margin: 0 4px; color: var(--mute); font-size: 13px; font-weight: 600; }
-.tc-merge { margin-top: 6px; }
-.tc-merge:not(:hover):not(:focus-within) button { opacity: 0; }
-.tc-split-editor { cursor: text; user-select: none; }
-.tc-split-marker {
+/* A proposal is a normal card that is not settled yet. */
+.it.draft { outline: 1.5px dashed color-mix(in srgb, var(--pc) 55%, transparent); outline-offset: -1.5px; box-shadow: none; }
+.it.draft.sel { outline-style: solid; }
+.mini.accept { color: var(--pc); }
+.ins .join { color: var(--acc); }
+.split-editor { cursor: text; user-select: none; }
+.split-marker {
   position: relative; display: inline-block; vertical-align: text-bottom; z-index: 1;
   width: 12px; min-width: 12px; height: 1.15em; min-height: 0; margin-right: 2px;
-  padding: 0; border-radius: 3px; background: transparent; cursor: ew-resize; touch-action: none;
+  padding: 0; border: 0; border-radius: 3px; background: transparent; cursor: ew-resize; touch-action: none;
 }
-.tc-split-marker::before, .tc-split-marker::after {
+.split-marker::before, .split-marker::after {
   content: ''; position: absolute; left: 50%; transform: translateX(-50%); background: var(--acc); pointer-events: none;
 }
-.tc-split-marker::before { top: 0; bottom: 0; width: 2px; border-radius: 2px; }
-.tc-split-marker::after { top: -3px; width: 7px; height: 7px; border-radius: 50%; }
-.tc-split-marker:hover, .tc-split-marker:focus-visible { background: color-mix(in srgb, var(--acc) 18%, transparent); }
+.split-marker::before { top: 0; bottom: 0; width: 2px; border-radius: 2px; }
+.split-marker::after { top: -3px; width: 7px; height: 7px; border-radius: 50%; }
+.split-marker:hover, .split-marker:focus-visible { background: color-mix(in srgb, var(--acc) 18%, transparent); }
 .tc-partial, .tc-placeholder { color: var(--mute); }
 .tc-notice { margin: 8px 6px 0; }
 .tc-voices { margin: 8px 4px 0; font-size: 13px; }
@@ -87,10 +78,6 @@ button.tc-speaker:hover, button.tc-speaker:focus-visible { background: color-mix
 .tc-voice-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tc-voices .mini, .tc-accept-all.mini, .tc-swap.mini { display: inline-flex; flex-direction: row; align-items: center; gap: 4px; }
 .tc-voices .mini { width: auto; padding: 0 7px; color: var(--acc); white-space: nowrap; }
-.tc-kind { padding: 1px 5px; margin-left: -5px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; cursor: pointer; }
-.tc-kind:hover, .tc-kind:focus-visible { background: color-mix(in srgb, var(--acc) 14%, transparent); }
-.tc-suggested-title { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; font-weight: 600; }
-.tc-flag { display: inline-flex; margin-left: 4px; vertical-align: middle; }
 #recorder {
   position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; gap: 14px;
   padding: max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
@@ -111,3 +98,4 @@ button.tc-speaker:hover, button.tc-speaker:focus-visible { background: color-mix
 #recorder footer button { min-height: 56px; }
 #recorder .rec-stop { border-color: #ff4d4d; background: linear-gradient(#a32828, #a32828) 0 0 / 0 100% no-repeat #23262e; }
 #recorder .rec-stop.holding { background-size: 100% 100%; transition: background-size 1s linear; }
+.it.draft ~ #now-card .tc-header { margin-top: 10px; }

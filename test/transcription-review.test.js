@@ -2,12 +2,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { promoteContribution, transcriptionView } = require('../server/transcription-review');
-const { addMark, rawStatements, changeRawStatements, acceptRawStatements, recoverInput } = require('../server/transcription-section');
+const { addMark, rawStatements, publishProposals, draftsOf, recoverInput } = require('../server/transcription-section');
 
 function store() {
   const docs = new Map();
-  return { get: p => docs.get(p), query: () => [...docs].map(([id, data]) => ({ id, data })),
-    batch: changes => { for (const [p, d] of changes) docs.set(p, d); } };
+  return { get: p => docs.get(p), query: () => [...docs].map(([p, data]) => ({ id: p.slice('items/'.length), data })),
+    batch: changes => { for (const [p, d] of changes) d ? docs.set(p, d) : docs.delete(p); } };
 }
 const reviewed = { confirmed: true, speaker: 'a', text: 'Reviewed text', wordStart: 10, wordEnd: 12 };
 
@@ -56,10 +56,6 @@ test('raw proposals need a finished sentence and a pause, and stay stable while 
   assert.deepEqual(ranges({ words, recording: true }), [[0, 12], [12, 13]]);
   const state = { words, mode: 'raw', recording: false, revision: 1 };
   assert.deepEqual(ranges(state), [[0, 12], [12, 13], [13, 14]]);
-  assert.equal(changeRawStatements(state, { action: 'merge-raw', cut: 12, revision: 1 }).status, 200);
-  assert.deepEqual(ranges(state), [[0, 13], [13, 14]]);
-  assert.equal(changeRawStatements(state, { action: 'split-raw', cut: 5, revision: 2 }).status, 200);
-  assert.deepEqual(state.fixedCuts, [5]);
   assert.equal(state.words, words);
 });
 
@@ -85,39 +81,16 @@ test('only the open words appear as raw text across incoming batches', () => {
     [i, i === 11 ? 'Satzende.' : 'Wort' + i, i * 0.3 + (i > 11 ? 1 : 0), i * 0.3 + 0.1 + (i > 11 ? 1 : 0)]);
   const state = { words: words.slice(0, 12), cards: [], mode: 'raw', recording: true };
   let view = transcriptionView(state).state;
-  assert.deepEqual(view.statements, []);
   assert.match(view.unassignedText, /Satzende\.$/);
 
   state.words.push(...words.slice(12));
   view = transcriptionView(state).state;
-  assert.deepEqual(view.statements.map(s => s.end), [12]);
   assert.equal(view.unassignedText, 'Wort12 Wort13');
   assert.match(view.transcript, /Satzende\. Wort12 Wort13$/);
 
   state.recording = false;
   view = transcriptionView(state).state;
-  assert.deepEqual(view.statements.map(s => s.end), [12, 14]);
   assert.equal(view.unassignedText, '');
-});
-
-test('speaker corrections change only open proposals and keep alternating guesses in place', () => {
-  const words = ['Eins.', 'Zwei.', 'Drei.', 'Vier.'].map((text, i) => [i, text, i, i + 0.2, 1]);
-  const state = { words, mode: 'raw', recording: false, revision: 1, cuts: [1, 2, 3],
-    accepted: { 0: 'card' }, acceptedSpeakers: { 0: 'a' } };
-  const speakers = () => rawStatements(state).map(s => s.speaker).join('');
-  const change = body => changeRawStatements(state, { revision: state.revision, ...body }).status;
-  assert.equal(speakers(), 'abab');
-  assert.equal(change({ action: 'speaker-raw', start: 1 }), 200);
-  assert.equal(speakers(), 'aaab');
-  assert.equal(change({ action: 'swap-raw' }), 200);
-  assert.equal(speakers(), 'abba');
-  assert.equal(change({ action: 'speaker-raw', start: 0 }), 409);
-  assert.equal(change({ action: 'swap-raw', revision: 1 }), 409);
-  // Merging takes the first speaker; splitting again brings the second one back.
-  assert.equal(change({ action: 'merge-raw', cut: 3 }), 200);
-  assert.equal(speakers(), 'abb');
-  assert.equal(change({ action: 'split-raw', cut: 3 }), 200);
-  assert.equal(speakers(), 'abba');
 });
 
 test('an interrupted recording still offers proposals', () => {
@@ -147,25 +120,13 @@ test('a turn is divided at clear pauses, and long cards get paragraphs', () => {
     speakers: words.map(() => 'a'), speakersTo: words.length };
   const texts = () => rawStatements(state).map(s => s.text);
   assert.deepEqual(texts(), ['Das war gut.\n\nUnd dann noch das.', 'Neuer Gedanke, der erst stockt']);
-  const [first] = rawStatements(state);
-  assert.equal(first.text.slice(first.offsets[3]), 'Und dann noch das.');
 });
 
-test('a closing question is suggested as such and can be corrected', () => {
+test('a closing question is suggested as such', () => {
   const words = ['Was', 'soll', 'das?', 'Egal.', 'Kommst', 'du?'].map((w, i) => [i, w, i, i + 0.5, 1]);
   const state = { mode: 'raw', words, recording: false, revision: 1, cuts: [4], speakers: ['a', 'a', 'a', 'a', 'b', 'b'] };
   const kinds = () => rawStatements(state).map(s => s.kind);
   assert.deepEqual(kinds(), ['', 'frage'], 'a question that is talked over is no question to the other person');
-  assert.equal(changeRawStatements(state, { action: 'kind-raw', start: 4, kind: 'regel' }).status, 400);
-  assert.equal(changeRawStatements(state, { action: 'kind-raw', start: 3, kind: 'frage' }).status, 409);
-  assert.equal(changeRawStatements(state, { action: 'kind-raw', start: 0, kind: 'frage' }).status, 200);
-  assert.deepEqual(kinds(), ['frage', 'frage']);
-  const s = store();
-  const accept = kind => acceptRawStatements(state, s, 'b1', 'a', [{ start: 4, end: 6, speaker: 'b', kind }]);
-  state.id = 'input-b1';
-  assert.equal(accept('').status, 409, 'what is accepted must be what was shown');
-  assert.equal(accept('frage').status, 200);
-  assert.equal(s.query('items').find(({ data }) => data.text === 'Kommst du?').data.role, 'frage');
 });
 
 test('markers belong to what had just been said and reach the card', () => {
@@ -179,6 +140,41 @@ test('markers belong to what had just been said and reach the card', () => {
   const view = () => rawStatements(state).map(s => [s.speaker, s.kind, ...s.flags]);
   assert.deepEqual(view(), [['a', 'frage', 'wichtig'], ['b', '']]);
   const s = store();
-  assert.equal(acceptRawStatements(state, s, 'b1', 'a', [{ start: 0, end: 2 }]).status, 200);
-  assert.deepEqual(s.query('items').find(({ data }) => data.source).data.flags, ['wichtig']);
+  publishProposals(state, s, 'b1');
+  assert.deepEqual(draftsOf(state, s).map(card => [card.role, card.flags]), [['frage', ['wichtig']], ['', undefined]]);
+});
+
+test('proposals are ordinary cards in the input section, created once', () => {
+  const s = store();
+  const words = ['Eins.', 'Zwei.', 'Drei.'].map((text, i) => [i, text, i * 3, i * 3 + 1, 1]);
+  const state = { id: 'input-b1', mode: 'raw', words: words.slice(0, 2), recording: true, awaitingSpeakers: true,
+    inputStart: 0, cuts: [], revision: 1, speakers: ['b', 'a'], speakersTo: 2, clock: 1000000, clockFrom: 0 };
+  assert.equal(publishProposals(state, s, 'b1'), true);
+  const [first, ...rest] = draftsOf(state, s);
+  assert.equal(rest.length, 0, 'the open turn is no card yet');
+  assert.deepEqual({ ...first, id: undefined }, { id: undefined, type: 'card', bid: 'b1', by: 'b', mode: 'flow',
+    ord: first.ord, draft: true, role: '', title: '', text: 'Eins.', ts: 1000000, v: 1, acc: {},
+    when: { d: '', tm: '', ca: false }, live: true, source: { recordingId: 'input-b1', wordStart: 0, wordEnd: 0 } });
+  // Somebody deletes it and types a card later than the next thing that was said.
+  const section = s.get('items/input-b1');
+  s.batch([['items/' + first.id, undefined],
+    ['items/typed', { type: 'card', mode: 'flow', live: true, ts: 1009000, ord: section.endOrd + 1 }],
+    ['items/input-b1', { ...section, endOrd: section.endOrd + 1 }]]);
+  state.words = words;
+  state.speakers.push('b');
+  state.speakersTo = 3;
+  publishProposals(state, s, 'b1');
+  const [second, none] = draftsOf(state, s);
+  assert.equal(none, undefined, 'a deleted proposal does not come back');
+  assert.equal(second.text, 'Zwei.');
+  assert.ok(second.ord < s.get('items/typed').ord, 'cards follow the time of the conversation');
+  assert.equal(publishProposals(state, s, 'b1'), false);
+});
+
+test('proposals of older recordings move to the board, accepted ones stay as they are', () => {
+  const s = store();
+  const words = ['Eins.', 'Zwei.'].map((text, i) => [i, text, i * 3, i * 3 + 1, 1]);
+  const state = { id: 'input-b1', mode: 'raw', words, recording: false, cuts: [1], revision: 1, accepted: { 0: 'old-card' } };
+  publishProposals(state, s, 'b1');
+  assert.deepEqual(draftsOf(state, s).map(card => [card.text, card.live]), [['Zwei.', undefined]]);
 });

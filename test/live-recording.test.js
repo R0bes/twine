@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter, once } = require('node:events');
 const { attachRecording } = require('../server/live-recording');
+const { draftsOf } = require('../server/transcription-section');
 
 class Browser extends EventEmitter {
   readyState = 1;
@@ -34,17 +35,13 @@ function fixture(t, reconstruct = async input => ({
   const events = new EventEmitter();
   const stream = { events, sendAudio() {}, end() { events.emit('end'); },
     abort() { events.emit('failure', 'Recording aborted'); } };
-  const config = { file, boardId: dir, authorized: () => true,
+  const store = new (require('../server/store').Store)(path.join(dir, 'board.json'));
+  const config = { file, boardId: 'b1', withStore: run => run(store), authorized: () => true,
     participants: { a: 'A', b: 'B' }, connect: () => stream, connectFile: () => stream, reconstruct };
-  return { dir, file, audio, ws, events, config,
+  return { dir, file, audio, ws, events, config, store,
+    drafts() { return draftsOf(this.read(), store); },
     start(extra = {}) { attachRecording(this.ws, config); this.ws.command('start', { sampleRate: 48000, ...extra }); events.emit('ready'); },
     read() { return JSON.parse(fs.readFileSync(file, 'utf8')); } };
-}
-
-function fixtureDir(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twine-store-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  return dir;
 }
 
 test('F02 rejects a second board while recording', async t => {
@@ -170,7 +167,7 @@ test('human review while recording persists and protects a promoted contribution
   request = once(called, 'request');
   f.events.emit('final', { words: [[1, 'Second', 1, 2, 1]], type: 'final' });
   await request;
-  const session = sessions.get(f.dir);
+  const session = sessions.get('b1');
   const state = session.access(store, 'GET', {}).state;
   assert.equal(state.recording, true);
   const c = state.cards[0];
@@ -201,7 +198,7 @@ for (const source of ['microphone', 'file']) test(`raw ${source} transcription s
   f.events.emit('partial', 'Draft');
   f.events.emit('final', { type: 'final', words: [[0, 'First', 0, 0.1, 0.9]] });
   const store = new (require('../server/store').Store)(path.join(f.dir, 'board.json'));
-  const state = sessions.get(f.dir).access(store, 'GET', {}).state;
+  const state = sessions.get('b1').access(store, 'GET', {}).state;
   assert.equal(state.transcript, 'First');
   assert.equal(state.recording, true);
   assert.equal(state.source, source);
@@ -229,30 +226,29 @@ for (const source of ['microphone', 'file']) test(`raw ${source} transcription s
 
 test('raw proposals follow the detected voices once the recording ends', async t => {
   const { sessions } = require('../server/live-recording');
-  const store = new (require('../server/store').Store)(path.join(fixtureDir(t), 'board.json'));
-  const f = fixture(t);
+  const f = fixture(t), store = f.store;
   const record = async (words, voices) => {
     f.ws = new Browser();
     f.start({ mode: 'raw', source: 'file', sampleRate: 16000 });
     f.ws.emit('message', Buffer.alloc(32000), true);
     f.events.emit('final', { type: 'final', words });
-    const live = sessions.get(f.dir).access(store, 'GET', {}).state;
+    const live = sessions.get('b1').access(store, 'GET', {}).state;
+    const drafts = proposals();
     if (voices) f.events.emit('speakers', { start: 0, words: voices });
     const closed = once(f.ws, 'close');
     f.events.emit('end');
     await closed;
     f.events.removeAllListeners();
-    return live;
+    return { ...live, drafts };
   };
-  const { rawStatements } = require('../server/transcription-section');
-  const proposals = () => rawStatements(f.read()).map(s => s.speaker + ':' + s.text);
+  const proposals = () => f.drafts().map(s => s.by + ':' + s.text);
   const live = await record([[0, 'Ja.', 0, 0.2, 1], [1, 'Gut.', 2, 2.2, 1], [2, 'Nein', 2.3, 2.5, 1]], [0, 0, 1]);
-  assert.deepEqual(live.statements, []);
+  assert.deepEqual(live.drafts, []);
   assert.equal(live.unassignedText, 'Ja. Gut. Nein');
   assert.deepEqual(proposals(), ['a:Ja.\n\nGut.', 'b:Nein'], 'a pause of the same speaker does not cut');
   // A later input without usable voices falls back to the rule and keeps the earlier proposals.
   const second = await record([[0, 'Eins.', 0, 0.2, 1], [1, 'Zwei.', 2, 2.2, 1]], [null, null]);
-  assert.equal(second.statements.length, 2);
+  assert.equal(second.drafts.length, 2);
   assert.deepEqual(proposals(), ['a:Ja.\n\nGut.', 'b:Nein', 'a:Eins.', 'b:Zwei.']);
   assert.equal(f.read().awaitingSpeakers, undefined);
 });
@@ -263,12 +259,10 @@ const spoken = (count, from = 0, seconds = 1) => Array.from({ length: count }, (
 
 test('a turn becomes a proposal as soon as the other person takes over', async t => {
   const { sessions } = require('../server/live-recording');
-  const store = new (require('../server/store').Store)(path.join(fixtureDir(t), 'board.json'));
-  const f = fixture(t);
-  f.config.boardId = 'b1';
+  const f = fixture(t), store = f.store;
   f.start({ mode: 'raw', source: 'microphone', sampleRate: 16000 });
   const view = (method = 'GET', body = {}) => sessions.get('b1').access(store, method, body, 'a').state;
-  const proposals = () => view().statements.map(s => s.speaker + ':' + s.text);
+  const proposals = () => f.drafts().map(s => s.by + ':' + s.text);
   f.ws.emit('message', Buffer.alloc(32000 * 2), true);
   f.ws.command('mark', { kind: 'wichtig' });
   f.ws.command('mark', { kind: 'unknown' });
@@ -283,8 +277,9 @@ test('a turn becomes a proposal as soon as the other person takes over', async t
   assert.equal(f.ws.messages.at(-1).type, 'speakers');
   assert.deepEqual(proposals(), ['a:w0 w1']);
   assert.equal(view().unassignedText, 'w2 w3 w4');
-  // Finished proposals can be taken over during the recording.
-  assert.deepEqual(view('POST', { action: 'accept-raw', ranges: [{ start: 0, end: 2, speaker: 'a' }] }).statements, []);
+  // Finished proposals can be accepted during the recording.
+  const [{ id, ...card }] = f.drafts();
+  store.batch([['items/' + id, { ...card, draft: false }]]);
   // Repeated or skipped words must not move anything.
   f.events.emit('speakers', { start: 0, words: [1, 1] });
   f.events.emit('speakers', { start: 9, words: [0] });
@@ -294,8 +289,7 @@ test('a turn becomes a proposal as soon as the other person takes over', async t
   const closed = once(f.ws, 'close');
   f.events.emit('end');
   await closed;
-  const { rawStatements } = require('../server/transcription-section');
-  assert.deepEqual(rawStatements(f.read()).map(s => s.speaker + ':' + s.text), ['a:w0 w1', 'b:w2 w3', 'a:w4 w5 w6']);
+  assert.deepEqual(proposals(), ['b:w2 w3', 'a:w4 w5 w6']);
 });
 
 test('detection that fails midway leaves the rest to the rule', async t => {
@@ -308,13 +302,11 @@ test('detection that fails midway leaves the rest to the rule', async t => {
   const closed = once(f.ws, 'close');
   f.events.emit('end');
   await closed;
-  const { rawStatements } = require('../server/transcription-section');
-  assert.deepEqual(rawStatements(f.read()).map(s => [s.start, s.end]), [[0, 2], [2, 4], [4, 20], [20, 30]]);
+  assert.deepEqual(f.drafts().map(s => [s.source.wordStart, s.source.wordEnd]), [[0, 1], [2, 3], [4, 19], [20, 29]]);
 });
 
 test('voices are remembered, so later recordings keep the assignment', async t => {
   const { readVoices, swapVoices } = require('../server/voices');
-  const { rawStatements } = require('../server/transcription-section');
   const f = fixture(t);
   const offered = [];
   const connect = f.config.connect;
@@ -329,7 +321,7 @@ test('voices are remembered, so later recordings keep the assignment', async t =
     f.events.emit('end');
     await closed;
     f.events.removeAllListeners();
-    return rawStatements(f.read()).slice(-2).map(s => s.speaker).join('');
+    return f.drafts().slice(-2).map(s => s.by).join('');
   };
   const many = speaker => Array(20).fill(speaker);
   // A voice that was hardly heard could be a noise and is not remembered.
@@ -342,4 +334,33 @@ test('voices are remembered, so later recordings keep the assignment', async t =
   assert.equal(await record('file', [voice(3), voice(7)], [...many(0), ...many(1)]), 'ab');
   assert.deepEqual(offered, [[], [voice(7)], [voice(7), voice(3)], [voice(3), voice(7)]]);
   assert.equal(JSON.stringify(f.read()).includes('voices'), false, 'profiles stay out of the transcript');
+});
+
+test('swapping people while recording also counts for what follows', async t => {
+  const { sessions } = require('../server/live-recording');
+  const f = fixture(t);
+  f.start({ mode: 'raw', source: 'microphone', sampleRate: 16000 });
+  f.events.emit('final', { type: 'final', words: spoken(6) });
+  f.events.emit('speakers', { start: 0, words: [0, 0, 1, 1] });
+  assert.equal(sessions.get('b1').access(f.store, 'POST', { action: 'swap-voices' }).status, 200);
+  f.events.emit('speakers', { start: 4, words: [0, 0] });
+  const closed = once(f.ws, 'close');
+  f.events.emit('end');
+  await closed;
+  // The first card already exists and is corrected on the board.
+  assert.deepEqual(f.drafts().map(s => s.by + ':' + s.text), ['a:w0 w1', 'a:w2 w3', 'b:w4 w5']);
+});
+
+test('a full board keeps the recording and reports it', async t => {
+  t.mock.method(console, 'error', () => {});
+  const f = fixture(t);
+  f.config.withStore = () => { throw new Error('quota'); };
+  f.start({ mode: 'raw', source: 'microphone', sampleRate: 16000 });
+  f.events.emit('final', { type: 'final', words: spoken(3) });
+  f.events.emit('speakers', { start: 0, words: [0, 1, 0] });
+  const closed = once(f.ws, 'close');
+  f.events.emit('end');
+  await closed;
+  assert.equal(f.read().words.length, 3);
+  assert.match(f.read().error, /could not be stored/);
 });

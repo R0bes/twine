@@ -73,7 +73,7 @@ function panelHTML() {
       ? `<button class="rolebtn" data-act="roles" title="Art: ${esc(ROLES[it.role || ''])}" aria-label="Art ändern, aktuell ${esc(ROLES[it.role || ''])}" aria-expanded="${roleOpen}">${ic(roleKey)}</button>`
       : `<span class="rolebtn">${ic(roleKey === 'hl' ? 'hl' : roleKey)}</span>`;
   h += `<span class="who" title="${esc(fmtTs(it.ts))}">${esc(pname(p))}</span><span class="sp"></span>`;
-  if (AGREEABLE.includes(k)) h += yyHTML(id, it);
+  if (AGREEABLE.includes(k) && !it.draft) h += yyHTML(id, it);
   const timeRole = it.role === 'zeitpunkt' || it.role === 'abschnitt';
   if (k === 'card' && me && !hasWhen(it) && !timeRole)
     h += btn('when', 'cal', 'Datum und Uhrzeit', whenOpen ? 'class="on"' : '');

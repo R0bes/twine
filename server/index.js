@@ -32,9 +32,15 @@ const boundaryReviewer = process.env.TWINE_BOUNDARY_MODEL?.trim()
 const titleSuggester = process.env.TWINE_TITLE_MODEL?.trim()
   ? createTitleSuggester({ model: process.env.TWINE_TITLE_MODEL.trim(), paused: () => sessions.size > 0 })
   : null;
-async function improveProposals(file) {
-  await boundaryReviewer?.review(file); // titles make sense only for the final cards
-  await titleSuggester?.run(file);
+// A board is opened only for the moment: it may be closed or deleted while a model or a recording is at work.
+const withStore = id => run => {
+  if (!boards.access.has(id)) return undefined;
+  const { store } = boards.open(id);
+  try { return run(store); } finally { boards.release(id); }
+};
+async function improveProposals(file, id) {
+  await boundaryReviewer?.review(file, withStore(id)); // titles make sense only for the final cards
+  await titleSuggester?.run(file, withStore(id));
 }
 
 fs.mkdirSync(DATA, { recursive: true });
@@ -110,7 +116,7 @@ async function api(req, res, url, body) {
     out = await boards.buddy(id, token, (file, store) => {
       const actor = boards.seat(id, token);
       // Open boards poll this endpoint, so an interrupted review resumes here.
-      if (m === 'GET') void improveProposals(file.replace(/\.buddy\.json$/, '.transcription.json'));
+      if (m === 'GET') void improveProposals(file.replace(/\.buddy\.json$/, '.transcription.json'), id);
       const result = sessions.has(id) ? sessions.get(id).access(store, m, body, actor)
         : transcription(file, store, id, m, body, undefined, actor);
       return Promise.resolve(result).then(out => out.status === 200 ? { ...out, voices: voicesView(file) } : out);
@@ -243,7 +249,7 @@ server.on('upgrade', (req, socket, head) => {
     });
     if (!config.file || active.has(config.file)) return socket.destroy();
     return wss.handleUpgrade(req, socket, head, ws => attachRecording(ws, {
-      ...config, boardId: id, authorized: () => !!boards.seat(id, token)
+      ...config, boardId: id, withStore: withStore(id), authorized: () => !!boards.seat(id, token)
     }));
   }
   if (url.pathname !== '/ws') return socket.destroy();

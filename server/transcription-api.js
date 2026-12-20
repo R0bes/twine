@@ -6,7 +6,7 @@ const { createBuffer } = require('./transcription-buffer');
 const { createReconstructor } = require('./reconstruction');
 const { reviewContributions, transcriptionView, REVIEW_ACTIONS } = require('./transcription-review');
 const { loadExperiment } = require('./experiment');
-const { ensureTranscriptionSection, changeRawStatements, acceptRawStatements, recoverInput } = require('./transcription-section');
+const { ensureTranscriptionSection, publishProposals, recoverInput } = require('./transcription-section');
 const { swapVoices } = require('./voices');
 const active = new Set();
 const client = createReconstructor();
@@ -22,20 +22,14 @@ function transcription(file, store, boardId, method, body, reconstruct = (input,
   const response = () => transcriptionView(state, { busy: active.has(file) });
   if (method === 'GET') {
     ensureTranscriptionSection(state, store, boardId);
+    // After a crash, or from a version that kept proposals outside of the board.
+    if (publishProposals(state, store, boardId)) save(state);
     return response();
   }
-  if (body.action === 'accept-raw') {
-    const result = acceptRawStatements(state, store, boardId, actor, body.ranges);
-    if (result.status !== 200) return result;
-    save(state);
-    return response();
-  }
-  if (['split-raw', 'merge-raw', 'speaker-raw', 'swap-raw', 'kind-raw', 'untitle-raw'].includes(body.action)) {
-    const result = changeRawStatements(state, body);
-    if (result.status !== 200) return result;
-    save(state);
-    // Both people were mixed up, so the next recording must know their voices the other way round.
-    if (body.action === 'swap-raw' && state.detected) swapVoices(file);
+  // Both people were mixed up. The cards are corrected on the board; the next recording must know the voices right.
+  if (body.action === 'swap-voices') {
+    if (!state?.detected) return { status: 409, error: 'no_voices' };
+    swapVoices(file);
     return response();
   }
   if (REVIEW_ACTIONS.has(body.action)) {

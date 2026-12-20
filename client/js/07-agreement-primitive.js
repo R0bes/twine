@@ -5,7 +5,7 @@ function histOk(it) {
   return agState(it) === 'chg' ? h.slice(0, -1) : h;
 }
 function agState(it) {
-  if (!it || !AGREEABLE.includes(it.type)) return null;
+  if (!it || it.draft || !AGREEABLE.includes(it.type)) return null;
   const v = it.v || 1,
     a = num(it.acc && it.acc.a),
     b = num(it.acc && it.acc.b);
@@ -31,7 +31,8 @@ function qState(id) {
 function bump(id, f) {
   const it = items.get(id);
   if (!it) return;
-  if (fresh.has(id)) {
+  // New cards and proposals have no history yet: there is nothing anybody could have agreed to.
+  if (fresh.has(id) || it.draft) {
     patch(id, f);
     return;
   }
@@ -58,7 +59,7 @@ function bump(id, f) {
 // one click cycles: open -> agreed -> rejected -> open
 function toggleAccept(id) {
   const it = items.get(id);
-  if (!it || !me) return;
+  if (!it || !me || it.draft) return;
   const s0 = pState(it, me),
     v = it.v || 1;
   patch(id, { acc: { [me]: s0 === 2 ? -v : s0 === 3 ? 0 : v } });

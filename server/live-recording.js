@@ -7,14 +7,14 @@ const { createBuffer } = require('./transcription-buffer');
 const { active, client } = require('./transcription-api');
 const { reviewContributions, transcriptionView, REVIEW_ACTIONS } = require('./transcription-review');
 const { loadExperiment } = require('./experiment');
-const { addMark, ensureTranscriptionSection, inputSectionId, rawStatements, acceptRawStatements, changeRawStatements, assignSpeakers,
+const { addMark, ensureTranscriptionSection, inputSectionId, rawStatements, publishProposals, assignSpeakers,
   closeInput, recoverInput } = require('./transcription-section');
-const { readVoices, speakerOrder, recognizeSpeakers, learnVoices } = require('./voices');
+const { readVoices, swapVoices, speakerOrder, recognizeSpeakers, learnVoices } = require('./voices');
 const sessions = new Map();
 
 function attachRecording(ws, { file, boardId, authorized, participants, connect = openAudiopsy,
   connectFile = openAudiopsyFile, reconstruct = (input, options) => client.reconstruct(input, options),
-  experiment }) {
+  experiment, withStore = () => {} }) {
   const send = data => { if (ws.readyState === 1) ws.send(JSON.stringify(data)); };
   const audio = file.replace(/\.json$/, '.pcm');
   let previous;
@@ -25,17 +25,28 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
   }
   let settings, buffer, rawOnly = false;
   let stream, fd, state, finished = false, processing = null, ending = false;
-  let timeOffset = 0, wordOffset = 0, knownVoices = {}, order;
+  let timeOffset = 0, wordOffset = 0, knownVoices = {}, order, publishError = null;
   const save = () => {
     fs.writeFileSync(file + '.tmp', JSON.stringify(state), { mode: 0o600 });
     fs.renameSync(file + '.tmp', file);
   };
+  // A board that is full must not end the recording: words and audio are kept, the cards follow when there is room.
+  function publish() {
+    try {
+      publishError = null;
+      if (withStore(store => publishProposals(state, store, boardId))) save();
+    } catch (error) {
+      console.error('Proposals could not be stored: ' + error.message);
+      publishError = 'Proposals could not be stored';
+    }
+  }
   function speakersDetected(event) {
     if (finished) return;
     order ||= state.source === 'file' ? recognizeSpeakers(event.voices, knownVoices) : speakerOrder(knownVoices);
     if (assignSpeakers(state, event, order)) {
       state.revision++;
       save();
+      publish();
       send({ type: 'speakers' });
     }
     if (!event.voices) return;
@@ -51,10 +62,13 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
         ensureTranscriptionSection(state, store, boardId);
         return transcriptionView(state, { busy: !!processing, recording: true });
       }
-      if (state && rawOnly && ['accept-raw', 'kind-raw', 'untitle-raw'].includes(body.action)) {
-        const result = body.action === 'accept-raw'
-          ? acceptRawStatements(state, store, boardId, actor, body.ranges) : changeRawStatements(state, body);
-        if (result.status !== 200) return result;
+      if (state?.detected && state.source === 'microphone' && body.action === 'swap-voices') {
+        swapVoices(file);
+        order = [...(order || speakerOrder(knownVoices))].reverse();
+        // All words of this recording, so the boundaries between cards stay where they are.
+        const other = { a: 'b', b: 'a' };
+        for (let i = wordOffset; i < (state.speakersTo ?? 0); i++) state.speakers[i] = other[state.speakers[i]] ?? null;
+        state.revision++;
         save();
         return transcriptionView(state, { recording: true });
       }
@@ -106,7 +120,8 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
           closeInput(state);
         }
         state.recording = false;
-        state.error = error || state.error;
+        if (rawOnly) publish();
+        state.error = error || state.error || publishError;
         save();
       }
       send({ type: 'end', error: state?.error || error });
@@ -171,7 +186,13 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
             fileName: msg.source === 'file' && typeof msg.fileName === 'string' ? msg.fileName.slice(0, 255) : undefined
           } : { experiment: settings }) };
         save();
-        stream.events.on('ready', () => send({ type: 'ready', wordOffset }));
+        stream.events.on('ready', () => {
+          if (rawOnly && msg.source === 'microphone') {
+            state.clock = Date.now() - timeOffset * 1000; // wall clock at audio time zero
+            state.clockFrom = wordOffset;
+          } else if (rawOnly) delete state.clock;
+          send({ type: 'ready', wordOffset });
+        });
         stream.events.on('partial', text => send({ type: 'partial', text }));
         stream.events.on('speakers', event => { if (rawOnly) speakersDetected(event); });
         stream.events.on('final', event => {
@@ -182,6 +203,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
             state.words.push(...words);
             state.revision++;
             save();
+            publish();
             send({ type: 'final', words });
             return;
           }

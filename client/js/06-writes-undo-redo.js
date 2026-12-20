@@ -10,6 +10,35 @@ async function w(p) {
   }
 }
 const ref = id => db.doc('items/' + id);
+/* Every write is answered by a snapshot of its own. One action may write several cards, so the first snapshot still
+   has the old state of the others: while a card has unanswered writes, what is shown here counts. */
+const unanswered = new Map(); // card id -> number of writes under way
+const held = new Set(); // cards whose snapshot was set aside meanwhile
+let stored = new Map(); // what the server has, as of the last snapshot
+function applySnapshot(m) {
+  stored = m;
+  const next = new Map(m);
+  for (const id of unanswered.keys()) {
+    held.add(id);
+    if (items.has(id)) next.set(id, items.get(id));
+    else next.delete(id);
+  }
+  for (const id of fresh) if (!next.has(id) && items.has(id)) next.set(id, items.get(id));
+  items = next;
+}
+function answered(id) {
+  const left = unanswered.get(id) - 1;
+  if (left > 0) return void unanswered.set(id, left);
+  unanswered.delete(id);
+  if (!held.delete(id)) return;
+  if (stored.has(id)) items.set(id, stored.get(id));
+  else if (!fresh.has(id)) items.delete(id);
+  safeRender();
+}
+function write(id, promise) {
+  unanswered.set(id, (unanswered.get(id) || 0) + 1);
+  return w(promise.finally(() => answered(id)));
+}
 function rec(id) {
   redoStack = [];
   const b = items.get(id);
@@ -33,7 +62,7 @@ function commit() {
 function put(id, d) {
   rec(id);
   items.set(id, d);
-  return w(ref(id).set(d));
+  return write(id, ref(id).set(d));
 }
 function patch(id, f) {
   rec(id);
@@ -43,12 +72,12 @@ function patch(id, f) {
     for (const k in f) n[k] = isObj(f[k]) && isObj(o[k]) ? { ...o[k], ...f[k] } : f[k];
     items.set(id, n);
   }
-  return w(ref(id).update(f));
+  return write(id, ref(id).update(f));
 }
 function del(id) {
   rec(id);
   items.delete(id);
-  return w(ref(id).delete());
+  return write(id, ref(id).delete());
 }
 function swap(from, to) {
   const t = from.pop();
@@ -57,10 +86,10 @@ function swap(from, to) {
   for (const e of t.slice().reverse()) {
     if (e.before) {
       items.set(e.id, e.before);
-      w(ref(e.id).set(e.before));
+      write(e.id, ref(e.id).set(e.before));
     } else {
       items.delete(e.id);
-      w(ref(e.id).delete());
+      write(e.id, ref(e.id).delete());
     }
   }
   return true;

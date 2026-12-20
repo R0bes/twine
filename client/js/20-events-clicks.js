@@ -37,6 +37,7 @@ document.addEventListener('click', e => {
   const a = b.dataset.act,
     it = sel ? items.get(sel) : null;
   if (confirmDel && a !== 'del') confirmDel = null;
+  if (a.startsWith('draft')) return draftAction(a, b.dataset);
   switch (a) {
     case 'sourceAudio':
       toggleSourceAudio(b.dataset.id);

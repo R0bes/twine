@@ -38,8 +38,7 @@ function pickBoard() {
               const x = d.data();
               if (isObj(x)) m.set(d.id, norm(x));
             });
-            for (const id of fresh) if (!m.has(id) && items.has(id)) m.set(id, items.get(id));
-            items = m;
+            applySnapshot(m);
             if (sourcePlayback && !items.has(sourcePlayback.cardId)) stopSourceAudio();
             safeRender();
           },

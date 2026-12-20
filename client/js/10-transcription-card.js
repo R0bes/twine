@@ -11,7 +11,7 @@ function syncTranscriptionCard() {
     tr?.sampling?.cancel();
     if (trPoll) clearInterval(trPoll);
     const v = tr = { board: cur, state: null, capture: null, loaded: false, fetching: false,
-      notice: '', last: null, splitStart: null, splitCut: null, queue: [],
+      notice: '', last: null, queue: [],
       voices: null, voiceSetup: false, sampling: null };
     void refreshTranscription(v);
     trPoll = setInterval(() => {
@@ -40,76 +40,6 @@ async function refreshTranscription(v) {
   } finally { v.fetching = false; }
 }
 
-const transcriptAction = (action, symbol, label) =>
-  `<button class="mini" type="button" data-tr-action="${action}" aria-label="${label}" title="${label}">${ic(symbol)}</button>`;
-
-function transcriptCardHeader(title, actions = '', speaker = '', editable = false, symbol = ic('transcript')) {
-  const name = pname(speaker);
-  const tag = editable ? 'button' : 'span';
-  const attribution = speaker ? `<${tag} class="tc-speaker" ${editable
-    ? 'type="button" data-tr-action="speaker" title="Andere Person zuordnen"' : 'title="Vorläufige Sprecherzuordnung"'}>
-    <i aria-hidden="true" style="--speaker-color:${esc(pc(speaker))}"></i>
-    ${esc(name === '?' ? 'Person ' + speaker.toUpperCase() : name)}</${tag}>` : '';
-  return conversationCardHeader({
-    badge: `<span class="ab tc-badge" aria-hidden="true">${symbol}</span>`,
-    title: `<span class="ttl">${title}</span>${attribution}`, controls: actions, className: 'tc-card-header'
-  });
-}
-
-function transcriptTime(seconds) {
-  const tenths = Math.round(seconds * 10);
-  return mmss(tenths / 10) + (tenths % 10 ? ',' + tenths % 10 : '');
-}
-
-function installTranscriptSplit(editor, statement) {
-  const v = tr, marker = editor.querySelector('button');
-  const before = marker.previousElementSibling, after = marker.nextElementSibling;
-  const offsets = statement.offsets;
-  function move(index) {
-    const cut = Math.max(1, Math.min(offsets.length - 1, index));
-    const offset = offsets[cut];
-    v.splitCut = statement.start + cut;
-    before.textContent = statement.text.slice(0, offset);
-    after.textContent = statement.text.slice(offset);
-    marker.setAttribute('aria-label', `Trennstelle nach Wort ${cut}. Mit den Pfeiltasten verschieben.`);
-  }
-  function position(e) {
-    const { clientX: x, clientY: y } = e;
-    const caret = document.caretPositionFromPoint?.(x, y);
-    const range = caret ? null : document.caretRangeFromPoint?.(x, y);
-    const node = caret?.offsetNode ?? range?.startContainer;
-    if (!node || !editor.contains(node)) return;
-    const prefix = document.createRange();
-    prefix.selectNodeContents(editor);
-    prefix.setEnd(node, caret ? caret.offset : range.startOffset);
-    const target = prefix.toString().length;
-    let closest = 1;
-    for (let i = 2; i < offsets.length; i++)
-      if (Math.abs(offsets[i] - target) < Math.abs(offsets[closest] - target)) closest = i;
-    move(closest);
-  }
-  editor.addEventListener('pointerdown', e => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (marker.contains(e.target)) editor.setPointerCapture(e.pointerId);
-    else position(e);
-    marker.focus({ preventScroll: true });
-  });
-  editor.addEventListener('pointermove', e => {
-    if (editor.hasPointerCapture(e.pointerId)) position(e);
-  });
-  editor.addEventListener('click', e => e.stopPropagation());
-  marker.addEventListener('keydown', e => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const index = v.splitCut - statement.start;
-    move(e.key === 'Home' ? 1 : e.key === 'End' ? offsets.length - 1 : index + (e.key === 'ArrowLeft' ? -1 : 1));
-  });
-  move(v.splitCut === null ? Math.floor(offsets.length / 2) : v.splitCut - statement.start);
-}
-
 function renderTranscriptionCard() {
   const host = $('#transcription-card'), now = $('#now-card');
   if (!host || !now || !tr || tr.board !== cur) return false;
@@ -120,15 +50,12 @@ function renderTranscriptionCard() {
   if (!host.firstElementChild) {
     host.innerHTML = `<header class="ih r-abschnitt tc-header">
     <div class="tz tc-heading"><span class="tc-source-icon"></span><b class="ttl tc-title"></b><span class="tc-filename"></span></div>
-    <div class="bd tc-controls"><span class="tc-state"></span><button class="mini tc-voices-open" data-tr-action="voices" aria-label="Stimmproben" title="Stimmproben: wer ist wer?" hidden>${ic('bez')}</button><button class="mini tc-swap" data-tr-action="swap" title="Beide Personen in allen offenen Vorschlägen tauschen" hidden>${ic('swap')} Sprecher tauschen</button><button class="mini tc-accept-all" data-tr-action="accept-all" hidden>${ic('check')} Alle annehmen</button></div>
+    <div class="bd tc-controls"><span class="tc-state"></span><button class="mini tc-voices-open" data-tr-action="voices" aria-label="Stimmproben" title="Stimmproben: wer ist wer?" hidden>${ic('bez')}</button><button class="mini tc-swap" data-act="draftSwap" title="Beide Personen in allen offenen Vorschlägen tauschen" hidden>${ic('swap')} Sprecher tauschen</button><button class="mini tc-accept-all" data-act="draftAcceptAll" hidden>${ic('check')} Alle annehmen</button></div>
     </header>
     <div class="tc-notice" role="status" hidden></div>
     <section class="tc-voices" aria-label="Wer ist wer?" hidden></section>
-    <section class="tc-proposals" aria-label="Kartenvorschläge" hidden>
-      <h3>Kartenvorschläge</h3><div class="tc-statements"></div>
-    </section>
     <article class="tc-content tc-raw" tabindex="0" aria-label="Eingabe">
-      ${transcriptCardHeader('Eingabe')}
+      ${conversationCardHeader({ badge: `<span class="ab" aria-hidden="true">${ic('transcript')}</span>`, title: '<span class="ttl">Eingabe</span>' })}
       <div class="tc-progress" role="status" hidden><span class="tc-spinner">${ic('spinner')}</span><span class="tc-progress-text"></span></div>
       <div class="tx tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div>
       <div class="tc-input-controls"><button class="mini tc-recorder-open" data-tr-action="recorder" aria-label="Aufnahmeansicht" title="Aufnahmeansicht" hidden>${ic('i_wichtig')}</button><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
@@ -148,15 +75,8 @@ function renderTranscriptionCard() {
   const source = c?.source || s?.source;
   const isLive = source === 'microphone';
   const recording = !!c || !!s?.recording || !!tr.state?.recording;
-  const statements = host.querySelector('.tc-statements');
-  const proposalState = tr.state;
-  const drafts = proposalState?.statements || [];
-  if (tr.splitStart !== null && !drafts.some(d => d.start === tr.splitStart && d.end > d.start + 1)) {
-    tr.splitStart = null;
-    tr.splitCut = null;
-  }
-  const pending = (c?.pending || tr.last?.pending || []).filter(w => w[0] >= (proposalState?.total ?? 0));
-  const savedText = proposalState?.unassignedText ?? proposalState?.transcript ?? '';
+  const pending = (c?.pending || tr.last?.pending || []).filter(w => w[0] >= (tr.state?.total ?? 0));
+  const savedText = tr.state?.unassignedText ?? tr.state?.transcript ?? '';
   const text = [savedText, ...pending.map(w => w[1].trim())].join(' ').trim().replace(/\s+([,.;:!?…])/g, '$1');
   const partial = c?.partial || '';
   const speaker = spk && spk !== me ? spk : me;
@@ -196,45 +116,14 @@ function renderTranscriptionCard() {
   host.querySelector('.tc-recorder-open').hidden = !(c?.showBoard && !c.stopping && recorderScreen.matches);
   stop.disabled = !!c?.stopping;
   const acceptAll = host.querySelector('.tc-accept-all');
-  acceptAll.hidden = !me || !drafts.length;
+  const drafts = draftCards().length;
+  acceptAll.hidden = !me || !drafts;
   host.querySelector('.tc-voices-open').hidden = !me || recording || !tr.voices || tr.voiceSetup;
-  host.querySelector('.tc-swap').hidden = !me || recording || !drafts.length;
+  host.querySelector('.tc-swap').hidden = !me || !drafts;
   const queue = host.querySelector('.tc-queue');
   queue.hidden = !tr.queue.length;
   queue.textContent = tr.queue.length + (tr.queue.length === 1 ? ' Audioeingabe wartet.' : ' Audioeingaben warten.');
-  statements.parentElement.hidden = !drafts.length;
-  const key = drafts.length
-    ? proposalState.id + ':' + (recording ? drafts.map(d => d.start + '-' + d.end + d.speaker + d.kind + d.flags).join(',') : proposalState.revision) +
-      ':' + recording + ':' + me + ':' + tr.splitStart + ':' + ['a', 'b'].map(p => pname(p) + pc(p)).join(',')
-    : '';
-  let textChanged = statements.dataset.view !== key;
-  if (textChanged) {
-    statements.dataset.view = key;
-    statements.innerHTML = drafts.map(({ start, end, text, startTime, duration, speaker, kind, title, flags }, i) => {
-      const splitting = start === tr.splitStart;
-      const actions = !me ? '' : splitting
-        ? transcriptAction('apply-split', 'check', 'Hier teilen') + transcriptAction('cancel-split', 'x', 'Abbrechen')
-        : (!recording && end > start + 1 ? transcriptAction('split', 'split', 'Karte teilen') : '') +
-          transcriptAction('accept', 'check', 'Vorschlag annehmen');
-      const time = `<span class="tm tc-time">Start ${transcriptTime(startTime)} · Dauer ${transcriptTime(duration)}</span>`;
-      const label = esc(ROLES[kind]);
-      const kindLabel = !me || splitting ? label
-        : `<button type="button" class="tc-kind" data-tr-action="kind" title="${kind ? 'Doch keine Frage' : 'Als Frage kennzeichnen'}" aria-label="Art: ${label}. ${kind ? 'Als Aussage' : 'Als Frage'} kennzeichnen">${label}</button>`;
-      const flagLabels = flags.map(k => `<span class="tc-flag" style="color:${FLAGS[k][2]}" title="${esc(FLAGS[k][0])}">${ic(FLAGS[k][1])}</span>`).join('');
-      const titleLabel = !title ? '' : `<span class="tc-suggested-title">${esc(title)}${me && !splitting ? transcriptAction('untitle', 'x', 'Titelvorschlag entfernen') : ''}</span>`;
-      const merge = me && !recording && !splitting && tr.splitStart === null && drafts[i + 1]?.start === end
-        ? `<div class="ins tc-merge" data-tr-start="${start}">
-            <button type="button" data-tr-action="merge" aria-label="Vorschläge zusammenführen" title="Vorschläge zusammenführen">${ic('merge')}</button>
-          </div>` : '';
-      return `<article class="tc-content" tabindex="0" aria-label="Kartenvorschlag" data-tr-start="${start}" style="--pc:${esc(pc(speaker))}">
-        ${transcriptCardHeader(kindLabel + flagLabels + titleLabel, time + actions, speaker, !!me && !recording && !splitting, ic(MOVES[kind]?.[1] || 'transcript'))}
-        ${splitting ? '<div class="tx tc-split-editor"><span></span><button type="button" class="tc-split-marker" title="Trennstelle ziehen"></button><span></span></div>'
-          : `<div class="tx tc-text tc-proposal-text">${esc(text)}</div>`}
-        </article>${merge}`;
-    }).join('');
-    const editor = statements.querySelector('.tc-split-editor');
-    if (editor) installTranscriptSplit(editor, drafts.find(item => item.start === tr.splitStart));
-  }
+  let textChanged = false;
   const raw = host.querySelector('.tc-raw');
   const showRaw = (recording && isLive) || !!text || !!partial;
   const rawText = raw.querySelector('.tc-text');
@@ -409,55 +298,7 @@ document.addEventListener('click', e => {
     if (tr?.capture) tr.capture.showBoard = button.dataset.trAction === 'recorder-board';
     paintTranscription();
   }
-  else void editTranscriptionDraft(button);
 });
-
-async function editTranscriptionDraft(button) {
-  const v = tr, state = v?.state;
-  if (!state?.statements || v.editing) return;
-  const action = button.dataset.trAction;
-  const card = button.closest('[data-tr-start]');
-  const start = Number(card?.dataset.trStart);
-  const statement = state.statements.find(item => item.start === start);
-  if (!statement && !['accept-all', 'swap'].includes(action)) return;
-  if (action === 'split' || action === 'cancel-split') {
-    v.splitStart = action === 'split' ? start : null;
-    v.splitCut = null;
-    paintTranscription();
-    const target = $('#transcription-card [data-tr-start="' + start + '"]');
-    target.querySelector(action === 'split' ? '.tc-split-marker' : '[data-tr-action="split"]')?.focus();
-    return;
-  }
-  const accepting = action === 'accept' || action === 'accept-all';
-  const request = accepting
-    ? { action: 'accept-raw', ranges: (action === 'accept-all' ? state.statements : [statement])
-      .map(({ start, end, speaker, kind, title }) => ({ start, end, speaker, kind, title })) }
-    : action === 'untitle' ? { action: 'untitle-raw', start }
-    : action === 'kind' ? { action: 'kind-raw', start, kind: statement.kind ? '' : 'frage' }
-    : action === 'speaker' || action === 'swap'
-    ? { action: action + '-raw', start: statement?.start, revision: state.revision }
-    : { action: action === 'merge' ? 'merge-raw' : 'split-raw',
-      cut: action === 'apply-split' ? v.splitCut : statement.end, revision: state.revision };
-  v.editing = true;
-  button.disabled = true;
-  try {
-    const result = await api('POST', trPath(v), request);
-    if (tr !== v) return;
-    if (!v.state || result.state.revision >= v.state.revision) v.state = result.state;
-    v.splitStart = null;
-    v.splitCut = null;
-    paintTranscription();
-    $('#transcription-card [data-tr-start="' + start + '"]')?.focus();
-  } catch {
-    if (tr === v) {
-      toast('Änderung konnte nicht gespeichert werden. Bitte erneut versuchen.', 3000, true);
-      void refreshTranscription(v);
-    }
-  } finally {
-    v.editing = false;
-    button.disabled = false;
-  }
-}
 
 const MIC_AUDIO = { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 const FILE_SAMPLE_RATE = 16000, AUDIO_QUOTA = 512 * 1024 * 1024;

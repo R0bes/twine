@@ -105,8 +105,7 @@ function transcriptionView(state, { busy = false, recording = false } = {}) {
     total: state.words.length, covered, raw: state.words.slice(covered, covered + 45).map(w => w[1]).join(' '),
     transcript: transcriptText(state.words),
     mode: state.mode, source: state.source, fileName: state.fileName,
-    ...(statements ? { statements: statements.filter(s => !state.accepted?.[s.start]),
-      sampleRate: state.sampleRate,
+    ...(statements ? { sampleRate: state.sampleRate, detected: !!state.detected,
       unassignedText: transcriptText(state.words.slice(statements.at(-1)?.end ?? 0)) } : {}),
     error: state.error, busy, recording, revision: state.revision, metrics: state.metrics,
     experiment: state.experiment

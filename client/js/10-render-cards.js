@@ -170,7 +170,7 @@ const colorOf = it => {
 const bgOf = it => (['pa', 'pb', 'none'].includes(it.color) ? it.color : '');
 /* ---- deletion as an agreement: if the other person has a stake, deleting becomes a request ---- */
 const hasStake = it =>
-  AGREEABLE.includes(it.type) && me && (ab(it.by) === other(me) || num(it.acc && it.acc[other(me)]) > 0);
+  !it.draft && AGREEABLE.includes(it.type) && me && (ab(it.by) === other(me) || num(it.acc && it.acc[other(me)]) > 0);
 function requestDelete(id) {
   const it = items.get(id);
   if (!it || !me) return;
@@ -265,7 +265,8 @@ function cardHTML(it) {
   if (role === 'aufgabe' && it.done) cls.push('done');
   if (agState(it) === 'ok' && !it.del && !timeRole) cls.push('st-ok');
   if (agState(it) === 'rej' && !it.del) cls.push('st-rej');
-  if (me && !it.del && !accepted(it, me) && !fresh.has(id)) cls.push('todo');
+  if (it.draft) cls.push('draft');
+  else if (me && !it.del && !accepted(it, me) && !fresh.has(id)) cls.push('todo');
   if (isObj(it.del)) cls.push('delreq');
   if (!timeRole && flagsOf(it).length) cls.push('hasfl');
   if (filtDim(it)) cls.push('fdim');
@@ -340,7 +341,7 @@ function cardHTML(it) {
       : nOut
         ? `<span class="rio" data-rio="${esc(id)}" data-dir="out" title="${nOut} ausgehende Referenz${nOut > 1 ? 'en' : ''}">${ic('rout')}<b class="cnt">${nOut > 99 ? ':D' : nOut}</b></span>`
         : '');
-  const agree = it.del ? `<span class="mini" title="Löschung beantragt">${ic('trash')}</span>` : yyHTML(id, it);
+  const agree = it.draft && !it.del ? draftAcceptHTML(id) : it.del ? `<span class="mini" title="Löschung beantragt">${ic('trash')}</span>` : yyHTML(id, it);
   // header buttons (date, time, history); answer + reference anchors sit right in the middle, delete bottom right.
   // Expanded: always visible. Collapsed: they fade in after a longer hover. Same buttons, same tooltips in both.
   let side = '';
@@ -365,7 +366,8 @@ function cardHTML(it) {
     }
     mid += `<span class="rh hb${linkFrom === id && !linkKind ? ' on' : ''}" data-rh="${esc(id)}" data-tipk="rh">${ic('ref')}</span>`;
     bot = `<button class="mini" data-act="del" title="Löschen (Entf)" aria-label="Löschen">${ic('trash')}</button>`;
-    const hv = own ? '' : ' hv';
+    if (it.draft) bot = draftSplitButton(id, it) + bot;
+    const hv = own || draftSplit?.id === id ? '' : ' hv';
     badges += `<span class="hbx${hv}">${hb}${mid}${bot}</span>`;
   }
   if (me && !it.del && typeof it.source?.recordingId === 'string') badges += sourceAudioButton(id);
@@ -388,7 +390,7 @@ function cardHTML(it) {
     }
     return null;
   })();
-  const body =
+  const body = draftSplit?.id === id ? draftSplitHTML(it) :
     pend && !(own && me && rawEdit === id)
       ? `<div class="tx dfx" data-tx="${esc(id)}"${own && me ? ' data-act="rawedit" title="Bearbeiten"' : ''}>${wdiff(pend.text || '', it.text || '')}</div>`
       : own && me
@@ -491,8 +493,8 @@ function cardHTML(it) {
   const header = conversationCardHeader({ badge: grip + icon, title: sym + ttl, between: when, controls: cat + badges });
   return `<div class="${cls.join(' ')}" data-id="${esc(id)}" data-ord="${num(it.ord)}" style="${style}">${lkb}${tabs ? `<span class="ftabs">${tabs}</span>` : ''}${header}${side}${x}${body}${after}</div>`;
 }
-const insHTML = (a, b, sec, close) =>
-  `<div class="ins" data-a="${a ?? ''}" data-b="${b ?? ''}"${sec ? ` data-sec="${esc(sec)}"` : ''}${close ? ` data-close="${esc(close)}"` : ''}><button data-act="ins" aria-label="Hier einfügen">${ic('plus')}</button></div>`;
+const insHTML = (a, b, sec, close, extra = '') =>
+  `<div class="ins" data-a="${a ?? ''}" data-b="${b ?? ''}"${sec ? ` data-sec="${esc(sec)}"` : ''}${close ? ` data-close="${esc(close)}"` : ''}><button data-act="ins" aria-label="Hier einfügen">${ic('plus')}</button>${extra}</div>`;
 /* sections: a Zeitabschnitt holds the cards after it up to endOrd; without endOrd it is empty */
 function renderFlow() {
   const f = flowItems();
@@ -558,7 +560,7 @@ function renderFlow() {
         (it.transcription ? '' : cardHTML(it));
       open = it;
     } else {
-      if (!closed) h += insHTML(prev, o, open && open.id);
+      if (!closed) h += insHTML(prev, o, open && open.id, null, i ? draftMergeButton(f[i - 1], it) : '');
       if (airy.has(it.id)) h += '<div class="rgap"></div>';
       h +=
         it.role === 'zeitpunkt' && !open && sel === it.id && me && !it.del

@@ -32,7 +32,7 @@ function renderRecorder() {
       el.querySelector('time').textContent = mmss(Math.floor((Date.now() - tr.capture.startedAt) / 1000));
     }, 500);
   }
-  const cards = tr.state?.statements?.length || 0;
+  const cards = draftCards().length;
   el.querySelector('.rec-cards').textContent = cards === 1 ? '1 Kartenvorschlag' : cards + ' Kartenvorschläge';
   // The same running text as in the input card, its end always in view.
   el.querySelector('.rec-text p').textContent = ['.tc-final', '.tc-partial']

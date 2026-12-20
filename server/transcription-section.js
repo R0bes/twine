@@ -26,7 +26,6 @@ const UNKNOWN_VOICES = { sentencePause: 0.5, anyPause: Infinity, maxWords: 80 };
 const ONE_VOICE = { sentencePause: 2, anyPause: 10, maxWords: 120 };
 const PARAGRAPH_PAUSE = 1;
 const PARAGRAPH_WORDS = 50;
-const KINDS = ['', 'frage'];
 const MARKS = ['wichtig', 'frage'];
 const REACTION_SECONDS = 1; // people press a marker after they heard something
 const END_OF_SENTENCE = /[.!?][»”’"')\]]*$/;
@@ -140,17 +139,14 @@ function addMark(state, kind, time) {
 const marksOf = (state, start, end) => (state.marks || []).filter(({ time }) =>
   time >= state.words[start][2] && time < (state.words[end]?.[2] ?? Infinity)).map(mark => mark.kind);
 
-// A suggested title belongs to exactly these words; dividing or joining cards drops it.
-const titleKey = ({ start, end }) => start + '-' + end;
-
 function rawStatements(state) {
   if (!state.words.length) return [];
   const bounds = [0, ...statementCuts(state)];
   if (!state.recording && bounds.at(-1) !== state.words.length) bounds.push(state.words.length);
   let nextSpeaker = 'a';
   return bounds.slice(0, -1).map((start, i) => {
-    const end = bounds[i + 1], offsets = [];
-    const speaker = state.acceptedSpeakers?.[start] ?? state.speakers?.[start] ?? nextSpeaker;
+    const end = bounds[i + 1];
+    const speaker = state.speakers?.[start] ?? nextSpeaker;
     nextSpeaker = speaker === 'a' ? 'b' : 'a';
     const startTime = state.words[start][2];
     let text = '', endTime = startTime, paragraph = start;
@@ -163,134 +159,67 @@ function rawStatements(state) {
         text += breaks ? '\n\n' : ' ';
         if (breaks) paragraph = j;
       }
-      offsets.push(text.length);
       text += word;
       endTime = Math.max(endTime, state.words[j][3]);
     }
     // Only a question at the end is meant for the other person; one that is talked over is often rhetorical.
     const marks = marksOf(state, start, end);
-    const kind = state.kinds?.[start] ?? (QUESTION.test(text) || marks.includes('frage') ? 'frage' : '');
-    return { start, end, text, offsets, startTime, duration: endTime - startTime, speaker, kind,
-      flags: marks.includes('wichtig') ? ['wichtig'] : [],
-      title: state.titles?.[titleKey({ start, end })] || '' };
+    const kind = QUESTION.test(text) || marks.includes('frage') ? 'frage' : '';
+    return { start, end, text, startTime, duration: endTime - startTime, speaker, kind,
+      flags: marks.includes('wichtig') ? ['wichtig'] : [] };
   });
 }
 
-// Corrects the speaker of one open proposal, or swaps both people in all open proposals.
-function changeSpeakers(state, body) {
-  const statements = rawStatements(state);
-  const open = statements.filter(s => !state.accepted?.[s.start]);
-  const changed = body.action === 'swap-raw' ? open : open.filter(s => s.start === body.start);
-  if (!changed.length) return { status: 409, error: 'stale_review' };
-  const speakers = state.words.map((_, i) => state.speakers?.[i] ?? null);
-  // Write down speakers that were only guessed by alternation, so one correction does not shift the others.
-  for (const s of statements)
-    for (let i = s.start; i < s.end; i++) speakers[i] ??= s.speaker;
-  const other = speaker => speaker === 'a' ? 'b' : 'a';
-  for (const s of changed)
-    for (let i = s.start; i < s.end; i++)
-      speakers[i] = other(body.action === 'swap-raw' ? speakers[i] : s.speaker);
-  state.speakers = speakers;
-  state.revision++;
-  return { status: 200 };
-}
+const publishedCards = state => state.published ?? state.accepted ?? {}; // "accepted" in older files
 
-// Corrects the suggested kind of an open proposal. Allowed while recording, since it moves no words.
-function changeKind(state, { start, kind }) {
-  if (!KINDS.includes(kind)) return { status: 400, error: 'invalid_review' };
-  if (state.accepted?.[start] || !rawStatements(state).some(s => s.start === start))
-    return { status: 409, error: 'stale_review' };
-  state.kinds = { ...state.kinds, [start]: kind };
-  state.revision++;
-  return { status: 200 };
-}
-
-function removeTitle(state, { start }) {
-  const statement = rawStatements(state).find(s => s.start === start);
-  if (!statement?.title || state.accepted?.[start]) return { status: 409, error: 'stale_review' };
-  state.titles = { ...state.titles, [titleKey(statement)]: '' };
-  state.revision++;
-  return { status: 200 };
-}
-
-function changeRawStatements(state, body) {
-  if (state?.mode === 'raw' && body.action === 'kind-raw') return changeKind(state, body);
-  if (state?.mode === 'raw' && body.action === 'untitle-raw') return removeTitle(state, body);
-  if (state?.mode !== 'raw' || state.recording || body.revision !== state.revision)
-    return { status: 409, error: 'stale_review' };
-  if (body.action === 'speaker-raw' || body.action === 'swap-raw') return changeSpeakers(state, body);
-  const cut = body.cut;
-  if (!Number.isSafeInteger(cut) || cut <= 0 || cut >= state.words.length)
-    return { status: 400, error: 'invalid_review' };
-  const involved = rawStatements(state).filter(s =>
-    body.action === 'split-raw' ? s.start < cut && cut < s.end : s.end === cut || s.start === cut);
-  if (involved.length !== (body.action === 'split-raw' ? 1 : 2) ||
-      involved.some(s => state.accepted?.[s.start])) return { status: 409, error: 'stale_review' };
-  const cuts = new Set(statementCuts(state));
-  if (body.action === 'split-raw') {
-    cuts.add(cut);
-    state.fixedCuts = [...new Set([...(state.fixedCuts || []), cut])];
-  }
-  else cuts.delete(cut);
-  state.cuts = [...cuts].sort((a, b) => a - b);
-  state.revision++;
-  return { status: 200 };
-}
-
-function acceptRawStatements(state, store, boardId, actor, ranges) {
-  if (state?.mode !== 'raw' || !['a', 'b'].includes(actor) || !Array.isArray(ranges) || !ranges.length)
-    return { status: 400, error: 'invalid_review' };
-  const byStart = new Map(rawStatements(state).map(s => [s.start, s]));
-  const requested = new Map(ranges.map(s => [s?.start, s]));
-  const cards = [...requested].sort(([a], [b]) => a - b).map(([start, range]) => {
-    const statement = byStart.get(start);
-    return statement && statement.end === range?.end &&
-      (range.speaker === undefined || statement.speaker === range.speaker) &&
-      (range.kind === undefined || statement.kind === range.kind) ? statement : null;
-  });
-  if (cards.some(s => !s || !s.text)) return { status: 409, error: 'stale_review' };
+// Finished statements become ordinary cards of the board, marked as drafts until somebody accepts them. From then on
+// the card is what counts: it is edited, divided, joined or deleted like any other and never created again.
+function publishProposals(state, store, boardId) {
+  if (state?.mode !== 'raw') return false;
+  const published = publishedCards(state);
+  const open = rawStatements(state).filter(s => !published[s.start] && s.text);
+  if (!open.length) return false;
   ensureTranscriptionSection(state, store, boardId);
   const sectionPath = 'items/' + state.id, section = store.get(sectionPath);
+  if (!section) return false;
   const ordered = store.query('items').map(({ data }) => data)
     .filter(card => card.type === 'card' && card.mode !== 'free' && Number.isFinite(card.ord))
-    .sort((a, b) => a.ord - b.ord);
-  const accepted = { ...state.accepted };
-  const acceptedSpeakers = { ...state.acceptedSpeakers };
-  const changes = [];
+    .sort((x, y) => x.ord - y.ord);
+  const added = {}, changes = [];
   let endOrd = section.endOrd ?? section.ord;
-  for (const statement of cards) {
-    if (accepted[statement.start]) continue;
+  for (const statement of open) {
     const id = crypto.createHash('sha256')
       .update(JSON.stringify([boardId, state.id, statement.start])).digest('hex').slice(0, 32);
-    const path = 'items/' + id;
-    const existing = store.get(path);
-    if (existing && (existing.source?.recordingId !== state.id ||
-        existing.source.wordEnd !== statement.end - 1)) return { status: 409, error: 'stale_review' };
-    if (!existing) {
-      const next = ordered.findIndex(card => card.ord > section.ord &&
-        (card.ord > endOrd || (card.source?.recordingId === state.id && card.source.wordStart > statement.start)));
-      const left = next < 0 ? endOrd : ordered[next - 1]?.ord ?? section.ord;
-      const ord = next < 0 ? left + 1 : (left + ordered[next].ord) / 2;
-      const card = { type: 'card', bid: boardId, by: statement.speaker, mode: 'flow', ord,
-        ...(statement.kind ? { role: statement.kind } : {}),
-        ...(statement.flags.length ? { flags: statement.flags } : {}),
-        ...(statement.speaker === actor ? {} : { wb: actor }),
-        // Only a title that was on screen is taken over.
-        title: requested.get(statement.start).title === statement.title ? statement.title : '', text: statement.text, ts: Date.now(), v: 1, acc: {},
-        source: { recordingId: state.id, wordStart: statement.start, wordEnd: statement.end - 1 } };
-      changes.push([path, card]);
-      ordered.splice(next < 0 ? ordered.length : next, 0, card);
-      endOrd = Math.max(endOrd, ord);
-    }
-    accepted[statement.start] = id;
-    acceptedSpeakers[statement.start] = existing?.by ?? statement.speaker;
+    added[statement.start] = id;
+    if (store.get('items/' + id)) continue;
+    // The audio clock of a live recording gives every card its time, like an entry typed during the conversation.
+    const live = Number.isFinite(state.clock) && statement.start >= state.clockFrom;
+    const ts = live ? Math.round(state.clock + statement.startTime * 1000) : Date.now();
+    const next = ordered.findIndex(card => card.ord > section.ord && (card.ord > endOrd ||
+      (card.source?.recordingId === state.id ? card.source.wordStart > statement.start
+        : live && card.live && card.ts > ts)));
+    const left = next < 0 ? endOrd : ordered[next - 1]?.ord ?? section.ord;
+    const ord = next < 0 ? left + 1 : (left + ordered[next].ord) / 2;
+    const card = { type: 'card', bid: boardId, by: statement.speaker, mode: 'flow', ord, draft: true,
+      role: statement.kind, title: '', text: statement.text, ts, v: 1, acc: {},
+      when: { d: '', tm: '', ca: false }, ...(live ? { live: true } : {}),
+      ...(statement.flags.length ? { flags: statement.flags } : {}),
+      source: { recordingId: state.id, wordStart: statement.start, wordEnd: statement.end - 1 } };
+    changes.push(['items/' + id, card]);
+    ordered.splice(next < 0 ? ordered.length : next, 0, card);
+    endOrd = Math.max(endOrd, ord);
   }
   if (changes.length) store.batch([...changes, [sectionPath, { ...section, endOrd }]]);
-  state.accepted = accepted;
-  state.acceptedSpeakers = acceptedSpeakers;
+  state.published = { ...published, ...added };
   state.revision++;
-  return { status: 200 };
+  return true;
 }
 
-module.exports = { titleKey, addMark, ensureTranscriptionSection, inputSectionId, statementCuts, rawStatements,
-  changeRawStatements, acceptRawStatements, assignSpeakers, closeInput, recoverInput };
+// Open proposals of a recording in the order they were spoken.
+const draftsOf = (state, store) => store.query('items')
+  .filter(({ data }) => data.draft && data.source?.recordingId === state.id)
+  .map(({ id, data }) => ({ id, ...data }))
+  .sort((x, y) => x.source.wordStart - y.source.wordStart);
+
+module.exports = { addMark, ensureTranscriptionSection, inputSectionId, statementCuts, rawStatements,
+  publishProposals, draftsOf, assignSpeakers, closeInput, recoverInput };

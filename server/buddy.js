@@ -238,6 +238,12 @@ function removeRound(file, rid) {
 }
 
 const itemsOf = store => new Map(store.query('items').map(x => [x.id, x.data]));
+// Proposals from a recording are not part of the conversation until somebody accepts them.
+const withoutDrafts = items => {
+  const draft = id => !!items.get(id)?.draft;
+  const ofDraft = it => draft(it.on) || [it.src?.id, it.dst?.id].some(id => draft(id) || draft(items.get(id)?.on));
+  return new Map([...items].filter(([, it]) => !it.draft && !ofDraft(it)));
+};
 
 const okOf = it => ['a', 'b'].filter(p => it.acc && it.acc[p] === (it.v || 1)).join('');
 // empty values are left out of the exchange
@@ -324,7 +330,7 @@ function compact(items) {
 function exportBoard(file, store, id) {
   const d = load(file),
     { title = '', date = '' } = store.get('boards/' + id) || {},
-    items = itemsOf(store),
+    items = withoutDrafts(itemsOf(store)),
     { alias, inline, ...content } = compact(items);
   const exchangeId = 'x-' + rnd();
   d.exchanges[exchangeId] = {

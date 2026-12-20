@@ -465,23 +465,19 @@ test('browser', { skip }, async t => {
       { timeout: 20000 }, expected);
     assert.equal(await frame.$eval('#now-card .tc-final', e => e.textContent), '');
     assert.equal(await frame.$eval('.tc-raw .tc-text', e => e.hidden), true);
-    assert.equal(await frame.$eval('.tc-proposal-text', e => e.textContent), expected);
-    assert.ok(await frame.$eval('.tc-proposals', el =>
-      el.compareDocumentPosition(document.querySelector('.tc-raw')) & Node.DOCUMENT_POSITION_FOLLOWING));
+    // The proposal is an ordinary card of the board, right above the input.
+    const proposal = await frame.waitForSelector('.secw > .it.k-card.draft');
+    assert.equal(await proposal.$eval('.tx', e => e.textContent), expected);
+    assert.ok(await proposal.evaluate(el =>
+      el.compareDocumentPosition(document.querySelector('#now-card')) & Node.DOCUMENT_POSITION_FOLLOWING));
     assert.equal(await frame.$eval('#now-card .tc-partial', e => e.textContent), '');
     assert.equal(await frame.$eval('#now-card', e => e.sameElement), true, 'the Now Card itself remains in place');
     assert.ok(await frame.$('#now-card.transcribing article[aria-label="Eingabe"]'));
-    assert.ok(await frame.$('.tc-content > .ih .ab svg'));
-    assert.ok(await frame.$('.tc-content > .ih button[aria-label="Karte teilen"] svg'));
-    assert.ok(await frame.$eval('.tc-content[data-tr-start]', card => {
-      const text = card.querySelector('.tc-proposal-text');
-      const original = text.textContent;
-      text.textContent = Array(60).fill('Langes Rohtranskript').join('\n');
-      const growsWithText = card.clientHeight > 360 && card.scrollHeight === card.clientHeight &&
-        getComputedStyle(card.querySelector('.tc-text')).overflowY === 'visible';
-      text.textContent = original;
-      return growsWithText;
-    }), 'long statements grow in the board instead of scrolling inside the card');
+    for (const part of ['.ih .grip', '.ih [data-artopen] svg', '.ih [data-act="sourceAudio"]', '.ih [data-act="when"]',
+      '.ih [data-act="del"]', '.ih [data-act="draftSplit"]', '.ih [data-act="draftAccept"]'])
+      assert.ok(await proposal.$(part), 'a proposal has the header of a normal card: ' + part);
+    assert.equal(await proposal.$('.yy'), null, 'nobody can agree to a proposal yet');
+    assert.ok(await frame.evaluate(() => myTodo().every(it => !it.draft)));
     await frame.waitForFunction(() => items.get(tr.state.id)?.role === 'abschnitt' &&
       document.querySelector('#now-card').closest('.secw')?.dataset.sec === tr.state.id);
     assert.equal(await frame.$eval('#rail .tl.n', e => e.textContent), 'Jetzt');
@@ -517,13 +513,9 @@ test('browser', { skip }, async t => {
     await chooser.accept([fixture]);
     await assertRawFinished(page, frame, index, 'file');
     assert.equal(fileRequests, 2, 'only the failed request was retried');
-    assert.ok(await frame.evaluate(() => {
-      const expected = getComputedStyle(document.querySelector('.tc-content[data-tr-start]')).borderLeftColor;
-      return ['accept', 'split'].every(action =>
-        getComputedStyle(document.querySelector(`[data-tr-action="${action}"]`)).color === expected);
-    }));
-    await frame.click('[data-tr-action="split"]');
-    const marker = await frame.waitForSelector('.tc-split-marker');
+    const texts = f => f.evaluate(() => draftCards().sort((a, b) => a.ord - b.ord).map(it => it.by + ':' + it.text));
+    await frame.$eval('[data-act="draftSplit"]', button => button.click());
+    const marker = await frame.waitForSelector('.split-marker');
     const first = await marker.boundingBox();
     assert.match(await marker.evaluate(el => el.getAttribute('aria-label')), /Wort 1/);
     await page.keyboard.press('ArrowRight');
@@ -535,20 +527,17 @@ test('browser', { skip }, async t => {
     await page.mouse.up();
     assert.match(await marker.evaluate(el => el.getAttribute('aria-label')), /Wort 1/);
     await page.keyboard.press('ArrowRight');
-    await frame.click('[data-tr-action="apply-split"]');
-    await frame.waitForFunction(() => document.querySelectorAll('.tc-content[data-tr-start]').length === 2);
-    assert.deepEqual(await frame.$$eval('.tc-proposal-text', els => els.map(e => e.textContent)), ['First Second', 'Third']);
-    assert.deepEqual(await frame.$$eval('.tc-time', els => els.map(e => e.textContent)),
-      ['Start 0:00 · Dauer 0:00,2', 'Start 0:00,2 · Dauer 0:00,1']);
+    await frame.click('[data-act="draftSplitApply"]');
+    await frame.waitForFunction(() => draftCards().length === 2);
+    assert.deepEqual(await texts(frame), ['a:First Second', 'a:Third']);
+    assert.deepEqual(await frame.evaluate(() => draftCards().map(it => [it.source.wordStart, it.source.wordEnd])
+      .sort((a, b) => a[0] - b[0])), [[0, 1], [2, 2]]);
     assert.equal(await frame.$eval('.tc-raw .tc-final', e => e.textContent), '');
-    assert.ok(await frame.$('.tc-content + .ins.tc-merge + .tc-content'));
-    assert.ok(await frame.$('.ins.tc-merge button[aria-label="Vorschläge zusammenführen"] svg'));
-    assert.deepEqual(await frame.evaluate(() => tr.state.statements.map(s => s.speaker)), ['a', 'b']);
-    assert.deepEqual(await frame.$$eval('.tc-speaker', nodes => nodes.map(e => e.textContent.trim())), ['File', 'Person B']);
-    await frame.hover('.tc-header');
-    await frame.waitForFunction(() => getComputedStyle(document.querySelector('.tc-merge button')).opacity === '0');
-    await frame.hover('.tc-merge');
-    await frame.waitForFunction(() => getComputedStyle(document.querySelector('.tc-merge button')).opacity === '1');
+    assert.ok(await frame.$('.it.draft + .ins:has(.join) + .it.draft'));
+    // The changes are in the board's history like any other.
+    await frame.evaluate(() => doUndo());
+    assert.deepEqual(await texts(frame), ['a:First Second Third']);
+    await frame.evaluate(() => doRedo());
     // Reload from persisted raw data, not the capture object's transient text.
     // Twine's parent shell owns the board iframe. Reload the actual user-facing page.
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -560,27 +549,24 @@ test('browser', { skip }, async t => {
         cur, me, loaded: tr?.loaded, total: tr?.state?.total, recording: tr?.state?.recording
       }))) + '; page errors: ' + page.errors.join(', '), { cause: error });
     }
-    await reopened.waitForFunction(() => document.querySelectorAll('.tc-content[data-tr-start]').length === 2);
-    assert.deepEqual(await reopened.$$eval('.tc-proposal-text', els => els.map(e => e.textContent)), ['First Second', 'Third']);
+    await reopened.waitForFunction(() => document.querySelectorAll('.it.draft').length === 2);
+    assert.deepEqual(await texts(reopened), ['a:First Second', 'a:Third']);
     assert.equal(await reopened.$eval('.tc-raw .tc-text', e => e.hidden), true);
-    await reopened.click('[data-tr-action="merge"]');
-    await reopened.waitForFunction(() => document.querySelectorAll('.tc-proposal-text').length === 1 &&
-      document.querySelector('.tc-proposal-text')?.textContent === 'First Second Third');
-    assert.deepEqual(await reopened.evaluate(() => tr.state.statements.map(s => s.text)), ['First Second Third']);
-    assert.equal(await reopened.$eval('.tc-time', el => el.textContent), 'Start 0:00 · Dauer 0:00,3');
-    await reopened.click('[data-tr-action="accept"]');
-    await reopened.waitForFunction(() => !tr.state.statements.length &&
-      [...items.values()].some(item => item.source?.recordingId === tr.state.id));
+    await reopened.hover('.ins:has(.join)');
+    await reopened.click('.ins .join');
+    await reopened.waitForFunction(() => draftCards().length === 1);
+    assert.deepEqual(await texts(reopened), ['a:First Second Third']);
+    await reopened.click('[data-act="draftAccept"]');
+    await reopened.waitForFunction(() => !draftCards().length && document.querySelector('.it.todo .yy'));
     const [nextFile] = await Promise.all([
       page.waitForFileChooser(), reopened.click('#now-card [data-act="audiofile"]')
     ]);
     await nextFile.accept([fixture]);
     await reopened.waitForFunction(() => !tr.capture && !tr.state.recording &&
-      tr.state.total === 6 && tr.state.statements.length === 1);
-    assert.equal(await reopened.evaluate(() => tr.state.statements[0].speaker), 'b');
-    assert.equal(await reopened.$eval('.tc-time', el => el.textContent), 'Start 0:03 · Dauer 0:00,3');
-    await reopened.click('[data-tr-action="accept-all"]');
-    await reopened.waitForFunction(() => !tr.state.statements.length &&
+      tr.state.total === 6 && draftCards().length === 1);
+    assert.deepEqual(await texts(reopened), ['b:First Second Third']);
+    await reopened.click('[data-act="draftAcceptAll"]');
+    await reopened.waitForFunction(() => !draftCards().length &&
       [...items.values()].filter(item => item.source?.recordingId === tr.state.id).length === 2);
     assert.deepEqual(await reopened.evaluate(() => [...items.values()]
       .filter(item => item.source?.recordingId === tr.state.id)
@@ -607,29 +593,43 @@ test('browser', { skip }, async t => {
     await frame.waitForSelector('.tc-raw .tc-progress.working .tc-spinner', { visible: true });
     assert.equal(await frame.$eval('.tc-header .tc-state', e => e.textContent), '');
     release();
-    const proposals = () => frame.evaluate(() => tr.state.statements.map(s => s.speaker + ':' + s.text));
-    await frame.waitForFunction(() => !tr.capture && tr.state?.statements.length === 2, { timeout: 20000 });
+    const proposals = () => frame.evaluate(() => draftCards().sort((a, b) => a.ord - b.ord).map(it => it.by + ':' + it.text));
+    await frame.waitForFunction(() => !tr.capture && draftCards().length === 2, { timeout: 20000 });
     fileSpeakers = [];
     assert.deepEqual(await proposals(), ['a:First', 'b:Second Third']);
     assert.equal(await frame.$eval('.tc-progress', e => e.hidden), true);
-    const look = () => frame.$$eval('.tc-content[data-tr-start]', cards =>
+    const look = () => frame.$$eval('.it.draft', cards =>
       cards.map(card => getComputedStyle(card).borderLeftColor));
     const [first, second] = await look();
     assert.notEqual(first, second, 'proposals wear the colour of their speaker');
-    for (const selector of ['.tc-proposal-text', '.tc-raw', '#comp']) {
+    for (const selector of ['.it.draft .tx', '.tc-raw', '#comp']) {
       // The board claims the event, even where it cannot scroll any further.
       const claimed = await frame.$eval(selector, el =>
         !el.dispatchEvent(new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true })));
       assert.ok(claimed, 'the wheel scrolls the board over ' + selector);
     }
-    await frame.click('[data-tr-action="kind"]');
-    await frame.waitForFunction(() => tr.state.statements[0].kind === 'frage' &&
-      document.querySelector('.tc-kind').textContent === 'Frage');
-    await frame.click('[data-tr-action="swap"]');
-    await frame.waitForFunction(() => tr.state.statements[0].speaker === 'b');
+    await frame.click('[data-act="draftSwap"]');
+    await frame.waitForFunction(() => draftCards().some(it => it.by === 'b' && it.text === 'First'));
     assert.deepEqual(await proposals(), ['b:First', 'a:Second Third']);
-    await frame.click('button.tc-speaker[data-tr-action="speaker"]');
-    await frame.waitForFunction(() => tr.state.statements[0].speaker === 'a');
+    // The answer to the first of several writes still has the old state of the other cards: it must not show again.
+    assert.deepEqual(await frame.evaluate(() => {
+      const old = new Map(stored), ids = draftCards().map(it => it.id);
+      for (const id of ids) patch(id, { title: 'New' });
+      applySnapshot(old);
+      const shown = ids.map(id => items.get(id).title);
+      for (const id of ids) patch(id, { title: '' });
+      return shown;
+    }), ['New', 'New']);
+    // Kind, person and text are changed exactly as on every other card, without a version nobody has agreed to.
+    await frame.click('.it.draft .tx');
+    await frame.click('.it.sel [data-act="roles"]');
+    await frame.$eval('.picker [data-act="spk"][data-v="a"]', button => button.click());
+    await frame.waitForFunction(() => items.get(sel).by === 'a');
+    if (!await frame.$('.picker')) await frame.click('.it.sel [data-act="roles"]');
+    await frame.$eval('.picker [data-act="art"][data-r="frage"]', button => button.click());
+    await frame.waitForFunction(() => items.get(sel).role === 'frage');
+    assert.deepEqual(await frame.evaluate(() => { const { v, hist = null, draft } = items.get(sel); return { v, hist, draft }; }),
+      { v: 1, hist: null, draft: true });
     assert.deepEqual(await proposals(), ['a:First', 'a:Second Third']);
   });
   await t.test('microphone streams through the AudioWorklet and stops in the same Now Card', async () => {
@@ -669,10 +669,10 @@ test('browser', { skip }, async t => {
     }
     page.once('dialog', dialog => dialog.accept());
     await frame.click('.tc-voices [data-tr-action="voices-start"]');
-    await frame.waitForFunction(() => tr.capture && tr.state?.statements?.length === 1, { timeout: 20000 });
+    await frame.waitForFunction(() => tr.capture && draftCards().length === 1, { timeout: 20000 });
     assert.equal(streams[index].start.voices.length, 2);
     // Speaker number 1 spoke first: the sample decides, not the order of speaking.
-    assert.deepEqual(await frame.evaluate(() => tr.state.statements.map(s => s.speaker + ':' + s.text)), ['b:First']);
+    assert.deepEqual(await frame.evaluate(() => draftCards().map(it => it.by + ':' + it.text)), ['b:First']);
     assert.equal(await frame.$eval('.tc-raw .tc-final', e => e.textContent), 'Reply');
     assert.equal(await frame.$eval('.tc-voices', e => e.hidden), true);
     await frame.evaluate(() => tr.capture.stop());
