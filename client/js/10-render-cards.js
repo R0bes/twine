@@ -179,6 +179,11 @@ function speakerButton(id, it) {
   const name = speaker ? pname(speaker) : 'Nicht zugeordnet';
   const initial = speaker ? (/^Person [AB]$/.test(name) ? speaker.toUpperCase() : Array.from(name.trim())[0]?.toUpperCase() || speaker.toUpperCase()) : '?';
   const style = speaker ? pc(speaker) : 'var(--mute)';
+  if (me && it.draft) return ['a', 'b'].map(p => {
+    const label = pname(p);
+    const letter = /^Person [AB]$/.test(label) ? p.toUpperCase() : Array.from(label.trim())[0]?.toUpperCase() || p.toUpperCase();
+    return `<button class="mini card-speaker draft-speaker" style="--speaker:${pc(p)}" data-act="speaker" data-id="${esc(id)}" data-v="${p}" aria-pressed="${p === speaker}" aria-label="${esc(label)}">${esc(letter)}</button>`;
+  }).join('');
   return me
     ? `<button class="mini card-speaker" style="--speaker:${style}" data-act="speaker" data-id="${esc(id)}" aria-label="Sprecher wechseln, aktuell ${esc(name)}">${esc(initial)}</button>`
     : `<span class="mini card-speaker" style="--speaker:${style}" title="${esc(name)}">${esc(initial)}</span>`;
