@@ -122,3 +122,6 @@ body.shared #now-card { outline: 2px solid var(--acc); outline-offset: 3px; bord
 #now-card .spkb[aria-pressed='false'] .pdot { opacity: .4; box-shadow: none; }
 #now-card .spkb[aria-pressed='true'] .pdot { opacity: 1; }
 #now-card .comp-send { color: var(--acc) !important; }
+
+.it .draft-speaker[aria-pressed='false'] { opacity: .45; }
+.it .draft-speaker[aria-pressed='true'] { opacity: 1; outline: 1px solid var(--speaker); }
