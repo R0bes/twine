@@ -1,6 +1,6 @@
 /* ================= boards & data ================= */
 const boardId = new URLSearchParams(location.search).get('b');
-let targetCard = new URLSearchParams(location.search).get('card');
+let targetCard = (new URLSearchParams(location.search).get('c') || new URLSearchParams(location.search).get('card'));
 function pickBoard() {
   const id = boardId;
   if (id !== cur) {
@@ -225,3 +225,4 @@ $('#brand').addEventListener('click', e => {
   card.go('pill');
   setTimeout(() => shell.leave($('#bt').value), 680);
 });
+

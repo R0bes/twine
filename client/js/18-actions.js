@@ -388,7 +388,7 @@ function setTool(t) {
 }
 function setWhen(f) {
   const it = items.get(sel);
-  if (!it || !me) return;
+  if (!it || !me || fixedConversationTime(it)) return;
   const w = { d: '', tm: '', ca: false, cad: false, ...(it.when || {}), ...f };
   if (JSON.stringify(w) === JSON.stringify({ d: '', tm: '', ca: false, cad: false, ...(it.when || {}) })) return;
   {
@@ -414,3 +414,4 @@ function setWhen(f) {
   }
   bump(sel, { when: w });
 }
+

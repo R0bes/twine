@@ -223,3 +223,17 @@ body.shared #now-card { outline: 2px solid var(--acc); outline-offset: 3px; bord
 .recording-start input { padding: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
 .recording-start small { color: var(--mute); font-size: 12px; }
 .recording-continue { justify-self: end; color: var(--acc); background: color-mix(in srgb, var(--acc) 10%, transparent); }
+
+/* History is a secondary detail of a selected card, not part of its hover toolbar. */
+.revision-footer { display: flex; justify-content: flex-end; margin-top: 3px; }
+.revision-footer .mini { min-width: 24px; min-height: 24px; color: var(--mute); opacity: .8; }
+.revision-footer .mini .i { width: 14px; height: 14px; }
+.revision-footer .mini:hover, .revision-footer .mini.on { opacity: 1; }
+.card-comments .inline-comment { margin-left: calc(var(--depth) * 12px); }
+:root { --buddy-green: light-dark(#438900, #87ed26); }
+#cmts .meta-note { border: 1px solid color-mix(in srgb, var(--buddy-green) 65%, var(--line)); border-left: 3px solid var(--buddy-green); background: color-mix(in srgb, var(--buddy-green) 8%, var(--card)); display: block; -webkit-line-clamp: unset; }
+#cmts .meta-note .meta-label { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; }
+#cmts .meta-note .meta-label .i { width: 15px; height: 15px; }
+#cmts .meta-note.csel, #cmts .meta-note.cand { outline-color: var(--buddy-green); }
+#cmts .meta-note .ctx { display: block; max-height: 240px; overflow-y: auto; }
+#cmts .meta-note.csel .ctx { max-height: none; }

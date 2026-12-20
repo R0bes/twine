@@ -489,10 +489,11 @@ test('browser', { skip }, async t => {
     assert.equal(await frame.$eval('#now-card .tc-partial', e => e.textContent), '');
     assert.equal(await frame.$eval('#now-card', e => e.sameElement), true, 'the Now Card itself remains in place');
     assert.ok(await frame.$('#now-card.transcribing article[aria-label="Eingabe"]'));
-    for (const part of ['.ih [data-artopen] svg', '.ih [data-act="sourceAudio"]', '.ih [data-act="when"]',
+    for (const part of ['.ih [data-artopen] svg', '.ih [data-act="sourceAudio"]',
       '.ih [data-act="del"]', '.ih [data-act="draftSplit"]', '.draft-footer [data-act="draftAccept"]'])
       assert.ok(await proposal.$(part), 'a proposal has the header of a normal card: ' + part);
     assert.ok(await proposal.$('.card-speaker'));
+    assert.equal(await proposal.$('[data-act="when"]'), null, 'recorded timestamps are not editable');
     assert.equal(await proposal.$('.grip'), null);
     assert.equal(await frame.$$eval('.draft-area [data-act="draftSwap"]', nodes => nodes.length), 2);
     assert.equal(await frame.$$eval('.draft-area [data-act="draftAcceptAll"]', nodes => nodes.length), 2);

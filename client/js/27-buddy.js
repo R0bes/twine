@@ -47,7 +47,7 @@ async function buddyPreview(changes) {
     .join('');
   const n = p.summary.add + p.summary.update + p.summary.delete + p.rounds + Number(p.stateChanged);
   buddyShow(
-    `<p>${p.summary.add} neu · ${p.summary.update} geändert · ${p.summary.delete} gelöscht</p>` +
+    `<p>${p.summary.add} neu · ${p.summary.update} geändert · ${p.summary.delete} gelöscht${p.insights ? ` · davon ${p.insights} Buddy-Insights` : ''}</p>` +
       (p.skipped.length
         ? `<hr><p><b>${p.skipped.length} werden ausgelassen</b></p>${list}${p.skipped.length > 8 ? '<p>…</p>' : ''}`
         : '') +

@@ -188,7 +188,7 @@ class Boards {
 
   // an exported board becomes a new board of whoever imports it
   import(token, ip, data) {
-    const types = new Set(['card', 'ref', 'hl', 'cmt', 'post', 'q', 'agr', 'mark', 'sec']);
+    const types = new Set(['card', 'ref', 'hl', 'cmt', 'meta', 'post', 'q', 'agr', 'mark', 'sec']);
     if (!Array.isArray(data.items) || data.items.length > 5000) return fail(400, 'bad_file');
     const items = data.items.filter(x => x && typeof x.id === 'string' && types.has(x.type)),
       map = new Map(items.map(x => [x.id, rnd()])),
@@ -212,6 +212,7 @@ class Boards {
         // A board export does not include the recording sidecar.
         delete o.transcription;
         if (o.on) o.on = remap(o.on);
+        if (o.type === 'meta') o.cardIds = Array.isArray(o.cardIds) ? o.cardIds.filter(id => map.has(id)).map(remap) : [];
         for (const k of ['src', 'dst']) if (o[k] && typeof o[k] === 'object') o[k] = { id: remap(o[k].id) };
         store.write('set', 'items/' + map.get(id), o);
       }
@@ -425,3 +426,4 @@ class Boards {
 }
 
 module.exports = { Boards };
+

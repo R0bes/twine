@@ -66,7 +66,7 @@ let focusF = new Set(),
   locks = new Map();
 const cmtRefs = () =>
   byType('ref').some(
-    r => (items.get(r.src && r.src.id) || {}).type === 'cmt' || (items.get(r.dst && r.dst.id) || {}).type === 'cmt'
+    r => ['cmt', 'meta'].includes(items.get(r.src?.id)?.type) || ['cmt', 'meta'].includes(items.get(r.dst?.id)?.type)
   );
 const FILTERS = () => ({
   draft: 'Transkriptvorschläge',
@@ -102,3 +102,4 @@ function match1(it, k) {
 }
 const filtDim = it => focusF.size > 0 && !matchF(it);
 const lockedBy = id => locks.get(id);
+

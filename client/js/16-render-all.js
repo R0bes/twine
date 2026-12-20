@@ -55,7 +55,7 @@ function finalizeFresh() {
         w(ref(r.id).delete());
       });
       const top = undoStack[undoStack.length - 1];
-      if (top && top.some(e => e.id === id)) undoStack.pop();
+      if (Array.isArray(top) && top.some(e => e.id === id)) undoStack.pop();
     }
   }
 }
@@ -422,11 +422,13 @@ function renderNow() {
     lastSelR = sel;
     refEdit = null;
     roleOpen = false;
+    histOpen = null;
     whenOpen = {};
     cmOpen = false;
     room && room.presence({ sel: sel || null }).catch(() => {});
   }
   times = resolveTimes();
+  sizeBoard();
   renderFlow();
   renderRail();
   renderLines(linkFrom && lastPt ? { from: linkFrom, ...lastPt } : null);
@@ -564,3 +566,4 @@ const relayoutSoon = () => {
   cancelAnimationFrame(rq);
   rq = requestAnimationFrame(relayout);
 };
+

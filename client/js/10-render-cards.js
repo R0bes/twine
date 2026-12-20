@@ -191,7 +191,13 @@ function speakerButton(id, it) {
 }
 
 function cardComments(id, comments) {
-  const list = comments.map(c => `<li style="--pc:${pc(ab(c.by))}"><b>${esc(pname(ab(c.by)))}</b><span class="x">${esc(c.text)}</span>${me ? `<button class="mini" data-act="cdel" data-id="${esc(c.id)}" title="Kommentar löschen" aria-label="Kommentar löschen">${ic('trash')}</button>` : ''}</li>`).join('');
+  const seen = new Set();
+  const thread = (list, depth = 0) => list.filter(c => !seen.has(c.id)).map(c => {
+    seen.add(c.id);
+    return `<li class="inline-comment" data-comment-id="${esc(c.id)}" style="--pc:${pc(ab(c.by))};--depth:${Math.min(depth, 4)}"><b>${esc(pname(ab(c.by)))}</b><span class="x">${esc(c.text)}</span>${me ? `<button class="mini" data-act="cdel" data-id="${esc(c.id)}" title="Kommentar löschen" aria-label="Kommentar löschen">${ic('trash')}</button>` : ''}</li>` +
+      thread(byType('cmt').filter(reply => reply.on === c.id).sort((a, b) => num(a.ts) - num(b.ts)), depth + 1);
+  }).join('');
+  const list = sideComments ? '' : thread(comments);
   return (list ? `<ul class="pl card-comments">${list}</ul>` : '') +
     (me && cmOpen ? `<div class="card-comment-input"><textarea data-key="cm" data-cm="${esc(id)}" rows="2" placeholder="Kommentar …" aria-label="Kommentar"></textarea>${btn('csend', 'check', 'Kommentar hinzufügen')}</div>` : '');
 }
@@ -342,25 +348,22 @@ function cardHTML(it) {
   // Expanded: always visible. Collapsed: they fade in after a longer hover. Same buttons, same tooltips in both.
   let side = '';
   if (me && !editing) {
-    const w0 = it.when || {},
-      hc = histOk(it).length,
-      cnt = n => (n ? `<b class="cnt">${n > 99 ? ':D' : n}</b>` : '');
+    const w0 = it.when || {};
     let hb = '',
       mid = '',
       bot = '';
-    if (!timeRole && !w0.d && !(own && whenOpen.d))
+    if (!fixedConversationTime(it) && !timeRole && !w0.d && !(own && whenOpen.d))
       hb += `<button class="mini" data-act="when" data-f="d" title="Datum" aria-label="Datum angeben">${ic('cal')}</button>`;
-    if (!timeRole && !w0.tm && !(own && whenOpen.t))
+    if (!fixedConversationTime(it) && !timeRole && !w0.tm && !(own && whenOpen.t))
       hb += `<button class="mini" data-act="when" data-f="t" title="Uhrzeit" aria-label="Uhrzeit angeben">${ic('hist')}</button>`;
-    if (hc)
-      hb += `<button class="mini hcnt${histOpen === id ? ' on' : ''}" data-act="histo" title="History" aria-label="History" aria-pressed="${own && histOpen === id}">${ic('histo')}${cnt(hc)}</button>`;
+
     if (OPENERS.includes(role)) {
       const a0 = answersOf(id)[0];
       mid += a0
         ? `<button class="mini" data-act="go" data-id="${esc(a0.dst.id)}" title="Zur ${role === 'wunsch' ? 'Reaktion' : 'Antwort'}" aria-label="Zur Antwort">${ic(role === 'wunsch' ? 'rea' : 'ans')}</button>`
         : `<span class="rh ah hb${linkFrom === id && linkKind === 'ans' ? ' on' : ''}" data-rh="${esc(id)}" data-ans="1" data-tipk="ah">${ic(role === 'wunsch' ? 'rea' : 'ans')}</span>`;
     }
-    mid += `<span class="rh hb${linkFrom === id && !linkKind ? ' on' : ''}" data-rh="${esc(id)}" data-tipk="rh">${ic('ref')}</span>`;
+    mid += `<span class="rh hb${linkFrom === id && !linkKind ? ' on' : ''}" data-rh="${esc(id)}" data-tipk="rh">${ic('bez')}</span>`;
     bot = `<button class="mini" data-act="del" title="Löschen (Entf)" aria-label="Löschen">${ic('trash')}</button>`;
     if (it.draft) bot = draftSplitButton(id, it) + bot;
     const hv = own || draftSplit?.id === id ? '' : ' hv';
@@ -399,7 +402,7 @@ function cardHTML(it) {
     const w = it.when || {},
       showD = !!w.d || whenOpen.d || timeRole,
       showT = !!w.tm || whenOpen.t || timeRole;
-    if (showD || showT) {
+    if (!fixedConversationTime(it) && (showD || showT)) {
       const t = times.get(id),
         ro = me ? '' : ' readonly',
         dis = me ? '' : ' disabled';
@@ -432,14 +435,19 @@ function cardHTML(it) {
     const hs = hlsOf(id).filter(h => !resolveHl(h, it.text || ''));
     if (hs.length)
       after += `<ul class="pl">${hs.map(h => `<li class="brk">${ic('broken')}<span class="x">„${esc(h.quote)}“ nicht mehr auffindbar</span><button data-act="go" data-id="${esc(h.id)}" title="Markierung wählen" aria-label="Markierung wählen">${ic('go')}</button></li>`).join('')}</ul>`;
+    if (histOk(it).length) {
+      after += `<div class="revision-footer"><button data-act="histo" class="mini${histOpen === id ? ' on' : ''}" title="Änderungsverlauf" aria-label="Änderungsverlauf" aria-expanded="${histOpen === id}">${ic('histo')}</button></div>`;
+    }
     if (histOpen === id && histOk(it).length) {
       const vs = [
         ...histOk(it),
-        { title: it.title || '', text: it.text || '', when: it.when || {}, role: it.role || '', dur: it.dur }
+        { title: it.title || '', text: it.text || '', when: it.when || {}, role: it.role || '', dur: it.dur, by: it.by, flags: flagsOf(it) }
       ];
       const diff = (o, n) => {
         const c = [];
+        if (ab(o.by) !== ab(n.by) && o.by && n.by) c.push(`Sprecher: ${esc(pname(ab(o.by)))}`);
         if ((o.role || '') !== (n.role || '')) c.push(`Art: ${esc(ROLES[o.role || ''] || '')}`);
+        if (Array.isArray(o.flags) && JSON.stringify(o.flags) !== JSON.stringify(n.flags || [])) c.push(`Markierungen: ${esc(o.flags.map(k => FLAGS[k]?.[0] || k).join(', ') || '–')}`);
         if ((o.title || '') !== (n.title || '')) c.push(`Titel: ${esc(o.title || '–')}`);
         if ((o.text || '') !== (n.text || '')) c.push(esc(o.text || '–'));
         if (whenLbl(o.when || {}) !== whenLbl(n.when || {})) c.push(`Zeit: ${esc(whenLbl(o.when || {}) || '–')}`);
@@ -452,8 +460,7 @@ function cardHTML(it) {
         .map((v, i) => ({ v, c: diff(v, vs[i + 1]) }))
         .reverse()
         .map(({ v, c }) => {
-          const hp = ab(v.by);
-          return `<li style="--pc:${pc(hp)}"><span class="x"><b>${esc(pname(hp))}</b> <span class="dim">${fmtTs(v.ts)}</span><br>${c.join('<br>') || '<span class="dim">unverändert</span>'}</span></li>`;
+          return `<li><span class="x"><span class="dim">${fmtTs(v.ts)}</span><br>${c.join('<br>') || '<span class="dim">unverändert</span>'}</span></li>`;
         })
         .join('')}</ul>`;
     }

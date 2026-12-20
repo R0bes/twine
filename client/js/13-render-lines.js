@@ -13,7 +13,13 @@ function anchorRect(id, stack) {
   if (it.type === 'hl') {
     el = world.querySelector(`.hl[data-hl~="${CSS.escape(id)}"]`);
     if (!el) el = world.querySelector(`.it[data-id="${CSS.escape(it.on || '')}"]`);
-  } else if (it.type === 'cmt') el = world.querySelector(`.cb[data-cmt="${CSS.escape(id)}"]`);
+  } else if (it.type === 'meta' || it.type === 'cmt') {
+    el = world.querySelector(`.cb[data-cmt="${CSS.escape(id)}"]`);
+    if (!el && it.type === 'cmt' && !stack.has(id)) {
+      const next = new Set(stack).add(id);
+      return anchorRect(it.on, next);
+    }
+  }
   else el = world.querySelector(`.it[data-id="${CSS.escape(id)}"]`);
   return el ? wrect(el) : null;
 }
@@ -667,3 +673,4 @@ function renderCursors() {
     })
     .join('');
 }
+

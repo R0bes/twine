@@ -234,8 +234,8 @@
     frame.id = 'board';
     frame.title = 'Board';
     frame.allow = 'microphone; clipboard-read; clipboard-write; fullscreen';
-    const target = new URLSearchParams(location.search).get('card');
-    frame.src = '/?frame&b=' + encodeURIComponent(id) + (target ? '&card=' + encodeURIComponent(target) : '');
+    const target = (new URLSearchParams(location.search).get('c') || new URLSearchParams(location.search).get('card'));
+    frame.src = '/?frame&b=' + encodeURIComponent(id) + (target ? '&c=' + encodeURIComponent(target) : '');
     document.body.append(frame);
     const mine = frame;
     // a board that has something to ask first (or cannot load) is shown anyway
@@ -441,8 +441,8 @@
     card.input.value = n;
     setArm(card.color);
     if (next) {
-      const target = new URLSearchParams(location.search).get('card');
-      history.replaceState(null, '', '/?b=' + encodeURIComponent(next) + (target ? '&card=' + encodeURIComponent(target) : ''));
+      const target = (new URLSearchParams(location.search).get('c') || new URLSearchParams(location.search).get('card'));
+      history.replaceState(null, '', '/?b=' + encodeURIComponent(next) + (target ? '&c=' + encodeURIComponent(target) : ''));
       card.go('pill');
       return openBoard(next, undefined, false);
     }
@@ -625,8 +625,8 @@
     const id = new URLSearchParams(location.search).get('b');
     if (id && getProfile()) openBoard(id, undefined, false);
     else if (id) {
-      const target = new URLSearchParams(location.search).get('card');
-      history.replaceState(null, '', '/?next=' + encodeURIComponent(id) + (target ? '&card=' + encodeURIComponent(target) : ''));
+      const target = (new URLSearchParams(location.search).get('c') || new URLSearchParams(location.search).get('card'));
+      history.replaceState(null, '', '/?next=' + encodeURIComponent(id) + (target ? '&c=' + encodeURIComponent(target) : ''));
     }
   }
 </script>

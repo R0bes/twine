@@ -13,6 +13,10 @@ const whenHTML = w => {
   );
 };
 const hasWhen = it => !!(it.when && (it.when.d || it.when.tm));
+const hasSourceAudioTime = it => typeof it?.source?.recordingId === 'string';
+const legacyAudioTime = it => !!it?.when?.src && it.when.src === it.when.d + ' ' + it.when.tm;
+const fixedConversationTime = it => !!(it && (hasSourceAudioTime(it) || legacyAudioTime(it) ||
+  (it.live && Number.isFinite(it.ts) && !hasWhen(it))));
 function resolveTimes() {
   const res = new Map(),
     b = boards.find(x => x.id === cur),
@@ -20,7 +24,7 @@ function resolveTimes() {
   let day = bday,
     prev = null;
   for (const it of flowItems()) {
-    const w = it.when || {},
+    const w = hasSourceAudioTime(it) ? {} : it.when || {},
       D = parseD(w.d),
       M = tmMin(w.tm);
     if (D == null && M == null) {

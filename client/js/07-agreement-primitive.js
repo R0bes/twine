@@ -17,6 +17,7 @@ function bump(id, f) {
     text: it.text || '',
     when: clone(it.when || {}),
     role: it.role || '',
+    flags: [...flagsOf(it)],
     label: it.label || '',
     dur: it.dur ?? null,
     v: it.v || 1,
@@ -34,3 +35,4 @@ function partyTip(kind) {
     ? '<span>Ziehen: Antwort wählen</span><span>Klick: Antwort anlegen</span>'
     : '<span>Ziehen: Referenz wählen</span><span>Klick: Referenz anlegen</span>';
 }
+

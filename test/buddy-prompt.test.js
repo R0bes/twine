@@ -58,3 +58,84 @@ test('specific Buddy imports can be undone and redone without overwriting later 
   assert.equal(buddy.historyStep(file, store, second.historyId, 'redo').kept, 1);
   assert.equal(docs.get('items/a').text, 'Human edit');
 });
+
+test('insight-only import materializes deduplicated metadata and empty state preserves it', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twine-buddy-insights-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'board.buddy.json');
+  const docs = new Map([
+    ['items/first', { type: 'card', bid: 'board', by: 'a', text: 'Question', ord: 1, mode: 'flow', v: 1 }],
+    ['items/second', { type: 'card', bid: 'board', by: 'b', text: 'Answer', ord: 2, mode: 'flow', v: 1 }]
+  ]);
+  const store = {
+    query: () => [...docs].map(([p, data]) => ({ id: p.slice(6), data })),
+    get: p => docs.get(p),
+    batch: changes => { for (const [p, d] of changes) d ? docs.set(p, d) : docs.delete(p); }
+  };
+  const submit = (ex, buddyState, apply = true) => buddy.importChanges(file, store, 'board', {
+    format: 'twine-buddy-changes', version: 2, boardId: 'board', exchangeId: ex.exchangeId, buddyState
+  }, apply);
+  const ex = buddy.exportBoard(file, store, 'board');
+  const state = { context: 'Keep me', insights: [{ text: 'A tentative connection', cardIds: ['k2', 'k1'] }] };
+  const preview = submit(ex, state, false);
+  assert.equal(preview.insights, 1);
+  assert.equal(docs.size, 2, 'preview does not mutate the board');
+  const applied = submit(ex, state);
+  assert.equal(applied.summary.add, 1);
+  const [metaPath, meta] = [...docs].find(([, v]) => v.type === 'meta');
+  assert.deepEqual(meta.cardIds, ['first', 'second']);
+  assert.equal(meta.origin, 'buddy');
+  assert.equal(meta.by, undefined);
+  assert.equal(meta.ord, undefined);
+  assert.equal(submit(ex, state).summary.add, 0, 'same insight is idempotent');
+  const fresh = buddy.exportBoard(file, store, 'board');
+  assert.equal(fresh.cards.length, 2, 'a meta note is not a spoken contribution');
+  assert.deepEqual(fresh.buddy.state.insights[0].cardIds, ['k1', 'k2']);
+  assert.equal(submit(fresh, {}).historyId, undefined, 'empty state is a no-op');
+  assert.equal(buddy.exportBoard(file, store, 'board').buddy.state.context, 'Keep me');
+  assert.equal(buddy.exportBoard(file, store, 'board').buddy.state.insights.length, 1);
+  assert.equal(submit(fresh, { insights: [{ text: 'Bad reference', cardIds: ['k999'] }] }).skipped[0].reason, 'no_target');
+  assert.equal(buddy.historyStep(file, store, applied.historyId, 'undo').restored, 1);
+  assert.equal(docs.has(metaPath), false);
+  assert.equal(buddy.exportBoard(file, store, 'board').buddy.state.insights, undefined);
+  assert.equal(buddy.historyStep(file, store, applied.historyId, 'redo').restored, 1);
+  assert.equal(docs.has(metaPath), true);
+  docs.get('items/first').text = 'Changed by human';
+  assert.equal(submit(fresh, { insights: [{ text: 'Stale analysis', cardIds: ['k1'] }] }).skipped[0].reason, 'no_target');
+});
+
+test('legacy accepted insight state survives an empty reply and migrates to metadata on apply', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twine-buddy-legacy-insight-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'board.buddy.json');
+  fs.writeFileSync(file, JSON.stringify({ state: { insights: [{ text: 'Previous observation', cardIds: ['k1'] }], memo: 'Preserved' } }));
+  const docs = new Map([['items/actual', { type: 'card', by: 'a', text: 'Content', ord: 1 }]]);
+  const store = { query: () => [...docs].map(([p, data]) => ({ id: p.slice(6), data })), get: p => docs.get(p),
+    batch: changes => { for (const [p, d] of changes) d ? docs.set(p, d) : docs.delete(p); } };
+  const ex = buddy.exportBoard(file, store, 'board');
+  const res = buddy.importChanges(file, store, 'board', { format: 'twine-buddy-changes', version: 2,
+    boardId: 'board', exchangeId: ex.exchangeId, buddyState: {} }, true);
+  assert.equal(res.insights, 1);
+  const note = [...docs.values()].find(c => c.type === 'meta');
+  assert.equal(note.text, 'Previous observation');
+  assert.deepEqual(note.cardIds, [], 'old aliases are not guessed against a newer exchange');
+  assert.equal(buddy.exportBoard(file, store, 'board').buddy.state.memo, 'Preserved');
+});
+
+test('Buddy cannot change source-derived date, time or conversation order', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twine-buddy-fixed-time-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'board.buddy.json');
+  const docs = new Map([['items/c', { type: 'card', by: 'a', text: 'Original', ord: 1, ts: 1000, mode: 'flow',
+    source: { recordingId: 'r', wordStart: 0, wordEnd: 1 }, when: {d: '', tm: ''} }]]);
+  const store = { query: () => [...docs].map(([p, data]) => ({ id: p.slice(6), data })), get: p => docs.get(p),
+    batch: changes => { for (const [p, d] of changes) d ? docs.set(p, d) : docs.delete(p); } };
+  const ex = buddy.exportBoard(file, store, 'board');
+  const res = buddy.importChanges(file, store, 'board', { format: 'twine-buddy-changes', version: 2,
+    boardId: 'board', exchangeId: ex.exchangeId, update: { cards: [{ id: 'k1', text: 'Corrected', ord: 90, ts: 9000, when: {d: '2026-01-01', tm: '10:00'} }] } }, true);
+  assert.equal(res.summary.update, 1);
+  assert.equal(docs.get('items/c').text, 'Corrected');
+  assert.equal(docs.get('items/c').ord, 1);
+  assert.equal(docs.get('items/c').ts, 1000);
+  assert.deepEqual(docs.get('items/c').when, {d: '', tm: ''});
+});

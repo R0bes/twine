@@ -6,7 +6,8 @@ const BAR = 52;
 const RAIL_X = 84;
 let miniInset = 0;
 const homeX = () => miniInset + 8;
-const referenceGutter = () => clamp(vp.clientWidth * 0.1, 28, 148);
+const referenceGutter = () => vp.clientWidth >= 800 && (sideComments || byType('meta').length)
+  ? 294 : clamp(vp.clientWidth * 0.1, 28, 148);
 function sizeBoard() {
   const inset = showMini ? parseFloat(getComputedStyle($('#sbar')).width) || 0 : 0;
   // Keep the side used by references and comments available at the normal zoom.
@@ -356,3 +357,4 @@ function center(id) {
   view.y = H / 2 - (a.y + a.h / 2) * view.s;
   apply();
 }
+

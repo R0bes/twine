@@ -207,7 +207,7 @@ vp.addEventListener('pointerdown', e => {
     return;
   }
   const cbx = t.closest('#cmts .cb');
-  if (cbx && e.button === 0 && !t.closest('button,textarea,[contenteditable]') && !linkFrom) {
+  if (cbx && me && e.button === 0 && !t.closest('button,textarea,[contenteditable]') && !linkFrom) {
     const p0 = toWorld(e.clientX, e.clientY);
     cmtDrag = {
       id: cbx.dataset.cmt,
@@ -378,9 +378,11 @@ vp.addEventListener('pointermove', e => {
       cmtDrag.el.style.left = nx + 'px';
       cmtDrag.el.style.top = ny + 'px';
       cmtDrag.el.classList.add('dragging');
-      const tp = $('#cmts').querySelector(`[data-teth="${CSS.escape(cmtDrag.id)}"]`),
-        ar = cmtAnch.get(cmtDrag.id);
-      if (tp && ar) tp.setAttribute('d', tetherD(ar, nx, ny));
+      const anchors = cmtAnch.get(cmtDrag.id) || [];
+      $('#cmts').querySelectorAll(`[data-teth="${CSS.escape(cmtDrag.id)}"]`).forEach(tp => {
+        const ar = anchors[Number(tp.dataset.anchor)];
+        if (ar) tp.setAttribute('d', tetherD(ar, nx, ny));
+      });
       if (cmtRefs()) renderLines();
     }
     return;

@@ -115,7 +115,7 @@ function renderRail() {
         : mk
           ? ''
           : pc(ab(it.by));
-    if (mk || (t && it.when && (it.when.tm || it.when.d) && !it.when.src)) {
+    if (mk || (t && !fixedConversationTime(it) && it.when && (it.when.tm || it.when.d) && !it.when.src)) {
       const tx = sec && el.closest('.secw') ? wrect(el.closest('.secw')).x : r.x,
         x0 = mk ? 92 : 90;
       h += `<i class="rcon" data-lk="${esc(el.dataset.id)}" style="top:${y}px;left:${x0}px;width:${Math.max(0, tx - x0)}px${ccol ? ';--cc:' + ccol : ''}"></i>`;

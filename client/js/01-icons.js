@@ -50,6 +50,7 @@ const P = {
   boxc: 'M5 5h14v14H5zM9 12l2 2 4-4',
   cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   histo: 'M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5M3.5 4v4.5H8M12 7.5V12l3 2',
+  commentlayout: 'M3 4h11v16H3zM6 8h5M6 12h5M6 16h5M17 6h4v5h-4zM17 14h4v5h-4z',
   promptcopy: 'M8 3h7l4 4v13H8zM15 3v5h4M5 6H3v16h13M11 12h5M11 15h5',
   boardcopy: 'M7 3h14v15H7zM3 7v14h14M10 7h8M10 11h8M10 15h5',
   paste: 'M8 5H5v16h14V5h-3M8 3h8v4H8zM12 10v7M9 14l3 3 3-3',

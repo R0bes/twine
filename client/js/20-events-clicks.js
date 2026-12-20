@@ -67,7 +67,7 @@ document.addEventListener('click', e => {
       break;
     }
     case 'when': {
-      if (!(me && sel)) break;
+      if (!(me && sel) || fixedConversationTime(it)) break;
       const f = b.dataset.f,
         id = sel;
       if (f === 'd')
@@ -96,10 +96,22 @@ document.addEventListener('click', e => {
       if (!items.has(id)) break;
       const url = new URL('/', location.origin);
       url.searchParams.set('b', cur);
-      url.searchParams.set('card', id);
+      url.searchParams.set('c', id);
       copyText(url.href, 'Direktlink kopiert');
       break;
     }
+    case 'commentLayout':
+      sideComments = !sideComments;
+      lsS('tw-comments-side', sideComments ? '1' : '0');
+      if (!sideComments) {
+        const seen = new Set();
+        while (items.get(sel)?.type === 'cmt' && !seen.has(sel)) {
+          seen.add(sel);
+          sel = items.get(sel).on;
+        }
+      }
+      render();
+      break;
     case 'cmopen':
       if (b.dataset.id && sel !== b.dataset.id) {
         sel = b.dataset.id;
@@ -355,7 +367,7 @@ document.addEventListener('click', e => {
       break;
     }
     case 'cal':
-      if (me && sel) {
+      if (me && sel && !fixedConversationTime(it)) {
         const id = sel,
           w0 = (items.get(id) || {}).when || {};
         openCal(b.dataset.v || '', !!w0.cad, (v, ap) => {
@@ -407,7 +419,7 @@ document.addEventListener('click', e => {
       else queueRawInput();
       break;
     case 'clock':
-      if (me && sel) {
+      if (me && sel && !fixedConversationTime(it)) {
         const id = sel,
           w0 = (items.get(id) || {}).when || {};
         openClock(
