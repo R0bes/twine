@@ -86,7 +86,7 @@ function renderRail() {
     anchorLbl = [];
   let h = `<i class="ln" style="top:${top - 40}px;height:${Math.max(0, railEndY - top + 68)}px;-webkit-mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 22px),transparent);mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 22px),transparent)"></i>`;
   let slot = null;
-  flow.querySelectorAll('.it').forEach(el => {
+  flow.querySelectorAll('.it:not(.draft)').forEach(el => {
     const it = items.get(el.dataset.id);
     if (!it) return;
     const dp = railPrev && railPrev.id === el.dataset.id && drag;
@@ -212,3 +212,4 @@ function renderRail() {
     });
   rail.innerHTML = h + keep.map(l => l.html).join('');
 }
+

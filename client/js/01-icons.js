@@ -31,6 +31,8 @@ const P = {
   msg: 'M4 5h16v11H9l-5 4z',
   pen: 'M4 20h4L19 9l-4-4L4 16z',
   check: 'M5 12l5 5L20 7',
+  doublecheck: 'M2 12l5 5L18 6M12 17l2 2L22 11',
+  link: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
   x: 'M6 6l12 12M18 6L6 18',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   delta: 'M12 4L3 20h18z',
@@ -77,3 +79,4 @@ const ic = n =>
 const VOL = new Set(['i_wichtig', 'i_aussage']);
 const btn = (act, icon, title, extra = '') =>
   `<button data-act="${act}" title="${title}" aria-label="${title}" ${extra}>${ic(icon)}</button>`;
+

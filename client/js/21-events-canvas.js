@@ -221,7 +221,7 @@ vp.addEventListener('pointerdown', e => {
     e.preventDefault();
     return;
   }
-  if (g && e.button === 0 && !g.classList.contains('fix')) {
+  if (g && e.button === 0 && !g.classList.contains('fix') && !g.closest('#flow')) {
     startDrag(e, g.closest('.it'));
     return;
   }
@@ -818,9 +818,7 @@ vp.addEventListener('dblclick', e => {
       return;
     }
   }
-  if (e.target.closest('.it,[data-ref],button,textarea,input,.ins,.now')) return;
-  const p = toWorld(e.clientX, e.clientY);
-  if (p.x >= FX - 20 && p.x <= FX + FW + 20) create('card', { mode: 'flow', ord: ordAtY(p.y).ord });
+  // Contributions enter through the Now Card, never by inserting at a canvas coordinate.
 });
 world.addEventListener('dblclick', e => {
   const t = e.target.closest('.it');
@@ -832,3 +830,4 @@ world.addEventListener('dblclick', e => {
     render();
   }
 });
+

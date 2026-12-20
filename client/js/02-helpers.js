@@ -135,3 +135,29 @@ const plusDays = (ts, n) => {
   d.setDate(d.getDate() + n);
   return d.getTime();
 };
+
+
+// Keep clipboard operations usable when access to the browser clipboard is denied.
+async function copyText(value, success = 'Kopiert') {
+  try {
+    await navigator.clipboard.writeText(value);
+    toast(success);
+  } catch {
+    const dialog = document.createElement('dialog');
+    const label = document.createElement('p');
+    label.textContent = 'Text kopieren (Strg+C oder Auswahl kopieren)';
+    const area = document.createElement('textarea');
+    area.readOnly = true;
+    area.value = value;
+    area.style.cssText = 'display:block;width:min(75vw,640px);height:45vh;max-height:420px;white-space:pre';
+    const close = document.createElement('button');
+    close.textContent = 'Schließen';
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    dialog.append(label, area, close);
+    document.body.append(dialog);
+    dialog.showModal();
+    area.focus();
+    area.select();
+  }
+}

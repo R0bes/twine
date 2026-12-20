@@ -91,9 +91,22 @@ document.addEventListener('click', e => {
         );
       break;
     }
+    case 'copyCardLink': {
+      const id = b.dataset.id;
+      if (!items.has(id)) break;
+      const url = new URL('/', location.origin);
+      url.searchParams.set('b', cur);
+      url.searchParams.set('card', id);
+      copyText(url.href, 'Direktlink kopiert');
+      break;
+    }
     case 'cmopen':
-      cmOpen = true;
-      focusEd = 'cm';
+      if (b.dataset.id && sel !== b.dataset.id) {
+        sel = b.dataset.id;
+        render();
+      }
+      cmOpen = !!me;
+      if (me) focusEd = 'cm';
       render();
       break;
     case 'unans': {
@@ -572,3 +585,4 @@ function sendComment() {
   put(uid(), { type: 'cmt', bid: cur, on: t.dataset.cm, by: author(), text: v, ts: Date.now() });
   render();
 }
+

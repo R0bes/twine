@@ -115,9 +115,13 @@ function applyDraftSplit() {
 }
 
 const joinable = (a, b) => !!(me && a?.draft && b?.draft &&
-  a.source?.recordingId === b.source?.recordingId && a.source.wordEnd + 1 === b.source.wordStart);
+  typeof a.source?.recordingId === 'string' && a.source.recordingId === b.source?.recordingId && a.source.wordEnd + 1 === b.source.wordStart);
+const draftToolbar = position => me ? `<div class="draft-toolbar" data-id="toolbar-${position}">
+  <button class="mini" data-act="draftSwap" title="Sprecher tauschen" aria-label="Sprecher tauschen">${ic('swap')}</button>
+  <button class="mini" data-act="draftAcceptAll" title="Alle Vorschläge bestätigen" aria-label="Alle Vorschläge bestätigen">${ic('doublecheck')}</button>
+</div>` : '';
 const draftMergeButton = (a, b) => joinable(a, b)
-  ? `<button class="join" data-act="draftMerge" data-id="${esc(b.id)}" data-into="${esc(a.id)}" aria-label="Vorschläge zusammenführen" title="Vorschläge zusammenführen">${ic('merge')}</button>` : '';
+  ? `<div class="draft-join" data-id="${esc(b.id)}"><button class="mini join" data-act="draftMerge" data-id="${esc(b.id)}" data-into="${esc(a.id)}" aria-label="Vorschläge zusammenführen" title="Vorschläge zusammenführen">${ic('merge')}</button></div>` : '';
 
 function mergeDrafts(intoId, id) {
   const a = items.get(intoId), b = items.get(id);
@@ -167,3 +171,4 @@ function draftAction(action, { id, into }) {
   else if (action === 'draftMerge') mergeDrafts(into, id);
   else if (action === 'draftSplitCancel') { draftSplit = null; render(); }
 }
+

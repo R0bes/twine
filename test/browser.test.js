@@ -482,22 +482,37 @@ test('browser', { skip }, async t => {
     assert.equal(await frame.$eval('#now-card .tc-final', e => e.textContent), '');
     assert.equal(await frame.$eval('.tc-raw .tc-text', e => e.hidden), true);
     // The proposal is an ordinary card of the board, right above the input.
-    const proposal = await frame.waitForSelector('.secw > .it.k-card.draft');
+    const proposal = await frame.waitForSelector('.draft-area > .it.k-card.draft');
     assert.equal(await proposal.$eval('.tx', e => e.textContent), expected);
     assert.ok(await proposal.evaluate(el =>
       el.compareDocumentPosition(document.querySelector('#now-card')) & Node.DOCUMENT_POSITION_FOLLOWING));
     assert.equal(await frame.$eval('#now-card .tc-partial', e => e.textContent), '');
     assert.equal(await frame.$eval('#now-card', e => e.sameElement), true, 'the Now Card itself remains in place');
     assert.ok(await frame.$('#now-card.transcribing article[aria-label="Eingabe"]'));
-    for (const part of ['.ih .grip', '.ih [data-artopen] svg', '.ih [data-act="sourceAudio"]', '.ih [data-act="when"]',
-      '.ih [data-act="del"]', '.ih [data-act="draftSplit"]', '.ih [data-act="draftAccept"]'])
+    for (const part of ['.ih [data-artopen] svg', '.ih [data-act="sourceAudio"]', '.ih [data-act="when"]',
+      '.ih [data-act="del"]', '.ih [data-act="draftSplit"]', '.draft-footer [data-act="draftAccept"]'])
       assert.ok(await proposal.$(part), 'a proposal has the header of a normal card: ' + part);
     assert.ok(await proposal.$('.card-speaker'));
+    assert.equal(await proposal.$('.grip'), null);
+    assert.equal(await frame.$$eval('.draft-area [data-act="draftSwap"]', nodes => nodes.length), 2);
+    assert.equal(await frame.$$eval('.draft-area [data-act="draftAcceptAll"]', nodes => nodes.length), 2);
+    const avatar = await proposal.$('.card-speaker');
+    const before = await avatar.evaluate(el => {
+      const css = getComputedStyle(el);
+      return { radius: css.borderRadius, width: css.width, height: css.height, background: css.backgroundColor };
+    });
+    assert.equal(before.radius, '50%');
+    assert.equal(before.width, before.height);
+    await avatar.hover();
+    await sleep(180);
+    const after = await avatar.evaluate(el => getComputedStyle(el).backgroundColor);
+    assert.notEqual(after, before.background);
+    assert.notEqual(after, 'rgb(255, 79, 0)');
     await frame.waitForFunction(() => items.get(tr.state.id)?.role === 'abschnitt' &&
-      document.querySelector('#now-card').closest('.secw')?.dataset.sec === tr.state.id);
+      document.querySelector('#now-card').parentElement.id === 'flow');
     assert.equal(await frame.$eval('#rail .tl.n', e => e.textContent), 'Jetzt');
     assert.ok(await frame.$('#rail .rcon.now-link'));
-    assert.equal((await frame.$('#rail .rd.rn')).length, 1, 'Now has a single marker');
+    assert.equal(await frame.$$eval('#rail .rd.rn', nodes => nodes.length), 1, 'Now has a single marker');
     assert.ok(await frame.$('.tc-raw #comp'));
     assert.equal(await frame.evaluate(() => tr.state.cards.length), 0);
     const id = await frame.evaluate(() => cur);
@@ -526,6 +541,9 @@ test('browser', { skip }, async t => {
     const index = files.length;
     const [chooser] = await Promise.all([page.waitForFileChooser(), frame.click('#now-card [data-act="audiofile"]')]);
     await chooser.accept([fixture]);
+    await frame.waitForSelector('[data-tr-action="voices-start"]', { visible: true });
+    assert.equal(await frame.$eval('.tc-person-name[data-person="a"]', el => el.value), 'File');
+    await frame.click('[data-tr-action="voices-start"]');
     await assertRawFinished(page, frame, index, 'file');
     assert.equal(fileRequests, 2, 'only the failed request was retried');
     const texts = f => f.evaluate(() => draftCards().sort((a, b) => a.ord - b.ord).map(it => it.by + ':' + it.text));
@@ -548,7 +566,7 @@ test('browser', { skip }, async t => {
     assert.deepEqual(await frame.evaluate(() => draftCards().map(it => [it.source.wordStart, it.source.wordEnd])
       .sort((a, b) => a[0] - b[0])), [[0, 1], [2, 2]]);
     assert.equal(await frame.$eval('.tc-raw .tc-final', e => e.textContent), '');
-    assert.ok(await frame.$('.it.draft + .ins:has(.join) + .it.draft'));
+    assert.ok(await frame.$('.it.draft + .draft-join:has(.join) + .it.draft'));
     // The changes are in the board's history like any other.
     await frame.evaluate(() => doUndo());
     assert.deepEqual(await texts(frame), ['a:First Second Third']);
@@ -567,8 +585,7 @@ test('browser', { skip }, async t => {
     await reopened.waitForFunction(() => document.querySelectorAll('.it.draft').length === 2);
     assert.deepEqual(await texts(reopened), ['a:First Second', 'a:Third']);
     assert.equal(await reopened.$eval('.tc-raw .tc-text', e => e.hidden), true);
-    await reopened.hover('.ins:has(.join)');
-    await reopened.click('.ins .join');
+    await reopened.click('.draft-join .join');
     await reopened.waitForFunction(() => draftCards().length === 1);
     assert.deepEqual(await texts(reopened), ['a:First Second Third']);
     await reopened.click('[data-act="draftAccept"]');
@@ -586,7 +603,7 @@ test('browser', { skip }, async t => {
     assert.deepEqual(await reopened.evaluate(() => [...items.values()]
       .filter(item => item.source?.recordingId === tr.state.id)
       .sort((a, b) => a.source.wordStart - b.source.wordStart).map(item => item.by)), ['a', 'b']);
-    assert.equal(await reopened.$$eval('.secw:has(#now-card) .it [data-act="sourceAudio"]', nodes => nodes.length), 2);
+    assert.equal(await reopened.$$eval('.secw .it [data-act="sourceAudio"]', nodes => nodes.length), 2);
   });
   await t.test('a dropped audio file uses the same Audiopsy file endpoint', async () => {
     const { page, frame } = await rawBoard('Drop');
@@ -597,6 +614,8 @@ test('browser', { skip }, async t => {
       el.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
       el.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
     }, Array.from(wave));
+    await frame.waitForSelector('[data-tr-action="voices-start"]', { visible: true });
+    await frame.click('[data-tr-action="voices-start"]');
     await assertRawFinished(page, frame, index, 'file');
   });
   await t.test('detected speakers split the proposals and can be corrected', async () => {
@@ -605,6 +624,8 @@ test('browser', { skip }, async t => {
     let release;
     fileGate = new Promise(resolve => { release = resolve; });
     await frame.evaluate(bytes => queueRawInput(new File([new Uint8Array(bytes)], 'speech.wav')), Array.from(wave));
+    await frame.waitForSelector('[data-tr-action="voices-start"]', { visible: true });
+    await frame.click('[data-tr-action="voices-start"]');
     await frame.waitForSelector('.tc-raw .tc-progress.working .tc-spinner', { visible: true });
     assert.equal(await frame.$eval('.tc-header .tc-state', e => e.textContent), '');
     release();
@@ -657,7 +678,7 @@ test('browser', { skip }, async t => {
     assert.equal(streams.length, index);
     await frame.click('.tc-voices [data-tr-action="voices-start"]');
     await frame.waitForFunction(() => document.querySelector('.tc-raw .tc-final')?.textContent === 'First', { timeout: 20000 });
-    assert.equal(await frame.$eval('#now-card .tc-title', e => e.textContent), 'Input');
+    assert.equal(await frame.$eval('#now-card .tc-title', e => e.textContent), 'Eingabe');
     await frame.type('#comp', 'Getippt während der Aufnahme');
     await page.keyboard.press('Enter');
     await frame.waitForFunction(() => tr.capture && [...document.querySelectorAll('#flow .it .tx')]
@@ -665,11 +686,11 @@ test('browser', { skip }, async t => {
     assert.equal(await frame.evaluate(() => document.activeElement?.id), 'comp');
     // The typed card pushes the input down; a click during that move would miss the button.
     await frame.waitForFunction(() => {
-      const { top } = document.querySelector('#now-card [data-tr-action="stop"]').getBoundingClientRect();
+      const { top } = document.querySelector('#now-card [data-act="mic"]').getBoundingClientRect();
       window.stopMoves = window.stopMoves?.top === top ? { top, still: window.stopMoves.still + 1 } : { top, still: 0 };
       return window.stopMoves.still >= 10;
     });
-    await frame.click('#now-card [data-tr-action="stop"]');
+    await frame.click('#now-card [data-act="mic"]');
     await assertRawFinished(page, frame, index, 'microphone');
     assert.ok(streams[index].chunks.length >= 2);
   });
@@ -719,3 +740,4 @@ test('browser', { skip }, async t => {
     assert.equal(await frame.$('#recorder'), null);
   });
 });
+

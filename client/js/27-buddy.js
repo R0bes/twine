@@ -21,6 +21,7 @@ const SKIPPED = {
 const buddyFail = e => toast(BUDDY_ERRORS[e] || 'Das hat nicht geklappt.', 6000, true);
 const mmss = s => Math.floor(s / 60) + ':' + pad2(Math.floor(s % 60));
 let buddyChanges = null;
+let buddyInstructions = "";
 
 function buddyShow(html) {
   const pop = $('#pop');
@@ -33,6 +34,7 @@ const bb = (act, label, extra = '') => `<button data-buddy="${act}" ${extra}>${l
 
 async function buddyMenu() {
   const d = await api('GET', buddyPath('buddy'));
+  buddyInstructions = d.instructions || '';
   const rounds = d.rounds
     .map(
       r =>
@@ -40,12 +42,14 @@ async function buddyMenu() {
     )
     .join('');
   buddyShow(
-    (rounds || '<p>Noch keine Aufnahme in diesem Board.</p>') +
+    bb('prompt', 'Initialprompt kopieren') +
+      bb('copy', 'Board-JSON kopieren') +
+      bb('paste', 'Buddy-Antwort einfügen …') +
       '<hr>' +
-      bb('add', 'Audiopsy-Datei hinzufügen …') +
-      bb('export', 'Für Buddy exportieren') +
-      bb('import', 'Antwort von Buddy einlesen …') +
-      bb('undo', 'Letzten Import zurücknehmen', d.canUndo ? '' : 'disabled')
+      bb('export', 'Board als JSON-Datei speichern') +
+      bb('import', 'JSON-Antwort aus Datei einlesen …') +
+      bb('undo', 'Letzten Import zurücknehmen', d.canUndo ? '' : 'disabled') +
+      '<hr>' + rounds + bb('add', 'Audiopsy-Datei hinzufügen …')
   );
 }
 
@@ -112,6 +116,22 @@ const buddyActions = {
     await api('DELETE', buddyPath('rounds/' + b.dataset.id));
     await buddyMenu();
   },
+  prompt: () => copyText(buddyInstructions, 'Buddy-Initialprompt kopiert'),
+  copy: async () => {
+    const { instructions, ...data } = await api('GET', buddyPath('buddy/export'));
+    await copyText(JSON.stringify(data), 'Board-JSON kopiert');
+  },
+  paste: () => {
+    buddyShow('<textarea id="buddy-paste" rows="8" aria-label="Buddy-JSON" placeholder="JSON-Antwort hier einfügen"></textarea>' +
+      bb('previewPaste', 'Vorschau') + bb('cancel', 'Abbrechen'));
+    $('#buddy-paste').focus();
+  },
+  previewPaste: async () => {
+    try {
+      const input = $('#buddy-paste').value.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+      await buddyPreview(JSON.parse(input));
+    } catch (e) { buddyFail(e instanceof SyntaxError ? 'bad_file' : e); }
+  },
   export: async () => {
     const data = await api('GET', buddyPath('buddy/export'));
     const title = str((boards.find(x => x.id === cur) || {}).title).replace(/[^\p{L}\p{N}_-]+/gu, '_') || 'board';
@@ -157,3 +177,4 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-buddy]');
   if (b) Promise.resolve(buddyActions[b.dataset.buddy](b)).catch(buddyFail);
 });
+

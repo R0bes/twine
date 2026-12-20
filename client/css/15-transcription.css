@@ -148,3 +148,52 @@ body.shared #now-card { outline: 2px solid var(--acc); outline-offset: 3px; bord
 #flow .draft-area > .it { margin-bottom: 5px; }
 #flow .draft-area > .it:last-child { margin-bottom: 0; }
 .it .composer-speaker { background: var(--pc); color: white; border-radius: 50%; width: 25px; height: 25px; flex: 0 0 25px; border: 0; font-weight: 600; }
+
+/* One speaker control for the composer and conversation cards. Override the generic orange hover. */
+#now-card .composer-speaker,
+#flow .it .composer-speaker {
+  position: relative;
+  box-sizing: border-box;
+  width: 25px; height: 25px; min-width: 25px; min-height: 25px;
+  flex: 0 0 25px;
+  padding: 0; margin: 0; border: 0; border-radius: 50%;
+  display: inline-grid; place-items: center;
+  font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1;
+  background: var(--speaker) !important;
+  color: white !important;
+}
+#now-card:not(.transcribing) > .composer-speaker { position: absolute; }
+@media (hover: hover) {
+  #now-card button.composer-speaker:hover, #flow .it button.composer-speaker:hover {
+    background: var(--next-speaker) !important;
+    color: transparent !important;
+  }
+  #now-card button.composer-speaker:hover::after, #flow .it button.composer-speaker:hover::after {
+    content: attr(data-next-initial); position: absolute; inset: 0;
+    display: grid; place-items: center; color: white;
+  }
+}
+#now-card button.composer-speaker:active, #flow .it button.composer-speaker:active {
+  background: var(--next-speaker) !important;
+}
+#flow > .it + .it, #flow .secw > .it + .it { margin-top: 6px; }
+#flow .draft-area > .it { margin: 0; }
+#flow .draft-area > .it + .it { margin-top: 6px; }
+.draft-toolbar { display: flex; justify-content: flex-end; gap: 4px; padding: 0 2px 3px; }
+.draft-toolbar:last-child { padding: 3px 2px 0; }
+.draft-toolbar .mini, .draft-join .join { color: var(--acc); padding: 0; }
+.draft-toolbar .mini:hover, .draft-join .join:hover { background: color-mix(in srgb, var(--acc) 12%, var(--card)); }
+.draft-join { height: 16px; display: flex; justify-content: center; align-items: center; position: relative; z-index: 1; }
+.draft-join .join { background: var(--card); border: 1px solid color-mix(in srgb, var(--acc) 55%, var(--line)); border-radius: 50%; min-width: 22px; min-height: 22px; width: 22px; height: 22px; }
+.card-comments { border-top: 1px solid var(--line); padding-top: 6px; }
+.card-comments li { border-left: 2px solid var(--pc); padding-left: 6px; align-items: flex-start; }
+.card-comments li > b { color: var(--pc); font-size: 12px; }
+.card-comments li > .x { white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-comment-input { display: flex; align-items: flex-end; gap: 4px; margin-top: 6px; }
+.card-comment-input textarea { flex: 1; min-width: 0; resize: vertical; font: inherit; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); padding: 5px; }
+#now-card .composer-speaker, #flow .it .composer-speaker {
+  width: 25px !important; height: 25px !important;
+  min-width: 25px !important; min-height: 25px !important;
+  border-radius: 50% !important; padding: 0 !important;
+}
+.card-comment-button { position: relative; }

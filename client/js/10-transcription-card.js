@@ -54,7 +54,7 @@ function renderTranscriptionCard() {
   if (!host.firstElementChild) {
     host.innerHTML = `<article class="tc-content tc-raw" tabindex="0" aria-label="Eingabe"><header class="ih tc-header">
     <div class="tz tc-heading"><span class="tc-source-icon"></span><b class="ttl tc-title"></b><span class="tc-filename"></span></div>
-    <div class="bd tc-controls"><span class="tc-state"></span><button class="mini tc-voices-open" data-tr-action="voices" aria-label="Stimmproben" title="Stimmproben: wer ist wer?" hidden>${ic('bez')}</button><button class="mini tc-swap" data-act="draftSwap" title="Beide Personen in allen offenen Vorschlägen tauschen" hidden>${ic('swap')} Sprecher tauschen</button><button class="mini tc-accept-all" data-act="draftAcceptAll" hidden>${ic('check')} Alle annehmen</button></div>
+    <div class="bd tc-controls"><span class="tc-state"></span><button class="mini tc-voices-open" data-tr-action="voices" aria-label="Stimmproben" title="Stimmproben: wer ist wer?" hidden>${ic('bez')}</button></div>
     </header>
     <div class="tc-notice" role="status" hidden></div>
     <section class="tc-voices" aria-label="Wer ist wer?" hidden></section>
@@ -87,11 +87,12 @@ function renderTranscriptionCard() {
   const speaker = author();
   host.querySelectorAll('.spkb').forEach(button => {
     const p = speaker;
-    button.textContent = /^Person [AB]$/.test(pname(p)) ? p.toUpperCase() : Array.from(pname(p).trim())[0]?.toUpperCase() || p.toUpperCase();
-    button.style.setProperty('--pc', pc(p));
-    button.setAttribute('aria-pressed', String(p === speaker));
-    button.setAttribute('aria-label', pname(p));
-    button.dataset.tip = pname(p);
+    button.textContent = speakerInitial(p);
+    button.style.setProperty('--speaker', pc(p));
+    button.style.setProperty('--next-speaker', pc(other(p)));
+    button.dataset.nextInitial = speakerInitial(other(p));
+    button.setAttribute('aria-label', 'Sprecher wechseln, aktuell ' + pname(p));
+    button.dataset.tip = 'Sprecher wechseln';
   });
   const mic = host.querySelector('[data-act="mic"]');
   if (mic) {
@@ -129,11 +130,7 @@ function renderTranscriptionCard() {
   stop.hidden = true;
   host.querySelector('.tc-recorder-open').hidden = !(c?.showBoard && !c.stopping && recorderScreen.matches);
   stop.disabled = !!c?.stopping;
-  const acceptAll = host.querySelector('.tc-accept-all');
-  const drafts = draftCards().length;
-  acceptAll.hidden = !me || !drafts;
   host.querySelector('.tc-voices-open').hidden = !me || recording || !tr.voices || tr.voiceSetup;
-  host.querySelector('.tc-swap').hidden = !me || !drafts;
   const queue = host.querySelector('.tc-queue');
   queue.hidden = !tr.queue.length;
   queue.textContent = tr.queue.length + (tr.queue.length === 1 ? ' Audioeingabe wartet.' : ' Audioeingaben warten.');
@@ -173,8 +170,12 @@ function renderVoiceSetup(panel) {
   const { voices, voiceSetup, sampling } = tr;
   const open = !!(voiceSetup && voices && me);
   const known = ['a', 'b'].filter(p => voices?.[p]).length;
+  const profile = getProfile();
+  const prefill = voiceSetup === 'start' && !tr.state && !known && profile &&
+    ['a', 'b'].every(p => personLabel(p) === DEFAULT_PEOPLE[p].n);
+  const setupName = p => prefill && p === 'a' ? profile.n : personLabel(p);
   const key = open ? JSON.stringify([voices, voiceSetup, sampling?.person, sampling?.state,
-    ...['a', 'b'].map(p => personLabel(p) + pc(p))]) : '';
+    ...['a', 'b'].map(p => setupName(p) + pc(p))]) : '';
   if (panel.dataset.view === key) return false;
   panel.dataset.view = key;
   panel.hidden = !open;
@@ -187,8 +188,8 @@ function renderVoiceSetup(panel) {
   panel.innerHTML = `<h3>Wer ist wer?</h3>
     <p>Jede Person spricht einmal etwa ${VOICE_SAMPLE_SECONDS} Sekunden allein, so wie später im Gespräch. Gespeichert wird nur ein Stimmprofil bei diesem Board, nicht die Aufnahme.</p>
     ${['a', 'b'].map(p => `<div class="tc-voice${sampling?.person === p && sampling.state === 'recording' ? ' recording' : ''}" style="--pc:${esc(pc(p))}">
-      <i aria-hidden="true"></i><input class="tc-person-name" data-person="${p}" aria-label="Name ${p.toUpperCase()}" maxlength="40" value="${esc(personLabel(p))}" ${sampling ? 'disabled' : ''}><span role="status">${status(p)}</span>
-      ${button('voice-sample', ic('mic') + (voices[p] ? ' Neu aufnehmen' : ' Aufnehmen'), `data-person="${p}" aria-label="Stimmprobe von ${esc(personLabel(p))} aufnehmen"${sampling ? ' disabled' : ''}`)}
+      <i aria-hidden="true"></i><input class="tc-person-name" data-person="${p}" aria-label="Name ${p.toUpperCase()}" maxlength="40" value="${esc(setupName(p))}" ${sampling ? 'disabled' : ''}><span role="status">${status(p)}</span>
+      ${button('voice-sample', ic('mic') + (voices[p] ? ' Neu aufnehmen' : ' Aufnehmen'), `data-person="${p}" aria-label="Stimmprobe von ${esc(setupName(p))} aufnehmen"${sampling ? ' disabled' : ''}`)}
     </div>`).join('')}
     <div class="tc-voice-actions">
       ${voiceSetup === 'start' ? button('voices-start', tr.pendingFile ? 'Transkription starten' : 'Aufnahme starten', sampling ? 'disabled' : '') : ''}
@@ -261,7 +262,8 @@ async function voiceAction(button) {
       next[p] = { ...people[p], n: input.value.trim().slice(0, 40) || DEFAULT_PEOPLE[p].n, t: Date.now() };
     });
     if (['a', 'b'].some(p => next[p].n !== people[p].n)) {
-      await db.doc('meta/people').set(next);
+      try { await db.doc('meta/people').set(next); }
+      catch { toast('Teilnehmende konnten nicht gespeichert werden.', 4000, true); return; }
       if (tr !== v) return;
       Object.assign(people, next);
     }
@@ -337,7 +339,7 @@ function queueRawInput(file = null) {
   if (tr.capture || tr.state?.recording || tr.queue.length) {
     tr.queue.push(file);
     paintTranscription();
-  } else if (tr.voices && (!(tr.voices.a && tr.voices.b) || ['a', 'b'].some(p => personLabel(p) === DEFAULT_PEOPLE[p].n))) {
+  } else if (!tr.state && tr.voices && (!(tr.voices.a && tr.voices.b) || ['a', 'b'].some(p => personLabel(p) === DEFAULT_PEOPLE[p].n))) {
     tr.pendingFile = file;
     tr.voiceSetup = 'start';
     paintTranscription();
@@ -545,3 +547,4 @@ async function startRawTranscription(file = null) {
     };
   } catch (error) { fail((file ? 'Audiodatei konnte nicht verarbeitet werden: ' : 'Mikrofon konnte nicht gestartet werden: ') + error.message); }
 }
+

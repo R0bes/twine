@@ -174,14 +174,26 @@ function deleteBoardItem(id) {
   if (sel === id) sel = null;
 }
 
+function speakerInitial(p) {
+  const name = p ? pname(p) : '';
+  return p ? (/^Person [AB]$/.test(name) ? p.toUpperCase() : Array.from(name.trim())[0]?.toUpperCase() || p.toUpperCase()) : '?';
+}
+function speakerAppearance(p) {
+  const next = p === 'a' ? 'b' : 'a';
+  return `style="--speaker:${esc(p ? pc(p) : 'var(--mute)')};--next-speaker:${esc(pc(next))}" data-next-initial="${esc(speakerInitial(next))}"`;
+}
 function speakerButton(id, it) {
   const speaker = ab(it.by);
   const name = speaker ? pname(speaker) : 'Nicht zugeordnet';
-  const initial = speaker ? (/^Person [AB]$/.test(name) ? speaker.toUpperCase() : Array.from(name.trim())[0]?.toUpperCase() || speaker.toUpperCase()) : '?';
-  const style = speaker ? pc(speaker) : 'var(--mute)';
   return me
-    ? `<button class="mini card-speaker composer-speaker" style="--speaker:${style};--pc:${style}" data-act="speaker" data-id="${esc(id)}" aria-label="Sprecher wechseln, aktuell ${esc(name)}">${esc(initial)}</button>`
-    : `<span class="mini card-speaker" style="--speaker:${style}" title="${esc(name)}">${esc(initial)}</span>`;
+    ? `<button class="mini card-speaker composer-speaker" ${speakerAppearance(speaker)} data-act="speaker" data-id="${esc(id)}" aria-label="Sprecher wechseln, aktuell ${esc(name)}" title="Sprecher wechseln">${esc(speakerInitial(speaker))}</button>`
+    : `<span class="mini card-speaker composer-speaker" ${speakerAppearance(speaker)} title="${esc(name)}">${esc(speakerInitial(speaker))}</span>`;
+}
+
+function cardComments(id, comments) {
+  const list = comments.map(c => `<li style="--pc:${pc(ab(c.by))}"><b>${esc(pname(ab(c.by)))}</b><span class="x">${esc(c.text)}</span>${me ? `<button class="mini" data-act="cdel" data-id="${esc(c.id)}" title="Kommentar löschen" aria-label="Kommentar löschen">${ic('trash')}</button>` : ''}</li>`).join('');
+  return (list ? `<ul class="pl card-comments">${list}</ul>` : '') +
+    (me && cmOpen ? `<div class="card-comment-input"><textarea data-key="cm" data-cm="${esc(id)}" rows="2" placeholder="Kommentar …" aria-label="Kommentar"></textarea>${btn('csend', 'check', 'Kommentar hinzufügen')}</div>` : '');
 }
 
 function pickerHTML(it, mode) {
@@ -301,9 +313,6 @@ function cardHTML(it) {
     icon = `<button class="mini typebtn" data-act="roles" data-m="art" aria-label="Art ändern, aktuell ${esc(artName(it))}" aria-expanded="${roleOpen === 'art'}" style="--rk:${AK[kd]}">${badge()}<span class="tbl">${esc(artName(it))}</span></button>`;
   let cat = '',
     sym = '';
-  const grip = it.live
-    ? `<span class="grip fix" data-tip="Live-Eintrag">${ic('grip')}</span>`
-    : `<span class="grip" data-tip="Verschieben">${ic('grip')}</span>`;
   const when = '';
   const tc = times.get(id);
   const tabs = timeRole
@@ -358,6 +367,9 @@ function cardHTML(it) {
     badges += `<span class="hbx${hv}">${hb}${mid}${bot}</span>`;
   }
   if (me && typeof it.source?.recordingId === 'string') badges += sourceAudioButton(id);
+  const comments = byType('cmt').filter(c => c.on === id).sort((a, b) => num(a.ts) - num(b.ts));
+  if (!it.draft && (me || comments.length)) badges += `<button class="mini card-comment-button" data-act="cmopen" data-id="${esc(id)}" title="Kommentare" aria-label="Kommentare${comments.length ? ': ' + comments.length : ''}">${ic('msg')}${comments.length ? `<b class="cnt">${comments.length}</b>` : ''}</button>`;
+  if (!it.draft) badges += `<button class="mini card-link-button" data-act="copyCardLink" data-id="${esc(id)}" title="Direktlink kopieren" aria-label="Direktlink kopieren">${ic('link')}</button>`;
   badges += speaker;
   const ttl =
     own && me
@@ -416,6 +428,7 @@ function cardHTML(it) {
       after += `</div>`;
     }
     after += listRefs(id);
+    if (!it.draft) after += cardComments(id, comments);
     const hs = hlsOf(id).filter(h => !resolveHl(h, it.text || ''));
     if (hs.length)
       after += `<ul class="pl">${hs.map(h => `<li class="brk">${ic('broken')}<span class="x">„${esc(h.quote)}“ nicht mehr auffindbar</span><button data-act="go" data-id="${esc(h.id)}" title="Markierung wählen" aria-label="Markierung wählen">${ic('go')}</button></li>`).join('')}</ul>`;
@@ -445,15 +458,12 @@ function cardHTML(it) {
         .join('')}</ul>`;
     }
   }
-  const handle = '';
   const lkb = lk
     ? `<span class="lkb" data-tip="${esc(pname(lk))} bearbeitet gerade">${esc(initials(pname(lk)))}</span>`
     : '';
-  const header = conversationCardHeader({ badge: grip + icon, title: sym + ttl, between: when, controls: cat + badges });
+  const header = conversationCardHeader({ badge: icon, title: sym + ttl, between: when, controls: cat + badges });
   return `<div class="${cls.join(' ')}" data-id="${esc(id)}" data-ord="${num(it.ord)}" style="${style}">${lkb}${tabs ? `<span class="ftabs">${tabs}</span>` : ''}${header}${side}${x}${body}${after}${it.draft ? `<div class="draft-footer">${draftAcceptHTML(id)}</div>` : ''}</div>`;
 }
-const insHTML = (a, b, sec, close, extra = '') =>
-  `<div class="ins" data-a="${a ?? ''}" data-b="${b ?? ''}"${sec ? ` data-sec="${esc(sec)}"` : ''}${close ? ` data-close="${esc(close)}"` : ''}><button data-act="ins" aria-label="Hier einfügen">${ic('plus')}</button>${extra}</div>`;
 /* sections: a Zeitabschnitt holds the cards after it up to endOrd; without endOrd it is empty */
 function renderFlow() {
   const previousInput = $('#now-card')?.getBoundingClientRect();
@@ -463,19 +473,12 @@ function renderFlow() {
   const f = all.filter(it => !it.draft);
   let h = '',
     open = null;
-  const handle = (sid, w) =>
-    sel === sid && me
-      ? `<div class="sech ${w}" data-sech="${w}" data-id="${esc(sid)}" title="${w === 'top' ? 'Anfang' : 'Ende'} des Abschnitts verschieben"><i></i></div>`
-      : '';
-  const closeSec = (a, b) => {
-    h += (open.transcription ? '' : insHTML(a, b, open.id) + handle(open.id, 'bot')) +
-      '</div>' + (open.transcription && b == null ? '' : insHTML(a, b, null, open.id));
-    const o = open;
+  const closeSec = () => {
+    h += '</div>';
     open = null;
-    return o;
   };
   const spkP = author();
-  const nowCard = `<div id="now-card" class="now">${me ? `<button class="spkb composer-speaker" data-act="spkt" style="--pc:${pc(spkP)}" aria-label="Sprecher wechseln, aktuell ${esc(pname(spkP))}">${esc(/^Person [AB]$/.test(pname(spkP)) ? spkP.toUpperCase() : Array.from(pname(spkP).trim())[0]?.toUpperCase() || spkP.toUpperCase())}</button>` : ''}<textarea id="comp" data-key="comp" rows="1" placeholder="Text eingeben …" aria-label="Text eingeben" title="Enter: Karte anlegen und Details öffnen · Strg+Enter: anlegen und weiterschreiben"${me ? '' : ' disabled'}></textarea>${me ? `<button class="micb" data-act="audiofile" aria-label="Audiodatei öffnen" data-tip="Audiodatei öffnen">${ic('audiofile')}</button><button class="micb" data-act="mic" aria-label="Live-Transkription starten" data-tip="Live-Transkription starten">${ic('mic')}</button><button class="micb comp-send" data-act="compsend" aria-label="Text senden" data-tip="Text senden">➤</button>` : ''}<section id="transcription-card" aria-label="Input-Bereich" hidden></section></div>`;
+  const nowCard = `<div id="now-card" class="now">${me ? `<button class="spkb composer-speaker" data-act="spkt" ${speakerAppearance(spkP)} aria-label="Sprecher wechseln, aktuell ${esc(pname(spkP))}">${esc(speakerInitial(spkP))}</button>` : ''}<textarea id="comp" data-key="comp" rows="1" placeholder="Text eingeben …" aria-label="Text eingeben" title="Enter: Karte anlegen und Details öffnen · Strg+Enter: anlegen und weiterschreiben"${me ? '' : ' disabled'}></textarea>${me ? `<button class="micb" data-act="audiofile" aria-label="Audiodatei öffnen" data-tip="Audiodatei öffnen">${ic('audiofile')}</button><button class="micb" data-act="mic" aria-label="Live-Transkription starten" data-tip="Live-Transkription starten">${ic('mic')}</button><button class="micb comp-send" data-act="compsend" aria-label="Text senden" data-tip="Text senden">➤</button>` : ''}<section id="transcription-card" aria-label="Input-Bereich" hidden></section></div>`;
   let lastTs = null;
   const airy = (() => {
     const seq = f.map(x => x.id),
@@ -496,13 +499,10 @@ function renderFlow() {
     }
     return o;
   })();
-  f.forEach((it, i) => {
-    const prev = i ? num(f[i - 1].ord) : null,
-      o = num(it.ord);
-    let closed = false;
+  f.forEach(it => {
+    const o = num(it.ord);
     if (open && (it.role === 'abschnitt' || o > num(open.endOrd ?? open.ord))) {
-      closeSec(prev, o);
-      closed = true;
+      closeSec();
     }
     // longer pauses get a little air, growing slowly and capped
     const tt = times.get(it.id);
@@ -516,25 +516,19 @@ function renderFlow() {
     }
     if (it.role === 'abschnitt') {
       const c = colorOf(it);
-      if (!closed) h += insHTML(prev, o);
       h +=
         `<div class="secw${sel === it.id ? ' sel' : ''}${c ? ' sb' : ''}" data-sec="${esc(it.id)}" style="${c ? '--sb:' + c : ''}">` +
-        handle(it.id, 'top') +
         (it.transcription ? '' : cardHTML(it));
       open = it;
     } else {
-      if (!closed) h += insHTML(prev, o, open && open.id, null, i ? draftMergeButton(f[i - 1], it) : '');
       if (airy.has(it.id)) h += '<div class="rgap"></div>';
-      h +=
-        it.role === 'zeitpunkt' && !open && sel === it.id && me
-          ? `<div class="zpw">${cardHTML(it)}${handle(it.id, 'bot')}</div>`
-          : cardHTML(it);
+      h += cardHTML(it);
     }
   });
-  const last = f.length ? num(f[f.length - 1].ord) : null;
-  if (open) closeSec(last, null);
-  else h += insHTML(last, null);
-  if (drafts.length) h += `<div class="draft-area" aria-label="Vorschläge">${drafts.map((it, i) => (i ? draftMergeButton(drafts[i - 1], it) : '') + cardHTML(it)).join('')}</div>`;
+  if (open) closeSec();
+  if (drafts.length) {
+    h += `<div class="draft-area" aria-label="Vorschläge">${draftToolbar('top')}${drafts.map((it, i) => (i ? draftMergeButton(drafts[i - 1], it) : '') + cardHTML(it)).join('')}${draftToolbar('bottom')}</div>`;
+  }
   h += nowCard;
   morph($('#flow'), h);
   syncTranscriptionCard();
@@ -565,7 +559,7 @@ function reconcile(target, fresh) {
     if (had && had.parentNode === target) {
       // a section is kept as a shell, its cards are compared one by one
       if (had.id === 'now-card' && had.classList.contains('transcribing') && tr?.board === cur) use = had;
-      else if (had.classList.contains('secw') && sameShell(had, n)) {
+      else if ((had.classList.contains('secw') || had.classList.contains('draft-area')) && sameShell(had, n)) {
         reconcile(had, n);
         use = had;
       } else if (had.isEqualNode(n) && !had.querySelector('textarea,input')) use = had;
@@ -642,3 +636,4 @@ function secAtY(y) {
   });
   return el ? el.dataset.sec : null;
 }
+

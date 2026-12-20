@@ -441,7 +441,8 @@
     card.input.value = n;
     setArm(card.color);
     if (next) {
-      history.replaceState(null, '', '/?b=' + encodeURIComponent(next));
+      const target = new URLSearchParams(location.search).get('card');
+      history.replaceState(null, '', '/?b=' + encodeURIComponent(next) + (target ? '&card=' + encodeURIComponent(target) : ''));
       card.go('pill');
       return openBoard(next, undefined, false);
     }
@@ -623,8 +624,12 @@
     // opening the address of a board directly (or reloading it)
     const id = new URLSearchParams(location.search).get('b');
     if (id && getProfile()) openBoard(id, undefined, false);
-    else if (id) history.replaceState(null, '', '/?next=' + encodeURIComponent(id));
+    else if (id) {
+      const target = new URLSearchParams(location.search).get('card');
+      history.replaceState(null, '', '/?next=' + encodeURIComponent(id) + (target ? '&card=' + encodeURIComponent(target) : ''));
+    }
   }
 </script>
 </body>
 </html>
+
