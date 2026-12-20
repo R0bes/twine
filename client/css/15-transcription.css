@@ -8,15 +8,15 @@
   display: block;
   opacity: 1;
   border: 0;
-  border-left: 3px solid var(--acc);
-  background: var(--sec);
+  background: transparent;
   padding: 8px 8px 8px 5px;
   box-shadow: none;
 }
 .secw:has(> #now-card.transcribing) {
-  border-left: 3px solid var(--acc);
-  background: var(--sec);
-  padding-left: 5px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
 }
 .secw > #now-card.transcribing {
   margin: 0;
@@ -47,7 +47,7 @@
 .tc-progress.live::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e03131; }
 .tc-stop { color: #e03131; width: 32px; height: 32px; }
 .tc-stop:hover { background: color-mix(in srgb, #e03131 11%, transparent); }
-.tc-content { --pc: var(--acc); background: color-mix(in srgb, var(--pc) 7%, var(--card)); margin: 6px 0 0; user-select: text; }
+.tc-content { --pc: var(--acc); border-left: 3px solid var(--acc); background: color-mix(in srgb, var(--pc) 7%, var(--card)); margin: 6px 0 0; user-select: text; }
 /* A proposal is a normal card made by Twine, not by a person: what is Twine's own is orange. */
 .it.draft { outline: 1.5px dashed color-mix(in srgb, var(--acc) 70%, transparent); outline-offset: -1.5px; box-shadow: none; }
 .it.draft.sel { outline-style: solid; }
@@ -117,3 +117,8 @@
 .shm button .pdot { margin-right: 7px; }
 .shm button:disabled { opacity: 1; }
 body.shared #now-card { outline: 2px solid var(--acc); outline-offset: 3px; border-radius: 12px; }
+
+#now-card:not(.transcribing) { border-left: 3px solid var(--acc); }
+#now-card .spkb[aria-pressed='false'] .pdot { opacity: .4; box-shadow: none; }
+#now-card .spkb[aria-pressed='true'] .pdot { opacity: 1; }
+#now-card .comp-send { color: var(--acc) !important; }
