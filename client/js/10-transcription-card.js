@@ -65,7 +65,9 @@ function renderTranscriptionCard() {
       <div class="tc-queue" role="status" hidden></div>
     </article>`;
     const controls = host.querySelector('.tc-input-controls');
-    controls.prepend(...now.querySelectorAll(':scope > .spkb, :scope > #comp, :scope > .micb'));
+    controls.prepend(...now.querySelectorAll(':scope > #comp, :scope > .micb'));
+    const avatar = now.querySelector(':scope > .composer-speaker');
+    if (avatar) host.querySelector('.tc-controls').append(avatar);
     const stopButton = controls.querySelector('.tc-stop');
     stopButton.addEventListener('pointerdown', event => {
       if (event.button !== 0) return;
@@ -84,7 +86,8 @@ function renderTranscriptionCard() {
   const partial = c?.partial || '';
   const speaker = author();
   host.querySelectorAll('.spkb').forEach(button => {
-    const p = button.dataset.v;
+    const p = speaker;
+    button.textContent = /^Person [AB]$/.test(pname(p)) ? p.toUpperCase() : Array.from(pname(p).trim())[0]?.toUpperCase() || p.toUpperCase();
     button.style.setProperty('--pc', pc(p));
     button.setAttribute('aria-pressed', String(p === speaker));
     button.setAttribute('aria-label', pname(p));
