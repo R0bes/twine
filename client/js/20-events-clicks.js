@@ -15,7 +15,7 @@ document.addEventListener(
       if (S && !S.isCollapsed && !e.target.closest('.ce,.tx,input,textarea,#selbar,[contenteditable]'))
         S.removeAllRanges();
     }
-    if (!e.target.closest('#pop,[data-act="focusm"],[data-act="refm"],[data-act="buddy"],[data-act="participants"]')) $('#pop').hidden = true;
+    if (!e.target.closest('#pop,[data-act="focusm"],[data-act="refm"],#buddy-dock,[data-act="participants"]')) $('#pop').hidden = true;
   },
   true
 );

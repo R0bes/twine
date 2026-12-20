@@ -403,8 +403,8 @@ function cardHTML(it) {
       const t = times.get(id),
         ro = me ? '' : ' readonly',
         dis = me ? '' : ' disabled';
-      const gD = !w.d && t ? iso(new Date(t.ts)) : '',
-        gT = !w.tm && t && t.auto ? hm(new Date(t.ts)) : '';
+      const gD = !w.d && Number.isFinite(t?.ts) ? iso(new Date(t.ts)) : '',
+        gT = !w.tm && t?.auto && Number.isFinite(t.ts) ? hm(new Date(t.ts)) : '';
       after += `<div class="wrow">`;
       const chip = (act, icn, v, txt, guess, apF, ap, dF, lab) =>
         `<span class="wpill${guess ? ' guess' : ''}"><button class="wopen" data-act="${act}" data-v="${esc(v)}" aria-label="${lab} wählen"${dis}>${ic(icn)}<span>${ap ? '~' : ''}${esc(txt)}</span></button></span>`;
@@ -506,7 +506,7 @@ function renderFlow() {
     }
     // longer pauses get a little air, growing slowly and capped
     const tt = times.get(it.id);
-    if (tt && !tt.conflict) {
+    if (Number.isFinite(tt?.ts) && !tt.conflict) {
       if (lastTs != null) {
         const hrs = (tt.ts - lastTs) / 36e5;
         if (hrs > 6)

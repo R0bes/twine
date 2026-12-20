@@ -6,8 +6,8 @@ function renderTools() {
   $('#ctl2').innerHTML =
     `<button data-act="refm" class="${refFiltered() ? 'on' : ''}" data-tip="Referenzlinien (L)" aria-label="Referenzlinien">${ic(anyRef() ? 'eye' : 'eyeoff')}</button>` +
     `<button data-act="focusm" class="${focusF.size ? 'on' : ''}" data-tip="${focusF.size ? 'Fokus: ' + esc([...focusF].map(k => FILTERS()[k]).join(' · ')) : 'Fokusfilter'}" aria-label="Fokusfilter">${ic('filter')}${focusF.size ? `<span class="badge">${focusF.size}</span>` : ''}</button>` +
-    `<button data-act="buddy" data-tip="Twine Buddy" aria-label="Twine Buddy">${ic('bot')}</button>` +
-    (me ? btn('participants', 'both', 'Gesprächsteilnehmende') : '');
+    (me ? `<button class="participant-trigger" data-act="participants" data-tip="Gesprächsteilnehmende" aria-label="Gesprächsteilnehmende">${['a', 'b'].map(p => participantAvatar(p)).join('')}</button>` : '');
+  $('#buddy-dock').hidden = !me;
   vp.className = linkFrom || tool === 'ref' ? 'mk' : 'pan';
   vp.classList.toggle('redit', !!(me && sel && refEdit === sel));
   applyPanMode();
@@ -21,3 +21,4 @@ function renderTop() {
   renderCard();
   document.documentElement.style.setProperty('--mc', pc(author()));
 }
+

@@ -185,12 +185,25 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
             fixedCuts: [...(base.fixedCuts || []), ...(wordOffset ? [wordOffset] : [])],
             fileName: msg.source === 'file' && typeof msg.fileName === 'string' ? msg.fileName.slice(0, 255) : undefined
           } : { experiment: settings }) };
+        if (rawOnly) {
+          const inputs = base.inputs ? [...base.inputs] : [];
+          if (!base.inputs && Number.isFinite(base.clock)) inputs.push({
+            wordStart: base.clockFrom ?? 0, audioStart: 0, recordedAt: base.clock
+          });
+          inputs.push({ wordStart: wordOffset, audioStart: timeOffset,
+            recordedAt: msg.source === 'file' && Number.isSafeInteger(msg.recordedAt) &&
+              msg.recordedAt >= 0 && msg.recordedAt < 8640000000000000 ? msg.recordedAt : null });
+          state.inputs = inputs;
+          if (msg.source === 'file') delete state.clock;
+        }
         save();
         stream.events.on('ready', () => {
           if (rawOnly && msg.source === 'microphone') {
             state.clock = Date.now() - timeOffset * 1000; // wall clock at audio time zero
             state.clockFrom = wordOffset;
+            state.inputs.at(-1).recordedAt = state.clock + timeOffset * 1000;
           } else if (rawOnly) delete state.clock;
+          if (rawOnly) save();
           send({ type: 'ready', wordOffset });
         });
         stream.events.on('partial', text => send({ type: 'partial', text }));
@@ -232,3 +245,4 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
   });
 }
 module.exports = { attachRecording, sessions };
+

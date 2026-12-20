@@ -161,10 +161,10 @@ function readTranscript(data) {
 
 function load(file) {
   try {
-    return { rounds: [], exchanges: {}, state: {}, undo: null, ...JSON.parse(fs.readFileSync(file, 'utf8')) };
+    return { rounds: [], exchanges: {}, state: {}, undo: null, history: {}, ...JSON.parse(fs.readFileSync(file, 'utf8')) };
   } catch (e) {
     if (e.code !== 'ENOENT') throw e;
-    return { rounds: [], exchanges: {}, state: {}, undo: null };
+    return { rounds: [], exchanges: {}, state: {}, undo: null, history: {} };
   }
 }
 function save(file, data) {
@@ -616,8 +616,10 @@ function importChanges(file, store, id, changes, apply) {
   const integrate = (Array.isArray(changes.integratedRounds) ? changes.integratedRounds : []).filter(r =>
     d.rounds.some(x => x.id === r && x.status === 'new')
   );
+  const stateChanged = isObj(changes.buddyState) && JSON.stringify(changes.buddyState).length < 200e3 && stable(changes.buddyState) !== stable(d.state);
   const out = {
     status: 200,
+    stateChanged,
     summary: p.summary,
     // named as Buddy named them, with a bit of text to recognise them by
     skipped: [...x.lost, ...p.skipped]
@@ -634,12 +636,18 @@ function importChanges(file, store, id, changes, apply) {
     rounds: integrate.length
   };
   if (!apply) return out;
-  if (!p.ops.length && !integrate.length) return out;
+  if (!p.ops.length && !integrate.length && !stateChanged) return out;
 
   // the way back is written down before anything changes
-  d.undo = { ops: p.ops, rounds: integrate, state: d.state };
+  const historyId = rnd();
+  const oldData = structuredClone(d);
+  d.undo = { ops: p.ops, rounds: integrate, state: d.state, historyId };
+  const entry = d.history[historyId] = { ops: p.ops, rounds: integrate,
+    beforeState: d.state, exchangeId: changes.exchangeId, added: p.added, applied: true };
+  for (const key of Object.keys(d.history).slice(0, -40)) delete d.history[key];
   for (const r of d.rounds) if (integrate.includes(r.id)) r.status = 'integrated';
   if (isObj(changes.buddyState) && JSON.stringify(changes.buddyState).length < 200e3) d.state = changes.buddyState;
+  entry.afterState = d.state;
   exchange.added = [...new Set([...exchange.added, ...p.added])];
   if (!save(file, d)) return fail(413, 'too_large');
   try {
@@ -647,19 +655,56 @@ function importChanges(file, store, id, changes, apply) {
     if (stampCards(d, store)) save(file, d);
   } catch (e) {
     if (e.code !== 'quota' && e.code !== 'too_large') throw e;
-    const back = load(file);
-    back.undo = null;
-    for (const r of back.rounds) if (integrate.includes(r.id)) r.status = 'new';
-    save(file, back);
+    save(file, oldData);
     return fail(413, 'too_large');
   }
-  return out;
+  return { ...out, historyId };
+}
+
+// Step a specific import, not whichever import another editor performed most recently.
+function historyStep(file, store, id, action) {
+  const d = load(file);
+  const entry = typeof id === 'string' && Object.hasOwn(d.history, id) ? d.history[id] : null;
+  if (!entry || !['undo', 'redo'].includes(action) || entry.applied !== (action === 'undo'))
+    return fail(409, 'nothing_to_undo');
+  const reversing = action === 'undo';
+  const restore = [], changed = [], current = itemsOf(store);
+  const expected = reversing ? 'after' : 'before', dest = reversing ? 'before' : 'after';
+  for (const op of entry.ops) {
+    const now = current.get(op.path.slice(6)) || null;
+    // Do not overwrite another editor's changes.
+    if (op[expected] ? now && hashOf(now) === hashOf(op[expected]) : !now) {
+      restore.push([op.path, op[dest]]);
+      changed.push(op);
+    }
+  }
+  const kept = entry.ops.length - changed.length;
+  entry.ops = changed;
+  entry.applied = !reversing;
+  const from = reversing ? 'integrated' : 'new', to = reversing ? 'new' : 'integrated';
+  entry.rounds = entry.rounds.filter(id => d.rounds.some(r => r.id === id && r.status === from));
+  for (const r of d.rounds) if (entry.rounds.includes(r.id)) r.status = to;
+  const stateFrom = reversing ? entry.afterState : entry.beforeState;
+  const stateTo = reversing ? entry.beforeState : entry.afterState;
+  if (stable(d.state) === stable(stateFrom)) d.state = stateTo;
+  else entry.beforeState = entry.afterState = d.state;
+  const exchange = d.exchanges[entry.exchangeId];
+  if (exchange) {
+    const ids = new Set(changed.filter(o => !o.before && entry.added.includes(o.path.slice(6))).map(o => o.path.slice(6)));
+    exchange.added = reversing ? exchange.added.filter(i => !ids.has(i)) : [...new Set([...exchange.added, ...ids])];
+  }
+  if (d.undo?.historyId === id) d.undo = null;
+  try { store.batch(restore); }
+  catch (e) { if (e.code === 'quota' || e.code === 'too_large') return fail(413, 'too_large'); throw e; }
+  save(file, d);
+  return { status: 200, restored: restore.length, kept };
 }
 
 // takes the last import back; entries that somebody has edited since stay as they are
 function undo(file, store) {
   const d = load(file);
   if (!d.undo) return fail(409, 'nothing_to_undo');
+  if (d.undo.historyId) return historyStep(file, store, d.undo.historyId, 'undo');
   const current = itemsOf(store),
     restore = [];
   let kept = 0;
@@ -688,6 +733,7 @@ module.exports = {
   removeRound,
   exportBoard,
   importChanges,
+  historyStep,
   undo,
   readTranscript
 };

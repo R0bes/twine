@@ -210,3 +210,16 @@ body.shared #now-card { outline: 2px solid var(--acc); outline-offset: 3px; bord
   border-radius: 50% !important; padding: 0 !important;
 }
 .card-comment-button { position: relative; }
+
+
+.recording-start { width: min(340px, calc(100vw - 24px)); border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); padding: 14px; box-shadow: var(--sh); }
+.recording-start::backdrop { background: #0005; }
+.recording-start form { display: grid; gap: 10px; }
+.recording-start-head { display: flex; align-items: center; gap: 8px; }
+.recording-start-head > .i { color: var(--acc); }
+.recording-start-head strong { flex: 1; }
+.recording-start-head button, .recording-continue { min-width: 32px; min-height: 32px; }
+.recording-filename { font-size: 13px; overflow-wrap: anywhere; color: var(--mute); }
+.recording-start input { padding: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.recording-start small { color: var(--mute); font-size: 12px; }
+.recording-continue { justify-self: end; color: var(--acc); background: color-mix(in srgb, var(--acc) 10%, transparent); }

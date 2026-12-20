@@ -142,3 +142,26 @@ body.arriving #top {
     right: 8px;
   }
 }
+
+
+#top .bar .participant-trigger { width: 52px; display: flex; align-items: center; justify-content: center; gap: 0; }
+.participant-avatar { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%; display: grid; place-items: center; background: var(--person); color: white; font-size: 13px; font-weight: 650; line-height: 1; }
+.participant-trigger .participant-avatar { width: 23px; height: 23px; flex-basis: 23px; font-size: 10px; border: 2px solid var(--card); }
+.participant-trigger .participant-avatar + .participant-avatar { margin-left: -6px; }
+.participant-form { width: min(272px, calc(100vw - 24px)); padding: 12px; display: grid; gap: 12px; }
+.participant-heading { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 650; gap: 6px; }
+.participant-form button { min-width: 30px; min-height: 30px; }
+.participant-row { display: grid; gap: 8px; padding: 8px; border-radius: 10px; border: 1px solid var(--line); }
+.participant-name { display: flex; align-items: center; gap: 8px; }
+.participant-name input { width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); font-size: 14px; }
+.participant-colors { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.participant-swatch { display: grid; place-items: center; cursor: pointer; position: relative; }
+.participant-swatch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.participant-swatch span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: white; background: var(--person); }
+.participant-swatch .i { opacity: 0; width: 15px; height: 15px; }
+.participant-swatch input:checked + span { outline: 2px solid var(--person); outline-offset: 2px; }
+.participant-swatch input:checked + span .i { opacity: 1; }
+.participant-swatch input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.participant-swatch:hover span { box-shadow: 0 0 0 2px var(--line); }
+.participant-footer { display: flex; justify-content: flex-end; }
+.participant-form .participant-save { color: var(--acc); background: color-mix(in srgb, var(--acc) 10%, transparent); }

@@ -94,12 +94,43 @@ function swap(from, to) {
   }
   return true;
 }
+let buddyHistoryBusy = false;
+function recordBuddyHistory(id) {
+  redoStack = [];
+  undoStack.push({ buddyHistory: id });
+  if (undoStack.length > 200) undoStack.shift();
+  renderTools();
+}
+async function stepBuddyHistory(from, to, action) {
+  if (buddyHistoryBusy) return;
+  const entry = from.at(-1), board = cur;
+  buddyHistoryBusy = true;
+  from.pop();
+  try {
+    const result = await api('POST', 'boards/' + board + '/buddy/history', { id: entry.buddyHistory, action });
+    if (cur !== board) return;
+    if (action === 'redo' || redoStack === to) to.push(entry);
+    if (result.kept) toast(result.kept + ' inzwischen bearbeitete Einträge bleiben unverändert.', 4000);
+  } catch (e) {
+    if (cur === board) {
+      from.push(entry);
+      toast('Buddy-Änderung konnte nicht zurückgenommen bzw. wiederhergestellt werden.', 4000, true);
+    }
+  } finally {
+    buddyHistoryBusy = false;
+    if (cur === board) { editingId = null; render(); }
+  }
+}
 function doUndo() {
+  if (buddyHistoryBusy) return;
+  if (undoStack.at(-1)?.buddyHistory) return stepBuddyHistory(undoStack, redoStack, 'undo');
   if (!swap(undoStack, redoStack)) toast('Nichts rückgängig zu machen');
   editingId = null;
   render();
 }
 function doRedo() {
+  if (buddyHistoryBusy) return;
+  if (redoStack.at(-1)?.buddyHistory) return stepBuddyHistory(redoStack, undoStack, 'redo');
   if (!swap(redoStack, undoStack)) toast('Nichts wiederherzustellen');
   editingId = null;
   render();
@@ -138,3 +169,4 @@ function cascadeDelete(id) {
   commit();
   if (gone.has(sel)) sel = null;
 }
+

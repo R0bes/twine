@@ -12,7 +12,7 @@ function syncTranscriptionCard() {
     if (trPoll) clearInterval(trPoll);
     const v = tr = { board: cur, state: null, capture: null, loaded: false, fetching: false,
       notice: '', last: null, queue: [],
-      voices: null, voiceSetup: false, pendingFile: null, sampling: null, durations: {} };
+      voices: null, voiceSetup: false, pendingFile: null, sampling: null, durations: {}, timings: {}, pendingRecordedAt: null };
     void refreshTranscription(v);
     trPoll = setInterval(() => {
       if (tr === v && cur === v.board) void refreshTranscription(v);
@@ -25,20 +25,21 @@ async function refreshTranscription(v) {
   if (!v || v.fetching || tr !== v || cur !== v.board) return;
   v.fetching = true;
   try {
-    const { state, voices, durations = {} } = await api('GET', trPath(v));
+    const { state, voices, durations = {}, timings = {} } = await api('GET', trPath(v));
     if (tr !== v || cur !== v.board) return;
     if (!v.sampling) v.voices = voices;
     if (!v.state || !state || state.id !== v.state.id || state.revision >= v.state.revision) v.state = state;
     v.loaded = true;
-    if (JSON.stringify(durations) !== JSON.stringify(v.durations)) {
+    if (JSON.stringify(durations) !== JSON.stringify(v.durations) || JSON.stringify(timings) !== JSON.stringify(v.timings)) {
       v.durations = durations;
+      v.timings = timings;
       safeRender();
     }
     if (state && v.capture)
       v.capture.pending = v.capture.pending.filter(word => word[0] >= v.state.total);
     if (state && v.last && state.total >= v.last.total) v.last = null;
     paintTranscription();
-    if (!v.capture && !state?.recording && v.queue.length) void startRawTranscription(v.queue.shift());
+    if (!v.capture && !state?.recording && v.queue.length) { const next = v.queue.shift(); void startRawTranscription(next.file, next.recordedAt); }
   } catch (e) {
     if (tr === v && !v.loaded) toast('Transkription konnte nicht geladen werden.', 3000, true);
   } finally { v.fetching = false; }
@@ -275,8 +276,8 @@ async function voiceAction(button) {
   } else {
     if (action === 'voices-close') v.sampling?.cancel();
     v.voiceSetup = action === 'voices' ? 'manage' : false;
-    if (action === 'voices-start') { const file = v.pendingFile; v.pendingFile = null; void startRawTranscription(file); }
-    if (action === 'voices-close') v.pendingFile = null;
+    if (action === 'voices-start') { const file = v.pendingFile, recordedAt = v.pendingRecordedAt; v.pendingFile = null; v.pendingRecordedAt = null; void startRawTranscription(file, recordedAt); }
+    if (action === 'voices-close') { v.pendingFile = null; v.pendingRecordedAt = null; }
   }
   if (tr === v) paintTranscription();
 }
@@ -289,13 +290,37 @@ function paintTranscription() {
   renderRecorder();
 }
 
+function chooseRecordingStart(file) {
+  if (!file || !me || !tr) return;
+  if (!file.size || file.size > AUDIO_QUOTA) return toast('Audiodatei ist leer oder zu groß.', 4000, true);
+  const board = cur;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'recording-start';
+  dialog.innerHTML = `<form><div class="recording-start-head">${ic('audiofile')}<strong>Aufnahmebeginn</strong><button type="button" class="recording-cancel" title="Abbrechen" aria-label="Abbrechen">${ic('x')}</button></div><div class="recording-filename">${esc(file.name)}</div>
+    <input type="datetime-local" step="1" aria-label="Aufnahmebeginn (optional)" name="recordedAt">
+    <small>Optional · ohne Angabe läuft die Zeitachse relativ zur Audiodauer.</small>
+    <button class="recording-continue" type="submit" title="Weiter" aria-label="Weiter">${ic('check')}</button></form>`;
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.querySelector('.recording-cancel').onclick = () => dialog.close();
+  dialog.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    const value = dialog.querySelector('input').value;
+    const recordedAt = value ? new Date(value).getTime() : null;
+    if (value && !Number.isFinite(recordedAt)) return;
+    dialog.close();
+    if (cur === board) queueRawInput(file, recordedAt);
+  };
+  dialog.showModal();
+}
+
 function selectAudioFile() {
   syncTranscriptionCard();
   if (!tr || !me) return;
   const input = Object.assign(document.createElement('input'), {
     type: 'file', accept: 'audio/*,.wav,.mp3,.m4a,.mp4,.ogg,.opus,.flac,.aac,.webm'
   });
-  input.onchange = () => { if (input.files?.[0]) queueRawInput(input.files[0]); };
+  input.onchange = () => { if (input.files?.[0]) chooseRecordingStart(input.files[0]); };
   input.click();
 }
 
@@ -314,7 +339,7 @@ for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) document.addE
     now.classList.add('audio-drop');
   } else if (type === 'drop') {
     if (e.dataTransfer.files.length !== 1) return toast('Bitte eine Audiodatei auswählen.', 3000, true);
-    queueRawInput(e.dataTransfer.files[0]);
+    chooseRecordingStart(e.dataTransfer.files[0]);
   }
 });
 document.addEventListener('click', e => {
@@ -331,19 +356,20 @@ document.addEventListener('click', e => {
 
 const MIC_AUDIO = { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 const FILE_SAMPLE_RATE = 16000, AUDIO_QUOTA = 512 * 1024 * 1024;
-function queueRawInput(file = null) {
+function queueRawInput(file = null, recordedAt = null) {
   syncTranscriptionCard();
   if (!tr || !me) return;
   if (!tr.loaded) return toast('Bitte warten, bis das Board geladen ist.', 2000, true);
   if (file && (!file.size || file.size > AUDIO_QUOTA)) return toast('Audiodatei ist leer oder zu groß.', 4000, true);
   if (tr.capture || tr.state?.recording || tr.queue.length) {
-    tr.queue.push(file);
+    tr.queue.push({ file, recordedAt });
     paintTranscription();
   } else if (!tr.state && tr.voices && (!(tr.voices.a && tr.voices.b) || ['a', 'b'].some(p => personLabel(p) === DEFAULT_PEOPLE[p].n))) {
     tr.pendingFile = file;
+    tr.pendingRecordedAt = recordedAt;
     tr.voiceSetup = 'start';
     paintTranscription();
-  } else void startRawTranscription(file);
+  } else void startRawTranscription(file, recordedAt);
 }
 
 const trWait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -359,7 +385,7 @@ function filePcmChunk(decoded, start, end) {
   return chunk;
 }
 
-async function startRawTranscription(file = null) {
+async function startRawTranscription(file = null, recordedAt = null) {
   syncTranscriptionCard();
   if (!tr || tr.capture || tr.sampling || tr.state?.recording || !me) return;
   if (!tr.loaded) return toast('Bitte warten, bis das Board geladen ist.', 2000, true);
@@ -490,7 +516,7 @@ async function startRawTranscription(file = null) {
     socket = new WebSocket(url);
     timer = setTimeout(() => fail('Keine Aufnahmeverbindung.'), 45000);
     socket.onopen = () => socket.send(JSON.stringify({ type: 'start', mode: 'raw',
-      source: capture.source, fileName: capture.fileName, sampleRate: file ? decoded.sampleRate : context.sampleRate }));
+      source: capture.source, fileName: capture.fileName, recordedAt: file ? recordedAt : undefined, sampleRate: file ? decoded.sampleRate : context.sampleRate }));
     socket.onerror = () => fail('Aufnahmeverbindung fehlgeschlagen.');
     socket.onclose = ({ code }) => fail(code === 4009 ? 'Es gibt bereits eine Aufnahme oder Transkription.' : 'Aufnahmeverbindung beendet. Bitte Transkription prüfen.');
     socket.onmessage = ({ data }) => {

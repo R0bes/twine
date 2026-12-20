@@ -187,3 +187,21 @@ test('durations follow the current word range of each card', () => {
   assert.deepEqual(transcriptionView(state, { store: s }).durations, { '0-1': 2.5, '2-2': 1 });
   assert.equal(transcriptionView(state).durations, undefined);
 });
+
+
+test('source timings distinguish recording dates from elapsed audio and follow splits', () => {
+  const { cardTimings } = require('../server/transcription-review');
+  const s = store();
+  const recordedAt = Date.UTC(2026, 11, 20, 20);
+  const state = { id: 'r', words: [[0, 'First', 0, 1], [1, 'Second', 3, 4], [2, 'Third', 10.5, 11]],
+    inputs: [{ wordStart: 0, audioStart: 0, recordedAt: null },
+      { wordStart: 2, audioStart: 10, recordedAt }] };
+  s.batch([['items/a', { source: { recordingId: 'r', wordStart: 0, wordEnd: 1 } }],
+    ['items/b', { source: { recordingId: 'r', wordStart: 2, wordEnd: 2 } }]]);
+  assert.deepEqual(cardTimings(state, s), {
+    '0-1': { elapsedMs: 0, ts: null, input: 0 },
+    '2-2': { elapsedMs: 10500, ts: recordedAt + 500, input: 2 }
+  });
+  s.batch([['items/a', { source: { recordingId: 'r', wordStart: 1, wordEnd: 1 } }]]);
+  assert.deepEqual(cardTimings(state, s)['1-1'], { elapsedMs: 3000, ts: null, input: 0 });
+});

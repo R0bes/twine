@@ -130,6 +130,8 @@ async function api(req, res, url, body) {
     out = boards.buddy(id, token, (file, store, b) =>
       b.importChanges(file, store, id, body.changes, body.apply === true)
     );
+  else if (what === 'boards' && sub === 'buddy' && iid === 'history' && m === 'POST')
+    out = boards.buddy(id, token, (file, store, b) => b.historyStep(file, store, body.id, body.action));
   else if (what === 'boards' && sub === 'buddy' && iid === 'undo' && m === 'POST')
     out = boards.buddy(id, token, (file, store, b) => b.undo(file, store));
   else if (what === 'boards' && sub === 'rounds' && !iid && m === 'POST')
@@ -272,3 +274,4 @@ process.on('SIGTERM', shutdown);
 server.listen(PORT, HOST, () => {
   console.log(`Twine läuft auf http://${HOST}:${PORT}`);
 });
+

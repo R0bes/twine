@@ -24,6 +24,18 @@ function resolveTimes() {
       D = parseD(w.d),
       M = tmMin(w.tm);
     if (D == null && M == null) {
+      const source = it.source;
+      const audio = source && typeof tr !== 'undefined' && tr?.board === cur && tr.state?.id === source.recordingId
+        ? tr.timings?.[source.wordStart + '-' + source.wordEnd] : null;
+      if (audio) {
+        const conflict = Number.isFinite(audio.ts) && prev != null && audio.ts < prev;
+        res.set(it.id, { ts: audio.ts, relative: audio.elapsedMs, audio: true, input: audio.input, auto: true, conflict });
+        if (!it.draft && Number.isFinite(audio.ts) && !conflict) {
+          prev = audio.ts;
+          day = dayStart(audio.ts);
+        }
+        continue;
+      }
       if (it.live && it.ts) {
         const conflict = prev != null && it.ts < prev;
         res.set(it.id, { ts: it.ts, auto: true, conflict });
@@ -61,3 +73,4 @@ function resolveTimes() {
   }
   return res;
 }
+

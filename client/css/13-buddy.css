@@ -1,68 +1,24 @@
-/* Twine Buddy menu */
-[data-act='buddy'] .i,
-.bmenu2 h4 .i {
-  color: light-dark(#3f8f00, #76e600);
+/* A compact, separate green Buddy dock. */
+#buddy-dock {
+  right: 12px;
+  top: 72px;
+  padding: 3px;
+  color: light-dark(#438900, #87ed26);
 }
-.bmenu2 {
-  width: 280px;
+#buddy-dock button {
+  display: grid;
+  min-width: 34px;
+  min-height: 34px;
+  width: 34px;
+  height: 34px;
 }
-.bmenu2 h4 {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin: 6px 10px;
-  font-size: 13.5px;
+#buddy-dock button:hover,
+#buddy-dock button[aria-expanded='true'] {
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
-.bmenu2 p {
-  margin: 4px 10px 8px;
-  font-size: 12.5px;
-  color: var(--mute);
-}
-.bmenu2 .round {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 10px;
-  font-size: 12.5px;
-}
-.bmenu2 .round span {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.bmenu2 .round small {
-  color: var(--mute);
-}
-.bmenu2 .round button {
-  width: auto;
-  padding: 0 6px;
-}
-.bmenu2 button:disabled {
-  opacity: 0.4;
-}
-
-.bmenu2 {
-  max-height: calc(100vh - 90px);
-  overflow-y: auto;
-}
-.bmenu2 .began {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px 6px;
-  font-size: 12px;
-  color: var(--mute);
-}
-.bmenu2 .began input {
-  flex: 1;
-  min-width: 0;
-  font: inherit;
-  color: var(--ink);
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 2px 6px;
-}
-
+#buddy-actions { display: grid; gap: 2px; border-top: 1px solid var(--line); padding-top: 3px; margin-top: 3px; }
+.bmenu2 { width: min(300px, calc(100vw - 64px)); max-height: calc(100vh - 24px); overflow-y: auto; }
+.bmenu2 h4 { display: flex; gap: 6px; align-items: center; margin: 6px 10px; font-size: 13.5px; }
+.bmenu2 h4 .i { color: light-dark(#438900, #87ed26); }
+.bmenu2 p { margin: 4px 10px 8px; font-size: 12.5px; color: var(--mute); }
 .bmenu2 #buddy-paste { box-sizing: border-box; display: block; width: calc(100% - 20px); margin: 8px 10px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); font: 12px/1.35 monospace; resize: vertical; }

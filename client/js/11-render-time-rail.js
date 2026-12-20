@@ -3,8 +3,9 @@ const STEPS = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080];
 let railAnchors = [],
   railTop = 40;
 function tsAtY(y) {
-  const a = railAnchors.filter(x => x.ts);
-  if (!a.length) return null;
+  if (railAnchors.some(x => x.audio && !Number.isFinite(x.ts))) return null;
+  const a = railAnchors.filter(x => Number.isFinite(x.ts) && !x.draft);
+  if (!a.length || (a.length === 1 && a[0].now)) return null;
   if (y <= a[0].y) return a[0].ts;
   for (let i = 0; i < a.length - 1; i++) {
     const p = a[i],
@@ -65,6 +66,14 @@ function wrect(el) {
     o = world.getBoundingClientRect();
   return { x: (r.left - o.left) / view.s, y: (r.top - o.top) / view.s, w: r.width / view.s, h: r.height / view.s };
 }
+function audioTimeLabel(t) {
+  if (Number.isFinite(t.ts)) {
+    const d = new Date(t.ts);
+    return hm(d) + ':' + pad2(d.getSeconds());
+  }
+  const seconds = Math.floor(t.relative / 1000);
+  return '+' + (seconds >= 3600 ? Math.floor(seconds / 3600) + ':' + pad2(Math.floor(seconds / 60) % 60) : Math.floor(seconds / 60)) + ':' + pad2(seconds % 60);
+}
 function renderRail() {
   const flow = $('#flow'),
     now = flow.querySelector('.now'),
@@ -85,8 +94,8 @@ function renderRail() {
   const anchors = [],
     anchorLbl = [];
   let h = `<i class="ln" style="top:${top - 40}px;height:${Math.max(0, railEndY - top + 68)}px;-webkit-mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 22px),transparent);mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 22px),transparent)"></i>`;
-  let slot = null;
-  flow.querySelectorAll('.it:not(.draft)').forEach(el => {
+  let slot = null, firstAudio = true;
+  flow.querySelectorAll('.it').forEach(el => {
     const it = items.get(el.dataset.id);
     if (!it) return;
     const dp = railPrev && railPrev.id === el.dataset.id && drag;
@@ -98,7 +107,8 @@ function renderRail() {
       mk = sec || it.role === 'zeitpunkt',
       y = sec ? r.y + 16 : mk ? r.y + 14 : r.y + Math.min(16, r.h / 2),
       t = T.get(el.dataset.id);
-    if (t) anchors.push({ y, ts: t.ts, mk, id: el.dataset.id });
+    if (t && (!it.draft || t.audio)) anchors.push({ y, ts: t.ts, audio: t.audio, draft: it.draft, mk, id: el.dataset.id });
+    if (it.draft && !t?.audio) return;
     const ccol =
       (it.role === 'zeitpunkt' || it.role === 'abschnitt') && colorOf(it)
         ? shade(colorOf(it), 0.3)
@@ -112,13 +122,17 @@ function renderRail() {
     }
     // nearly every card has a time from the recording: show one only where a new five minutes begin
     let show = true;
-    if (t && !mk && it.when && it.when.src) {
+    if (t?.audio) {
+      const key = t.input + ':' + Math.floor((Number.isFinite(t.ts) ? t.ts : t.relative) / 1000);
+      show = slot !== key;
+      slot = key;
+    } else if (t && !mk && it.when && it.when.src) {
       show = Math.floor(t.ts / 3e5) !== slot;
       slot = Math.floor(t.ts / 3e5);
     }
     if (show && (t || mk))
-      h += `<i class="rd ${mk ? 'm' : t && !t.auto ? 't' : ''}${t && (t.approx || t.auto) ? ' ap' : ''}${bad}" data-lk="${esc(el.dataset.id)}" style="top:${y}px${ccol && !bad ? ';border-color:' + ccol : ''}" title="${t ? esc(fmtTs(t.ts)) : ''}"></i>`;
-    if (sec && num(it.dur) > 0 && t) {
+      h += `<i class="rd ${mk ? 'm' : t && !t.auto ? 't' : ''}${t && (t.approx || t.auto) ? ' ap' : ''}${bad}" data-lk="${esc(el.dataset.id)}" style="top:${y}px${ccol && !bad ? ';border-color:' + ccol : ''}" title="${t ? esc(t.audio ? audioTimeLabel(t) : fmtTs(t.ts)) : ''}"></i>`;
+    if (sec && num(it.dur) > 0 && Number.isFinite(t?.ts)) {
       const se = el.closest('.secw'),
         sr = se ? wrect(se) : null;
       if (sr) {
@@ -131,12 +145,15 @@ function renderRail() {
         });
       }
     }
-    if (show && t && !(t.approx && !(it.when && it.when.tm)))
+    if (show && t && !(t.approx && !(it.when && it.when.tm))) {
+      const firstMark = t.audio && firstAudio;
+      if (t.audio) firstAudio = false;
       anchorLbl.push({
         y,
-        pri: bad ? 10 : dg ? 8.5 : it.role === 'zeitpunkt' ? 7 : sec ? 6 : t.auto ? 3 : 5,
-        html: `<span class="tl ${it.role === 'zeitpunkt' ? 'm' : sec ? 'a' : 'c'}${t.approx || t.auto ? ' ap' : ''}${bad}${dg}" style="top:${y}px;font-size:${fs}px">${t.approx && !t.auto ? '~' : ''}${hm(new Date(t.ts))}</span>`
+        pri: bad ? 10 : dg ? 8.5 : firstMark ? 6.5 : it.role === 'zeitpunkt' ? 7 : sec ? 6 : t.auto ? 3 : 5,
+        html: `<span class="tl ${it.role === 'zeitpunkt' ? 'm' : sec ? 'a' : 'c'}${t.approx || t.auto ? ' ap' : ''}${bad}${dg}" style="top:${y}px;font-size:${fs}px">${t.approx && !t.auto ? '~' : ''}${t.audio ? audioTimeLabel(t) : hm(new Date(t.ts))}</span>`
       });
+    }
   });
   anchors.push({ y: nowY, ts: nowTs, now: true });
   if (railPrev || section) anchors.sort((a, b) => a.y - b.y);
@@ -148,6 +165,7 @@ function renderRail() {
   {
     let pd = null;
     for (const a of anchors) {
+      if (!Number.isFinite(a.ts) || a.now) continue;
       const d = dayStart(a.ts);
       if (pd != null && d !== pd) chips.push({ y: a.y - 20 / s, d });
       pd = d;
@@ -156,7 +174,7 @@ function renderRail() {
   for (let i = 0; i < anchors.length - 1; i++) {
     const a = anchors[i],
       c = anchors[i + 1];
-    if (!(c.ts > a.ts) || c.y - a.y < 4) continue;
+    if (!Number.isFinite(a.ts) || !Number.isFinite(c.ts) || a.audio || c.audio || a.draft || c.draft || !(c.ts > a.ts) || c.y - a.y < 4) continue;
     const span = (c.ts - a.ts) / 6e4,
       px = (c.y - a.y) * s,
       step = STEPS.find(x => x >= (64 * span) / px);
@@ -182,9 +200,9 @@ function renderRail() {
     }
   }
   // first date: board date, else the day of the first timed card
-  const first = anchors.find(a => !a.now),
+  const first = anchors.find(a => !a.now && Number.isFinite(a.ts)),
     bd = parseD(b && b.date);
-  const topDay = first ? dayStart(Math.min(...anchors.filter(x => !x.now).map(x => x.ts))) : bd;
+  const topDay = first ? dayStart(Math.min(...anchors.filter(x => !x.now && Number.isFinite(x.ts)).map(x => x.ts))) : bd;
   const topTxt = topDay != null ? dayLbl(new Date(topDay)) : '';
   h += `<button class="dchip top" data-act="bdate" style="top:${top - 14}px;font-size:${fs}px" title="Startdatum des Boards${bd != null ? '' : ' festlegen'}" aria-label="Startdatum festlegen">${topTxt ? esc(topTxt) : ic('cal')}</button>`;
   chips.forEach(c => {
@@ -208,7 +226,7 @@ function renderRail() {
     .sort((x, y) => y.pri - x.pri)
     .forEach(l => {
       const g = l.pri >= 6 ? gap : loose;
-      if (l.y > top + gap && keep.every(k => Math.abs(k.y - l.y) >= (k.pri >= 6 && l.pri >= 6 ? gap : g))) keep.push(l);
+      if (l.y >= top + gap && keep.every(k => Math.abs(k.y - l.y) >= (k.pri >= 6 && l.pri >= 6 ? gap : g))) keep.push(l);
     });
   rail.innerHTML = h + keep.map(l => l.html).join('');
 }

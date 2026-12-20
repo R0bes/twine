@@ -107,12 +107,30 @@ function cardDurations(state, store) {
   return out;
 }
 
+// Source time is derived from the first word, not the upload or card creation time.
+function cardTimings(state, store) {
+  const out = {};
+  const inputs = state.inputs || (Number.isFinite(state.clock) ?
+    [{ wordStart: state.clockFrom ?? 0, audioStart: 0, recordedAt: state.clock }] : []);
+  for (const { data: { source } } of store.query('items')) {
+    if (source?.recordingId !== state.id) continue;
+    const start = state.words[source.wordStart]?.[2];
+    if (!Number.isFinite(start)) continue;
+    const input = inputs.findLast(i => i.wordStart <= source.wordStart);
+    const elapsedMs = Math.max(0, Math.round(start * 1000));
+    const ts = Number.isFinite(input?.recordedAt) ?
+      Math.round(input.recordedAt + (start - input.audioStart) * 1000) : null;
+    out[source.wordStart + '-' + source.wordEnd] = { elapsedMs, ts, input: input?.wordStart ?? 0 };
+  }
+  return out;
+}
+
 function transcriptionView(state, { busy = false, recording = false, store = null } = {}) {
   if (!state) return { status: 200, state: null };
   const covered = state.cards.length ? state.cards.at(-1).wordEnd + 1 : 0;
   const statements = state.mode === 'raw' ? rawStatements(state) : null;
   const transcriptText = words => words.map(w => w[1].trim()).join(' ').replace(/\s+([,.;:!?…])/g, '$1');
-  return { status: 200, ...(store ? { durations: cardDurations(state, store) } : {}), state: {
+  return { status: 200, ...(store ? { durations: cardDurations(state, store), timings: cardTimings(state, store) } : {}), state: {
     id: state.id, cards: state.cards.map(c => c.promoted ? c : { ...c,
       sourceWords: state.words.slice(c.wordStart, c.wordEnd + 1).map(w => w[1]) }),
     total: state.words.length, covered, raw: state.words.slice(covered, covered + 45).map(w => w[1]).join(' '),
@@ -125,4 +143,5 @@ function transcriptionView(state, { busy = false, recording = false, store = nul
   } };
 }
 
-module.exports = { promoteContribution, reviewContributions, transcriptionView, REVIEW_ACTIONS };
+module.exports = { promoteContribution, reviewContributions, transcriptionView, cardTimings, REVIEW_ACTIONS };
+

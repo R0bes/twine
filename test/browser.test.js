@@ -541,6 +541,7 @@ test('browser', { skip }, async t => {
     const index = files.length;
     const [chooser] = await Promise.all([page.waitForFileChooser(), frame.click('#now-card [data-act="audiofile"]')]);
     await chooser.accept([fixture]);
+    await frame.click('.recording-start .recording-continue');
     await frame.waitForSelector('[data-tr-action="voices-start"]', { visible: true });
     assert.equal(await frame.$eval('.tc-person-name[data-person="a"]', el => el.value), 'File');
     await frame.click('[data-tr-action="voices-start"]');
@@ -604,6 +605,9 @@ test('browser', { skip }, async t => {
       page.waitForFileChooser(), reopened.click('#now-card [data-act="audiofile"]')
     ]);
     await nextFile.accept([fixture]);
+    await reopened.waitForSelector('.recording-start input', { visible: true });
+    await reopened.$eval('.recording-start input', el => { el.value = '2026-12-20T20:00:00'; });
+    await reopened.click('.recording-start .recording-continue');
     await reopened.waitForFunction(() => !tr.capture && !tr.state.recording &&
       tr.state.total === 6 && draftCards().length === 1);
     assert.deepEqual(await texts(reopened), ['b:First Second Third']);
@@ -624,6 +628,7 @@ test('browser', { skip }, async t => {
       el.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
       el.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
     }, Array.from(wave));
+    await frame.click('.recording-start .recording-continue');
     await frame.waitForSelector('[data-tr-action="voices-start"]', { visible: true });
     await frame.click('[data-tr-action="voices-start"]');
     await assertRawFinished(page, frame, index, 'file');
@@ -750,4 +755,5 @@ test('browser', { skip }, async t => {
     assert.equal(await frame.$('#recorder'), null);
   });
 });
+
 

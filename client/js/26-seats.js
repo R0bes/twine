@@ -149,17 +149,30 @@ function publishEditorProfile() {
   room?.presence({ name: profile?.n || 'Dieses Gerät', color: profile?.c }).catch(() => {});
 }
 
+function participantAvatar(p) { return `<span class="participant-avatar" style="--person:${esc(pc(p))}">${esc(speakerInitial(p))}</span>`; }
+
 function openParticipants(anchor) {
   const pop = $('#pop');
+  if (!pop.hidden && pop.dataset.kind === 'participants') { pop.hidden = true; return; }
   pop.dataset.kind = 'participants';
+  const names = ['Ocker', 'Grün', 'Petrol', 'Blau', 'Violett', 'Beere'];
   const fields = ['a', 'b'].map(p => {
-    const colors = [...new Set([people[p].c, ...PERSON_COLORS])];
-    return `<label class="dim">${esc(DEFAULT_PEOPLE[p].n)} <input name="name-${p}" required maxlength="40" value="${esc(people[p].n)}"></label>
-      <label class="dim">Farbe <select name="color-${p}">${colors.map(c =>
-        `<option value="${esc(c)}"${c === people[p].c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`;
+    const colors = [...new Set([...PERSON_COLORS, people[p].c])];
+    return `<div class="participant-row" data-person="${p}"><div class="participant-name">${participantAvatar(p)}<input name="name-${p}" aria-label="Name – ${DEFAULT_PEOPLE[p].n}" required maxlength="40" value="${esc(people[p].n)}"></div>
+      <div class="participant-colors" role="group" aria-label="Farbe – ${DEFAULT_PEOPLE[p].n}">${colors.map(c =>
+        `<label class="participant-swatch" style="--person:${esc(c)}" title="${names[PERSON_COLORS.indexOf(c)] || 'Eigene Farbe'}"><input type="radio" name="color-${p}" value="${esc(c)}" aria-label="${names[PERSON_COLORS.indexOf(c)] || 'Eigene Farbe'}"${c === people[p].c ? ' checked' : ''}><span>${ic('check')}</span></label>`).join('')}</div></div>`;
   });
-  pop.innerHTML = `<form class="menu participant-form">${fields.join('')}<button type="submit">Speichern</button></form>`;
+  pop.innerHTML = `<form class="participant-form"><div class="participant-heading">Gesprächsteilnehmende<button type="button" class="participant-close" aria-label="Schließen" title="Schließen">${ic('x')}</button></div>${fields.join('')}<div class="participant-footer"><button class="participant-save" type="submit" title="Speichern" aria-label="Speichern">${ic('check')}</button></div></form>`;
   const form = pop.querySelector('form');
+  form.querySelector('.participant-close').onclick = () => { pop.hidden = true; };
+  form.addEventListener('input', () => {
+    const data = new FormData(form);
+    for (const p of ['a', 'b']) {
+      const avatar = form.querySelector(`[data-person="${p}"] .participant-avatar`);
+      avatar.textContent = data.get('name-' + p).trim().charAt(0).toUpperCase() || p.toUpperCase();
+      avatar.style.setProperty('--person', data.get('color-' + p));
+    }
+  });
   form.addEventListener('submit', event => {
     event.preventDefault();
     const data = new FormData(form);
