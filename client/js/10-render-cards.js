@@ -177,7 +177,7 @@ function deleteBoardItem(id) {
 function speakerButton(id, it) {
   const speaker = ab(it.by);
   const name = speaker ? pname(speaker) : 'Nicht zugeordnet';
-  const initial = speaker ? Array.from(name.trim())[0]?.toUpperCase() || speaker.toUpperCase() : '?';
+  const initial = speaker ? (/^Person [AB]$/.test(name) ? speaker.toUpperCase() : Array.from(name.trim())[0]?.toUpperCase() || speaker.toUpperCase()) : '?';
   const style = speaker ? pc(speaker) : 'var(--mute)';
   return me
     ? `<button class="mini card-speaker" style="--speaker:${style}" data-act="speaker" data-id="${esc(id)}" aria-label="Sprecher wechseln, aktuell ${esc(name)}">${esc(initial)}</button>`
@@ -470,8 +470,8 @@ function renderFlow() {
     open = null;
     return o;
   };
-  const spkP = me && spk && spk !== me ? spk : me;
-  const nowCard = `<div id="now-card" class="now${spkP !== me ? ' forother' : ''}" style="${me ? '--pc:' + pc(spkP) : ''}">${me ? `<button class="spkb" data-act="spkt" style="--pc:${pc(spkP)}" data-tip="${spkP === me ? 'Ich spreche' : 'Für ' + esc(pname(spkP)) + ' mitschreiben'}" aria-label="Sprecher:in wechseln, jetzt ${esc(pname(spkP))}"><i class="pdot"></i></button>` : ''}<textarea id="comp" data-key="comp" rows="1" placeholder="Text eingeben …" aria-label="Text eingeben" title="Enter: Karte anlegen und Details öffnen · Strg+Enter: anlegen und weiterschreiben"${me ? '' : ' disabled'}></textarea>${me ? `<button class="micb" data-act="audiofile" aria-label="Audiodatei öffnen" data-tip="Audiodatei öffnen">${ic('audiofile')}</button><button class="micb" data-act="mic" aria-label="Live-Transkription starten" data-tip="Live-Transkription starten">${ic('mic')}</button>` : ''}<section id="transcription-card" aria-label="Input-Bereich" hidden></section></div>`;
+  const spkP = author();
+  const nowCard = `<div id="now-card" class="now">${me ? ['a', 'b'].map(p => `<button class="spkb" data-act="spkt" data-v="${p}" style="--pc:${pc(p)}" aria-pressed="${p === spkP}" aria-label="${esc(pname(p))}" data-tip="${esc(pname(p))}"><i class="pdot"></i></button>`).join('') : ''}<textarea id="comp" data-key="comp" rows="1" placeholder="Text eingeben …" aria-label="Text eingeben" title="Enter: Karte anlegen und Details öffnen · Strg+Enter: anlegen und weiterschreiben"${me ? '' : ' disabled'}></textarea>${me ? `<button class="micb" data-act="audiofile" aria-label="Audiodatei öffnen" data-tip="Audiodatei öffnen">${ic('audiofile')}</button><button class="micb" data-act="mic" aria-label="Live-Transkription starten" data-tip="Live-Transkription starten">${ic('mic')}</button><button class="micb comp-send" data-act="compsend" aria-label="Text senden" data-tip="Text senden">➤</button>` : ''}<section id="transcription-card" aria-label="Input-Bereich" hidden></section></div>`;
   let lastTs = null;
   const airy = (() => {
     const seq = f.map(x => x.id),
