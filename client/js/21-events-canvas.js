@@ -726,7 +726,7 @@ world.addEventListener('click', e => {
     return;
   }
   if (id && lockedBy(id) && id !== sel) {
-    toast(`${pname(lockedBy(id))} bearbeitet das gerade.`, 4000, true);
+    toast(`${editorName(lockedBy(id))} bearbeitet das gerade.`, 4000, true);
     return;
   }
   const tx = e.target.closest('.tx');

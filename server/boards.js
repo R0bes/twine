@@ -120,6 +120,10 @@ class Boards {
     return (a && a.members[sha(token)]) || null;
   }
 
+  canAccess(id, token) {
+    return !!this.seat(id, token) || this.adminOf(id, token);
+  }
+
   list(token) {
     const admin = this.isAdmin(token),
       out = [];
@@ -269,27 +273,6 @@ class Boards {
     this.access.delete(id);
   }
 
-  // the names found on a permanent board, so an admin can tell the seats apart
-  names(id, token) {
-    if (!this.adminOf(id, token)) return fail(404, 'not_found');
-    const people = this.open(id).store.get('meta/people') || {};
-    this.release(id);
-    const name = (x, placeholder) => {
-      const n = (people[x] && people[x].n) || '';
-      return n === placeholder ? '' : n;
-    };
-    return { status: 200, names: { a: name('a', 'Person A'), b: name('b', 'Person B') } };
-  }
-
-  // an unlocked admin takes a seat on a permanent board (e.g. one migrated from before seats existed)
-  claim(id, token, seat) {
-    if (!this.adminOf(id, token) || !['a', 'b'].includes(seat)) return fail(404, 'not_found');
-    this.access.get(id).members[sha(token)] = seat;
-    this.save(id);
-    this.notify(id);
-    return { status: 200 };
-  }
-
   invites(id) {
     const a = this.access.get(id),
       now = Date.now(),
@@ -299,35 +282,33 @@ class Boards {
     return a.invites;
   }
 
-  invite(id, token, seat) {
-    const own = this.seat(id, token);
-    if (!own) return fail(404, 'not_found');
-    const a = this.access.get(id);
-    // everyone may add a device of their own. The other seat is filled by the owner,
-    // or by whoever is there first if it is still empty (migrated boards).
-    const empty = !Object.values(a.members).includes(seat);
-    if (!['a', 'b'].includes(seat) || (seat !== own && own !== 'a' && !empty)) return fail(403, 'forbidden');
+  invite(id, token) {
+    if (!this.canAccess(id, token)) return fail(404, 'not_found');
+    const a = this.access.get(id), inviter = sha(token);
     const taken = new Set();
     for (const other of this.access.keys()) for (const i of this.invites(other)) taken.add(i.icons.join());
     let icons;
     do icons = Array.from({ length: INVITE.columns }, (_, col) => crypto.randomInt(INVITE.rows) * INVITE.columns + col);
     while (taken.has(icons.join()));
-    a.invites = a.invites.filter(i => i.seat !== seat); // one invite per seat: a new one revokes the old
-    a.invites.push({ id: rnd(), seat, by: own, icons, exp: Date.now() + INVITE.ttl });
+    a.invites = a.invites.filter(i => !this.ownsInvite(i, token, id));
+    a.invites.push({ id: rnd(), inviter, icons, exp: Date.now() + INVITE.ttl });
     this.save(id);
     this.notify(id);
     return { status: 201 };
   }
 
+  ownsInvite(invite, token, id) {
+    return invite.inviter ? invite.inviter === sha(token) : invite.by === this.seat(id, token);
+  }
+
   // revoke (accept = null), confirm (true) or decline (false) an invite
   answer(id, token, iid, accept) {
-    const own = this.seat(id, token),
-      a = this.access.get(id),
-      inv = own && this.invites(id).find(i => i.id === iid);
-    if (!inv || inv.by !== own) return fail(404, 'not_found');
+    const a = this.access.get(id),
+      inv = this.canAccess(id, token) && this.invites(id).find(i => i.id === iid && this.ownsInvite(i, token, id));
+    if (!inv) return fail(404, 'not_found');
     if (accept === true) {
       if (!inv.guest) return fail(409, 'nobody_waiting');
-      a.members[inv.guest.hash] = inv.seat;
+      a.members[inv.guest.hash] = inv.inviter ? 'b' : inv.seat;
     }
     a.invites = a.invites.filter(i => i !== inv);
     this.save(id);
@@ -353,13 +334,12 @@ class Boards {
       // an invite somebody is already waiting on is used up
       const inv = this.invites(id).find(i => !i.guest && i.icons.join() === code);
       if (!inv) continue;
-      if (this.seat(id, token)) return fail(409, 'already_in');
+      if (this.canAccess(id, token)) return fail(409, 'already_in');
       name = String(name || '').slice(0, 40);
-      const device = Object.values(a.members).includes(inv.seat);
       inv.guest = { hash: sha(token), name, c };
       this.save(id);
       this.notify(id);
-      return { status: 200, id, device, pending: true };
+      return { status: 200, id, pending: true };
     }
     this.fails.hit(ip);
     this.allFails.hit('all');
@@ -389,15 +369,15 @@ class Boards {
     const a = this.access.get(id),
       taken = Object.values(a.members);
     for (const c of only ? [only] : s.hub.clients) {
-      const seat = this.seat(id, c.token);
+      const seat = this.seat(id, c.token) || 'admin';
       s.hub.send(c, {
         t: 'seat',
         seat,
         kind: a.kind,
         seats: { a: taken.includes('a'), b: taken.includes('b') },
         invites: this.invites(id)
-          .filter(i => i.by === seat)
-          .map(({ guest, ...i }) => ({ ...i, guest: guest ? { name: guest.name, c: guest.c } : null })),
+          .filter(i => this.ownsInvite(i, c.token, id))
+          .map(({ id, icons, exp, guest }) => ({ id, icons, exp, guest: guest ? { name: guest.name, c: guest.c } : null })),
         joined: a.joined.filter(j => j.to === seat).map(j => j.name)
       });
     }
@@ -422,8 +402,7 @@ class Boards {
   attach(id, token, ws) {
     const a = this.access.get(id);
     if (!a) return ws.close(4001, 'no access');
-    if (!this.seat(id, token))
-      return ws.close(...(this.adminOf(id, token) ? [4003, 'choose a seat'] : [4001, 'no access']));
+    if (!this.canAccess(id, token)) return ws.close(4001, 'no access');
     const s = this.open(id);
     if (s.hub.clients.size >= 20) return ws.close(4002, 'board full');
     const now = new Date();

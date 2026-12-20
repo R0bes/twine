@@ -101,7 +101,4 @@ function match1(it, k) {
   return true;
 }
 const filtDim = it => focusF.size > 0 && !matchF(it);
-const lockedBy = id => {
-  const p = locks.get(id);
-  return p && p !== actor() ? p : '';
-};
+const lockedBy = id => locks.get(id);

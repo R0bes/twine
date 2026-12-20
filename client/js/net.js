@@ -95,11 +95,11 @@
         };
         ws.onclose = ev => {
           if (!ready) {
-            reject({ code: { 4001: 'denied', 4003: 'choose' }[ev.code] || 'unavailable' });
+            reject({ code: ev.code === 4001 ? 'denied' : 'unavailable' });
             return;
           }
           // access was taken away or the board is gone
-          if (ev.code === 4001 || ev.code === 4003) return top.location.replace('/');
+          if (ev.code === 4001) return top.location.replace('/');
           for (const p of pending.values()) p.rej({ code: 'unavailable' });
           pending.clear();
           setTimeout(open, retry);

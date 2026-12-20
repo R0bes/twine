@@ -15,7 +15,7 @@ document.addEventListener(
       if (S && !S.isCollapsed && !e.target.closest('.ce,.tx,input,textarea,#selbar,[contenteditable]'))
         S.removeAllRanges();
     }
-    if (!e.target.closest('#pop,[data-act="focusm"],[data-act="refm"],[data-act="buddy"]')) $('#pop').hidden = true;
+    if (!e.target.closest('#pop,[data-act="focusm"],[data-act="refm"],[data-act="buddy"],[data-act="participants"]')) $('#pop').hidden = true;
   },
   true
 );
@@ -260,6 +260,9 @@ document.addEventListener('click', e => {
       render();
       break;
     }
+    case 'participants':
+      openParticipants(b);
+      break;
     case 'speaker': {
       const id = b.dataset.id;
       const card = items.get(id);
@@ -297,7 +300,7 @@ document.addEventListener('click', e => {
       break;
     }
     case 'spkt': {
-      spk = spk && spk !== me ? null : me === 'a' ? 'b' : 'a';
+      spk = other(author());
       render();
       setTimeout(() => {
         const c = $('#comp');
@@ -450,14 +453,6 @@ document.addEventListener('click', e => {
     case 'csend':
       sendComment();
       break;
-    case 'cack': {
-      const c = items.get(b.dataset.id);
-      if (c && me) {
-        patch(b.dataset.id, { ack: { [me]: isObj(c.ack) && c.ack[me] ? 0 : Date.now() } });
-        render();
-      }
-      break;
-    }
     case 'creply':
       cmOpen = 'reply';
       focusEd = 'cm';

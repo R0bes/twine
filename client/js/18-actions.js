@@ -1,7 +1,7 @@
 /* ================= actions ================= */
 function needMe() {
   if (!me) {
-    toast('Wähle oben rechts, wer du bist.', 4000, true);
+    toast('Dieses Board ist noch nicht verbunden.', 4000, true);
     return false;
   }
   return true;
@@ -71,7 +71,7 @@ function appendLive(text, role = '', opt = {}) {
   const id = uid();
   begin();
   if (host && host.session && lastLive && Date.now() - num(lastLive.ts) < SESSION_GAP) {
-    put(id, { ...newCard({ mode: 'flow', ord }, role), text, live: true, by: spk || author() });
+    put(id, { ...newCard({ mode: 'flow', ord }, role), text, live: true, by: author() });
     patch(host.id, { endOrd: ord });
   } else {
     const sid = uid(),
@@ -84,7 +84,7 @@ function appendLive(text, role = '', opt = {}) {
       session: true,
       endOrd: ord + 1
     });
-    put(id, { ...newCard({ mode: 'flow', ord: ord + 1 }, role), text, live: true, by: spk || author() });
+    put(id, { ...newCard({ mode: 'flow', ord: ord + 1 }, role), text, live: true, by: author() });
   }
   if (opt.ref) {
     if (opt.ref.kind === 'ans') createRef(opt.ref.to, id, 'ans');
@@ -104,7 +104,7 @@ function appendCard(text, role = '') {
     const ord = next ? ordBetween(end, num(next.ord)) : end + 1;
     const id = uid();
     begin();
-    put(id, { ...newCard({ mode: 'flow', ord }, role), text, live: true, by: spk || author() });
+    put(id, { ...newCard({ mode: 'flow', ord }, role), text, live: true, by: author() });
     patch(section.id, { endOrd: ord });
     commit();
     return id;

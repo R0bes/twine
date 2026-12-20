@@ -99,10 +99,8 @@ async function api(req, res, url, body) {
   else if (what === 'boards' && !id && m === 'POST') out = boards.create(token, ip);
   else if (what === 'boards' && sub === 'export' && m === 'GET') out = boards.export(id, token);
   else if (what === 'boards' && id && !sub && m === 'DELETE') out = boards.remove(id, token);
-  else if (what === 'boards' && sub === 'seat' && m === 'POST') out = boards.claim(id, token, body.seat);
-  else if (what === 'boards' && sub === 'seat' && m === 'GET') out = boards.names(id, token);
   else if (what === 'boards' && sub === 'seen' && m === 'POST') out = boards.seen(id, token);
-  else if (what === 'boards' && sub === 'invites' && !iid && m === 'POST') out = boards.invite(id, token, body.seat);
+  else if (what === 'boards' && sub === 'invites' && !iid && m === 'POST') out = boards.invite(id, token);
   else if (what === 'boards' && sub === 'invites' && iid && m === 'POST')
     out = boards.answer(id, token, iid, body.accept === true);
   else if (what === 'boards' && sub === 'invites' && iid && m === 'DELETE') out = boards.answer(id, token, iid, null);
@@ -241,7 +239,7 @@ server.on('upgrade', (req, socket, head) => {
   if (!url || !sameOrigin(req)) return socket.destroy();
   if (url.pathname === '/ws/recording') {
     const id = url.searchParams.get('b'), token = tokenOf(req);
-    if (!token || !boards.seat(id, token)) return socket.destroy();
+    if (!token || !boards.canAccess(id, token)) return socket.destroy();
     const config = boards.buddy(id, token, (file, store) => {
       const people = store.get('meta/people') || {};
       return { file: file.replace(/\.buddy\.json$/, '.transcription.json'),
@@ -249,7 +247,7 @@ server.on('upgrade', (req, socket, head) => {
     });
     if (!config.file || active.has(config.file)) return socket.destroy();
     return wss.handleUpgrade(req, socket, head, ws => attachRecording(ws, {
-      ...config, boardId: id, withStore: withStore(id), authorized: () => !!boards.seat(id, token)
+      ...config, boardId: id, withStore: withStore(id), authorized: () => boards.canAccess(id, token)
     }));
   }
   if (url.pathname !== '/ws') return socket.destroy();

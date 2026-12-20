@@ -1,14 +1,9 @@
-/* ================= seats: invites, confirmation, "who are you" for the admin ================= */
-let inviteFor = null;
+/* ================= board invites and editor profile ================= */
 const seatBox = $('#seat');
 const seatFail = () => toast('Das hat nicht geklappt.', 4000, true);
-function openInvite(seat) {
-  inviteFor = seat;
-  if (!seatInfo.invites.some(i => i.seat === seat)) createInvite();
+function openInvite() {
+  if (!seatInfo.invites.length) api('POST', `boards/${boardId}/invites`, {}).catch(seatFail);
   renderSeat();
-}
-function createInvite() {
-  api('POST', `boards/${boardId}/invites`, { seat: inviteFor }).catch(seatFail);
 }
 /* A running invite is a small card that comes out of the visiting card to the left: the icons to pass on and a
    button to call it off. It stays until it is used, called off or expired; the time left is in the seat's dot.
@@ -24,7 +19,7 @@ function renderSeat() {
     now = Date.now(),
     live = seatInfo.invites.filter(i => !i.exp || i.exp > now),
     waiting = live.find(i => i.guest),
-    inv = waiting || live.find(i => i.seat === inviteFor) || live[0],
+    inv = waiting || live[0],
     btns = [];
   let html = '';
   const b = (label, d, fn) => `<button data-i="${btns.push(fn) - 1}" aria-label="${label}">${seatIcon(d)}</button>`;
@@ -41,13 +36,12 @@ function renderSeat() {
       'Abbrechen',
       no,
       () => {
-        inviteFor = null;
         api('DELETE', base + 'invites/' + inv.id).catch(seatFail);
       }
     )}`;
   }
   if (inv) {
-    card.timer(inv.seat === me ? 'own' : 'other', inv.exp, LIVE_TTL);
+    card.timer('other', inv.exp, LIVE_TTL);
     if (inv.exp) seatT = setTimeout(renderSeat, inv.exp - now + 50);
   } else card.timer(null);
   const wasHidden = seatBox.hidden;
@@ -76,50 +70,20 @@ function followCard() {
   seatBox.style.right = Math.max(8, document.documentElement.clientWidth - r.left + 8) + 'px';
   requestAnimationFrame(followCard);
 }
-// An unlocked admin opening a permanent board they have no seat on. Boards from before seats existed
-// carry names, so ask which of them this is; without names it makes no difference.
-async function chooseSeat(id) {
-  const take = async seat => {
-    try {
-      await api('POST', `boards/${id}/seat`, { seat });
-      location.reload();
-    } catch (x) {
-      seatFail();
-    }
-  };
-  let names;
-  try {
-    ({ names } = await api('GET', `boards/${id}/seat`));
-  } catch (x) {
-    return seatFail();
-  }
-  if (!names.a && !names.b) return take('a');
-  seatBox.hidden = false;
-  seatBox.classList.add('ask');
-  seatBox.innerHTML = `<div>Wer von beiden bist du?</div><div class="sbtns">${['a', 'b'].map(x => `<button data-s="${x}">${esc(names[x] || 'Jemand anderes')}</button>`).join('')}</div>`;
-  seatBox.onclick = e => {
-    const t = e.target.closest('[data-s]');
-    if (t) take(t.dataset.s);
-  };
-}
-
 /* The visiting card belongs to the start page around this board (see start.html); the board tells it who
    is here and what opening, confirming and the plus buttons do. On a board it is a stack of both people. */
 const card = shell.card;
 let cardBusy = false,
   cardShown = false,
-  cardBefore = null,
-  seatWasFree = false;
+  cardBefore = null;
 function renderCard() {
   if (!me || !peopleLoaded || !seatInfo || document.body.classList.contains('leaving')) return;
-  const o = other(me);
-  // a seat is taken a moment before its owner has written name and colour into it; until then it still
-  // holds the defaults, and the welcome animation would fly the wrong colour
-  const here = claimed(o) && (people[o].t || !seatWasFree);
-  if (!claimed(o)) seatWasFree = true;
+  if (card.state === 'corner') return;
+  const profile = getProfile();
+  const peer = peers.find(p => !p.isMe && p.presence?.name);
   card.data(
-    { name: people[me].n || pname(me), color: people[me].c },
-    here ? { name: pname(o), color: pc(o), online: !!online[o], plus: me === 'a' } : null
+    { name: profile?.n || 'Dieses Gerät', color: profile?.c || PERSON_COLORS[0] },
+    peer ? { name: editorName(peer), color: editorColor(peer), online: true, plus: true } : null
   );
   if (!cardShown && !document.body.classList.contains('entering')) {
     cardShown = true;
@@ -129,7 +93,8 @@ function renderCard() {
 }
 function openCard() {
   if (!me || cardBusy || card.state !== 'stack') return;
-  cardBefore = { name: people[me].n || pname(me), color: people[me].c };
+  const profile = getProfile();
+  cardBefore = { name: profile?.n || 'Dieses Gerät', color: profile?.c || PERSON_COLORS[0] };
   card.go('corner');
   parent.focus();
 }
@@ -149,7 +114,7 @@ async function closeCard(save) {
   const back = card.go('stack');
   window.focus();
   if (changed) {
-    syncProfile();
+    publishEditorProfile();
     render();
   }
   cardBusy = false;
@@ -158,17 +123,10 @@ async function closeCard(save) {
 }
 shell.board = {
   open: openCard,
-  // while the card is open, a picked colour is already the colour on the board (Escape takes it back)
-  color: c => {
-    if (card.state !== 'corner' || c === people[me].c) return;
-    setProfile(people[me].n || pname(me), c);
-    syncProfile();
-    render();
-  },
-  plus: which => {
-    const seat = which === 'own' ? me : other(me);
+  color: () => {},
+  plus: () => {
     if (card.state === 'corner') closeCard(true);
-    openInvite(seat);
+    openInvite();
   },
   key: e => {
     if (e.key === 'Enter') {
@@ -185,3 +143,35 @@ document.addEventListener(
   },
   true
 );
+
+function publishEditorProfile() {
+  const profile = getProfile();
+  room?.presence({ name: profile?.n || 'Dieses Gerät', color: profile?.c }).catch(() => {});
+}
+
+function openParticipants(anchor) {
+  const pop = $('#pop');
+  pop.dataset.kind = 'participants';
+  const fields = ['a', 'b'].map(p => {
+    const colors = [...new Set([people[p].c, ...PERSON_COLORS])];
+    return `<label class="dim">${esc(DEFAULT_PEOPLE[p].n)} <input name="name-${p}" required maxlength="40" value="${esc(people[p].n)}"></label>
+      <label class="dim">Farbe <select name="color-${p}">${colors.map(c =>
+        `<option value="${esc(c)}"${c === people[p].c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`;
+  });
+  pop.innerHTML = `<form class="menu participant-form">${fields.join('')}<button type="submit">Speichern</button></form>`;
+  const form = pop.querySelector('form');
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const patch = {};
+    for (const p of ['a', 'b']) {
+      const n = data.get('name-' + p).trim(), c = okColor(data.get('color-' + p));
+      if (!n || !c) return;
+      if (n !== people[p].n || c !== people[p].c) patch[p] = { n, c };
+    }
+    if (Object.keys(patch).length) w(db.doc('meta/people').update(patch));
+    pop.hidden = true;
+  });
+  pop.hidden = false;
+  placePop(anchor);
+}

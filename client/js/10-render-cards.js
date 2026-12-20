@@ -274,7 +274,7 @@ function cardHTML(it) {
     (!timeRole && p && !it.transcriptionInput ? `--pc:${pc(p)};` : '') +
     (bg && bg[0] === 'p' && !timeRole ? `--pt:${pc(bg[1])};` : '') +
     (col ? `--cc:${col};` : '') +
-    (lk ? `--lk:${pc(lk)};` : '');
+    (lk ? `--lk:${editorColor(lk)};` : '');
   if (it.mode === 'free')
     style += `left:${num(it.x)}px;top:${num(it.y)}px;width:${Math.max(exp ? 360 : 180, num(it.w) || 280)}px;`;
   const rs = byType('ref').filter(r => r.kind !== 'ans'),

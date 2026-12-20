@@ -61,13 +61,12 @@ function presenceSoon(p) {
   if (presT) return;
   presT = requestAnimationFrame(() => {
     presT = 0;
-    room.presence({ x: Math.round(presP.x), y: Math.round(presP.y), b: cur, p: actor() || null }).catch(() => {});
+    room.presence({ x: Math.round(presP.x), y: Math.round(presP.y), b: cur }).catch(() => {});
   });
 }
 
 (async () => {
   if (!boardId) return top.location.replace('/');
-  if (!getProfile()) return top.location.replace('/?next=' + encodeURIComponent(boardId));
   renderTools();
   apply();
   const timer = setTimeout(() => toast('Daten noch nicht erreichbar …', 0, true), 10000);
@@ -77,26 +76,14 @@ function presenceSoon(p) {
     return null;
   });
   db = net && net.db;
-  if (why === 'choose') {
-    clearTimeout(timer);
-    return chooseSeat(boardId);
-  }
   if (!net) {
     clearTimeout(timer);
     toast(why === 'denied' ? 'Kein Zugang zu diesem Board.' : 'Server nicht erreichbar.', 0, true);
     return;
   }
-  try {
-    adopt = sessionStorage.getItem('tw-adopt') === boardId;
-    sessionStorage.removeItem('tw-adopt');
-  } catch (e) {}
   net.onSeat(s => {
     seatInfo = s;
-    if (me !== s.seat) {
-      me = s.seat;
-      net.room.presence({ p: actor() }).catch(() => {});
-      syncProfile();
-    }
+    me = s.seat;
     renderSeat();
     safeRender();
   });
@@ -112,7 +99,6 @@ function presenceSoon(p) {
         };
       }
       peopleLoaded = true;
-      syncProfile();
       safeRender();
     },
     () => {}
@@ -136,18 +122,14 @@ function presenceSoon(p) {
   if (!local) {
     room = net && net.room;
     if (room) {
-      room.presence({ p: actor() || null, b: cur, sel: sel || null }).catch(() => {});
+      publishEditorProfile();
+      room.presence({ b: cur, sel: sel || null }).catch(() => {});
       room.onPeers(
         ch => {
           peers = ch.peers;
-          const o = { a: false, b: false },
-            lk = new Map();
-          peers.forEach(p => {
-            const x = p.presence && ab(p.presence.p);
-            if (ab(x) && !p.sameTab) o[x] = true;
-            if (x && !p.isMe && p.presence.b === cur && typeof p.presence.sel === 'string') lk.set(p.presence.sel, x);
-          });
-          online = o;
+          const lk = new Map(peers.filter(p =>
+            !p.isMe && p.presence?.b === cur && typeof p.presence.sel === 'string'
+          ).map(p => [p.presence.sel, p]));
           const ch2 = JSON.stringify([...lk]) !== JSON.stringify([...locks]);
           locks = lk;
           if (ch2) safeRender();

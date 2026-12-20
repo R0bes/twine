@@ -83,7 +83,7 @@ function renderTranscriptionCard() {
   const savedText = tr.state?.unassignedText ?? tr.state?.transcript ?? '';
   const text = [savedText, ...pending.map(w => w[1].trim())].join(' ').trim().replace(/\s+([,.;:!?…])/g, '$1');
   const partial = c?.partial || '';
-  const speaker = spk && spk !== me ? spk : me;
+  const speaker = author();
   const speakerButton = host.querySelector('.spkb');
   if (speakerButton && speaker) {
     speakerButton.style.setProperty('--pc', pc(speaker));

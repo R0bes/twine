@@ -662,9 +662,8 @@ function renderCursors() {
         typeof p.presence.y === 'number'
     )
     .map(p => {
-      const who = ab(p.presence.p),
-        c = who ? pc(who) : '#888';
-      return `<div class="cur" style="left:${p.presence.x}px;top:${p.presence.y}px;transform:scale(${1 / view.s});--pc:${c}"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="${c}" stroke="#fff" stroke-width="1.5"/></svg>${who ? `<span>${esc(pname(who))}</span>` : ''}</div>`;
+      const c = editorColor(p);
+      return `<div class="cur" style="left:${p.presence.x}px;top:${p.presence.y}px;transform:scale(${1 / view.s});--pc:${c}"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="${c}" stroke="#fff" stroke-width="1.5"/></svg><span>${esc(editorName(p))}</span></div>`;
     })
     .join('');
 }

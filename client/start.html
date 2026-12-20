@@ -561,11 +561,7 @@
       return wrong(id);
     }
     $('#join').classList.add('ok');
-    const enter = () => {
-      // a browser that joins an occupied seat is another device of that person: it takes over their name and colour
-      if (d.device) sessionStorage.setItem('tw-adopt', d.id);
-      openBoard(d.id, '');
-    };
+    const enter = () => openBoard(d.id, '');
     if (!d.pending) return enter();
     waiting = setInterval(async () => {
       const s = await api('GET', 'join?b=' + d.id).catch(() => null);

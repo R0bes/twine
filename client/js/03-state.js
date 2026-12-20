@@ -5,25 +5,9 @@ let db = null,
   local = false;
 let me = '',
   seatInfo = null; // { seat, kind, seats, invites, joined }, pushed by the server
-const actor = () => me;
-const author = () => me;
+const author = () => spk || 'a';
 const DEFAULT_PEOPLE = { a: { n: 'Person A', c: PERSON_COLORS[5] }, b: { n: 'Person B', c: PERSON_COLORS[3] } };
 let people = clone(DEFAULT_PEOPLE);
-const claimed = x => !!(seatInfo && seatInfo.seats[x]);
-// write this browser's name and colour into its seat, unless another device of the same person has newer ones
-let adopt = false;
-function syncProfile() {
-  const p = getProfile();
-  if (!me || !p || !db || !peopleLoaded) return;
-  const s = people[me];
-  if (s.t && (adopt || s.t > p.t)) {
-    adopt = false;
-    if (PERSON_COLORS.includes(s.c)) return setProfile(s.n, s.c, s.t);
-  }
-  if (s.n === p.n && s.c === p.c && s.t === p.t) return;
-  people[me] = { n: p.n, c: p.c, t: p.t };
-  w(db.doc('meta/people').set(people));
-}
 let peopleLoaded = false;
 let boards = [],
   bLoaded = false,
@@ -97,17 +81,12 @@ let pending = false,
   rendering = false,
   drag = null,
   pan = null,
-  peers = [],
-  online = { a: false, b: false };
+  peers = [];
 const vp = $('#vp'),
   world = $('#world');
-// everybody appears in the colour they chose; if both chose the same, the other one is shown in the opposite colour
-const pc = p => {
-  if (!people[p]) return '#888';
-  const own = x => (PERSON_COLORS.includes(people[x].c) ? people[x].c : DEFAULT_PEOPLE[x].c),
-    c = own(p);
-  return me && p !== me && c === own(me) ? PERSON_COLORS[(PERSON_COLORS.indexOf(c) + 3) % 6] : c;
-};
+const pc = p => people[p]?.c || '#888';
+const editorName = peer => String(peer?.presence?.name || 'Ein anderes Gerät').slice(0, 40);
+const editorColor = peer => okColor(peer?.presence?.color) || '#888';
 const pname = p => p ? people[p]?.n || '?' : '';
 const initials = n => {
   const w = String(n).trim().split(/\s+/).filter(Boolean);
