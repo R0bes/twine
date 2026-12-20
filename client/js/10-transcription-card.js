@@ -84,12 +84,13 @@ function renderTranscriptionCard() {
   const text = [savedText, ...pending.map(w => w[1].trim())].join(' ').trim().replace(/\s+([,.;:!?…])/g, '$1');
   const partial = c?.partial || '';
   const speaker = spk && spk !== me ? spk : me;
-  const speakerButton = host.querySelector('.spkb');
-  if (speakerButton && speaker) {
-    speakerButton.style.setProperty('--pc', pc(speaker));
-    speakerButton.setAttribute('aria-label', 'Sprecher:in wechseln, jetzt ' + pname(speaker));
-    speakerButton.dataset.tip = shared ? pname(speaker) + ' spricht' : speaker === me ? 'Ich spreche' : 'Für ' + pname(speaker) + ' mitschreiben';
-  }
+  host.querySelectorAll('.spkb').forEach(button => {
+    const p = button.dataset.v;
+    button.style.setProperty('--pc', pc(p));
+    button.setAttribute('aria-pressed', String(p === speaker));
+    button.setAttribute('aria-label', pname(p));
+    button.dataset.tip = pname(p);
+  });
   const mic = host.querySelector('[data-act="mic"]');
   if (mic) {
     const label = recording ? 'Mikrofonaufnahme vormerken' : 'Live-Transkription starten';
