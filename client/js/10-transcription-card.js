@@ -52,14 +52,13 @@ function renderTranscriptionCard() {
   host.hidden = false;
   now.classList.add('transcribing');
   if (!host.firstElementChild) {
-    host.innerHTML = `<header class="ih r-abschnitt tc-header">
+    host.innerHTML = `<article class="tc-content tc-raw" tabindex="0" aria-label="Eingabe"><header class="ih tc-header">
     <div class="tz tc-heading"><span class="tc-source-icon"></span><b class="ttl tc-title"></b><span class="tc-filename"></span></div>
     <div class="bd tc-controls"><span class="tc-state"></span><button class="mini tc-voices-open" data-tr-action="voices" aria-label="Stimmproben" title="Stimmproben: wer ist wer?" hidden>${ic('bez')}</button><button class="mini tc-swap" data-act="draftSwap" title="Beide Personen in allen offenen Vorschlägen tauschen" hidden>${ic('swap')} Sprecher tauschen</button><button class="mini tc-accept-all" data-act="draftAcceptAll" hidden>${ic('check')} Alle annehmen</button></div>
     </header>
     <div class="tc-notice" role="status" hidden></div>
     <section class="tc-voices" aria-label="Wer ist wer?" hidden></section>
-    <article class="tc-content tc-raw" tabindex="0" aria-label="Eingabe">
-      ${conversationCardHeader({ badge: `<span class="ab" aria-hidden="true">${ic('transcript')}</span>`, title: '<span class="ttl">Eingabe</span>' })}
+
       <div class="tc-progress" role="status" hidden><span class="tc-spinner">${ic('spinner')}</span><span class="tc-progress-text"></span></div>
       <div class="tx tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div>
       <div class="tc-input-controls"><button class="mini tc-recorder-open" data-tr-action="recorder" aria-label="Aufnahmeansicht" title="Aufnahmeansicht" hidden>${ic('i_wichtig')}</button><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
@@ -84,12 +83,13 @@ function renderTranscriptionCard() {
   const text = [savedText, ...pending.map(w => w[1].trim())].join(' ').trim().replace(/\s+([,.;:!?…])/g, '$1');
   const partial = c?.partial || '';
   const speaker = author();
-  const speakerButton = host.querySelector('.spkb');
-  if (speakerButton && speaker) {
-    speakerButton.style.setProperty('--pc', pc(speaker));
-    speakerButton.setAttribute('aria-label', 'Sprecher:in wechseln, jetzt ' + pname(speaker));
-    speakerButton.dataset.tip = pname(speaker) + ' spricht';
-  }
+  host.querySelectorAll('.spkb').forEach(button => {
+    const p = button.dataset.v;
+    button.style.setProperty('--pc', pc(p));
+    button.setAttribute('aria-pressed', String(p === speaker));
+    button.setAttribute('aria-label', pname(p));
+    button.dataset.tip = pname(p);
+  });
   const mic = host.querySelector('[data-act="mic"]');
   if (mic) {
     const label = recording ? 'Mikrofonaufnahme vormerken' : 'Live-Transkription starten';
@@ -101,7 +101,7 @@ function renderTranscriptionCard() {
     icon.dataset.source = source || '';
     icon.innerHTML = source ? ic(isLive ? 'mic' : 'audiofile') : ic('transcript');
   }
-  host.querySelector('.tc-title').textContent = 'Input';
+  host.querySelector('.tc-title').textContent = 'Eingabe';
   host.querySelector('.tc-filename').textContent = c?.fileName || s?.fileName || '';
   const status = host.querySelector('.tc-state');
   status.textContent = !recording && s?.source ? s.error ? 'Unterbrochen' : 'Abgeschlossen' : '';
