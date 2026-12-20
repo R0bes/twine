@@ -466,7 +466,7 @@ function renderFlow() {
       ? `<div class="sech ${w}" data-sech="${w}" data-id="${esc(sid)}" title="${w === 'top' ? 'Anfang' : 'Ende'} des Abschnitts verschieben"><i></i></div>`
       : '';
   const closeSec = (a, b) => {
-    h += (open.transcription ? nowCard : insHTML(a, b, open.id) + handle(open.id, 'bot')) +
+    h += (open.transcription ? '' : insHTML(a, b, open.id) + handle(open.id, 'bot')) +
       '</div>' + (open.transcription && b == null ? '' : insHTML(a, b, null, open.id));
     const o = open;
     open = null;
@@ -532,7 +532,7 @@ function renderFlow() {
   const last = f.length ? num(f[f.length - 1].ord) : null;
   if (open) closeSec(last, null);
   else h += insHTML(last, null);
-  if (!f.some(it => it.transcription)) h += nowCard;
+  h += nowCard;
   morph($('#flow'), h);
   syncTranscriptionCard();
   if (followInput) {
@@ -580,16 +580,10 @@ function reconcile(target, fresh) {
 function morph(el, html) {
   const t = document.createElement('template');
   t.innerHTML = html;
-  // Move the existing recorder into its section when the board first receives it.
-  // This keeps the capture UI and its scroll position during the board update.
-  if (el.id === 'flow' && tr?.board === cur) {
+  // The composer stays at the end of the timeline, outside recording sections.
+  if (el.id === 'flow') {
     const currentNow = el.querySelector('#now-card');
-    const nextSection = t.content.querySelector('.secw > #now-card')?.parentElement;
-    if (currentNow?.parentElement === el && nextSection) {
-      const shell = nextSection.cloneNode(false);
-      el.insertBefore(shell, currentNow);
-      shell.append(currentNow);
-    }
+    if (currentNow && currentNow.parentElement !== el) el.append(currentNow);
   }
   reconcile(el, t.content);
 }
