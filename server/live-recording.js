@@ -60,7 +60,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
     access(store, method, body, actor) {
       if (method === 'GET') {
         ensureTranscriptionSection(state, store, boardId);
-        return transcriptionView(state, { busy: !!processing, recording: true });
+        return transcriptionView(state, { busy: !!processing, recording: true, store });
       }
       if (state?.detected && state.source === 'microphone' && body.action === 'swap-voices') {
         swapVoices(file);

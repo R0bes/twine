@@ -24,7 +24,7 @@ function transcription(file, store, boardId, method, body, reconstruct = (input,
     ensureTranscriptionSection(state, store, boardId);
     // After a crash, or from a version that kept proposals outside of the board.
     if (publishProposals(state, store, boardId)) save(state);
-    return response();
+    return transcriptionView(state, { busy: active.has(file), store });
   }
   // Both people were mixed up. The cards are corrected on the board; the next recording must know the voices right.
   if (body.action === 'swap-voices') {

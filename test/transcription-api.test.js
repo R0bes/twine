@@ -24,7 +24,7 @@ test('F11 busy is true during inference and false in completed response', async 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twine-api-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'board.buddy.json');
-  const store = { get: () => ({}) };
+  const store = { get: () => ({}), query: () => [] };
   const call = (method, body, reconstruct) => transcription(file, store, 'board', method, body, reconstruct);
   const initial = call('POST', { action: 'import', data: {
     words: [{ word: 'Hello', start: 0, end: 1, probability: 1 }]
@@ -55,7 +55,7 @@ test('manual batches use local experiment settings and retain metrics for earlie
     fs.rmSync(dir, { recursive: true, force: true });
   });
   const file = path.join(dir, 'board.buddy.json');
-  const store = { get: () => ({}) };
+  const store = { get: () => ({}), query: () => [] };
   const words = Array.from({ length: 3 }, (_, i) => ({ word: 'Word', start: i, end: i + 0.5 }));
   const imported = transcription(file, store, 'board', 'POST', { action: 'import', data: { words } });
   const processBatch = async (revision, model) => {

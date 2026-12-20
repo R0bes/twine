@@ -423,13 +423,15 @@ test('browser', { skip }, async t => {
       return result.state.cards[0].promoted;
     }, id);
     const selector = `[data-act="sourceAudio"][data-id="${promoted}"]`;
-    await miraB.waitForSelector(selector);
+    await miraB.waitForFunction(s => document.querySelector(s + ' .src-time')?.textContent === '0:04', { timeout: 10000 }, selector);
     // The test before this one changes the canvas position; bring the card into view.
     await miraB.evaluate(() => { view = { x: 70, y: 30, s: 1 }; apply(); });
     await miraB.click(selector);
     await miraB.waitForFunction(id => sourcePlayback?.cardId === id &&
       !sourcePlayback.audio.paused && sourcePlayback.audio.currentTime > 0, {}, promoted);
     assert.equal(await miraB.$eval(selector, e => e.getAttribute('aria-pressed')), 'true');
+    await miraB.waitForFunction(s => Number(document.querySelector(s).style.getPropertyValue('--played')) > 0.2 &&
+      document.querySelector(s + ' .src-time').textContent !== '0:04', {}, selector);
     await miraB.click(selector);
     await miraB.waitForFunction(() => sourcePlayback === null);
     assert.equal(await miraB.$eval(selector, e => e.getAttribute('aria-pressed')), 'false');

@@ -178,3 +178,12 @@ test('proposals of older recordings move to the board, accepted ones stay as the
   publishProposals(state, s, 'b1');
   assert.deepEqual(draftsOf(state, s).map(card => [card.text, card.live]), [['Zwei.', undefined]]);
 });
+
+test('durations follow the current word range of each card', () => {
+  const s = store();
+  const state = { id: 'rec', mode: 'raw', revision: 1, cards: [], words: [[0, 'One', 1, 1.4], [1, 'two', 2, 3.5], [2, 'three', 9, 10]] };
+  const card = (id, recordingId, wordStart, wordEnd) => ['items/' + id, { type: 'card', source: { recordingId, wordStart, wordEnd } }];
+  s.batch([card('x', 'rec', 0, 1), card('y', 'rec', 2, 2), card('z', 'older', 0, 0), ['items/typed', { type: 'card' }]]);
+  assert.deepEqual(transcriptionView(state, { store: s }).durations, { '0-1': 2.5, '2-2': 1 });
+  assert.equal(transcriptionView(state).durations, undefined);
+});

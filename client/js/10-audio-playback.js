@@ -1,10 +1,35 @@
 /* One original-audio player per board view; no audio is written into cards. */
 let sourcePlayback = null;
 
+const playTime = seconds => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+// seconds of speech behind a card; unknown until the server has seen its current word range
+const speechSeconds = ({ source } = {}) => source && source.recordingId === tr?.state?.id
+  ? tr.durations[source.wordStart + '-' + source.wordEnd] : undefined;
+function playProgress() {
+  const { currentTime, duration } = sourcePlayback.audio;
+  return duration > 0 && Number.isFinite(duration) ? Math.min(1, currentTime / duration) : 0;
+}
+// at rest the length of the speech, while playing the time that has passed
+function playLabel(id) {
+  const seconds = speechSeconds(items.get(id));
+  if (seconds === undefined) return '';
+  return playTime(sourcePlayback?.cardId === id ? Math.round(seconds) * playProgress() : Math.round(seconds));
+}
+
 function sourceAudioButton(id) {
-  const playing = sourcePlayback?.cardId === id;
-  const label = playing ? 'Wiedergabe stoppen' : 'Originalaudio abspielen';
-  return `<button class="mini" data-act="sourceAudio" data-id="${esc(id)}" aria-pressed="${playing}" aria-label="${label}" title="${label}">${ic(playing ? 'stopq' : 'play')}</button>`;
+  const playing = sourcePlayback?.cardId === id, time = playLabel(id);
+  const label = (playing ? 'Wiedergabe stoppen' : 'Originalaudio abspielen') +
+    (!playing && time ? `, Dauer ${time}` : '');
+  return `<button class="mini src-audio" data-act="sourceAudio" data-id="${esc(id)}" aria-pressed="${playing}" aria-label="${label}" title="${label}"` +
+    `${playing ? ` style="--played:${playProgress()}"` : ''}>${ic(playing ? 'stopq' : 'play')}${time ? `<span class="src-time">${time}</span>` : ''}</button>`;
+}
+
+function paintPlayback() {
+  const button = sourcePlayback && $(`#flow .src-audio[data-id="${CSS.escape(sourcePlayback.cardId)}"]`);
+  if (!button) return;
+  button.style.setProperty('--played', playProgress());
+  const time = button.querySelector('.src-time');
+  if (time) time.textContent = playLabel(sourcePlayback.cardId);
 }
 
 function stopSourceAudio() {
@@ -29,6 +54,7 @@ function toggleSourceAudio(cardId) {
     stopSourceAudio();
     if (error) toast('Originalaudio nicht verfügbar.', 4000, true);
   };
+  audio.addEventListener('timeupdate', () => { if (sourcePlayback === playback) paintPlayback(); });
   audio.addEventListener('ended', () => finish(false));
   audio.addEventListener('error', () => finish(true));
   audio.src = '/api/boards/' + encodeURIComponent(cur) + '/audio/' + encodeURIComponent(cardId);

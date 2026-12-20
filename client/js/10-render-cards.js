@@ -313,6 +313,8 @@ function cardHTML(it) {
     bcls = s1 === 'ok' ? '' : s1 === 'rej' ? ' rej' : ' dash';
     btip += s1 === 'ok' ? ' · gilt' : s1 === 'rej' ? ' · abgelehnt' : ' · vorgeschlagen';
   }
+  if (it.draft) btip += ' · automatisch erkannter Vorschlag';
+  else if (it.source?.recordingId) btip += ' · aus einer Aufnahme';
   if (it.wb && ab(it.wb) !== ab(it.by)) btip += ` · erfasst von ${pname(ab(it.wb))}`;
   const badge = (x = '') => `<span class="ab${bcls}" style="--rk:${AK[kd]}"${x}>${icN(bic)}</span>`;
   let icon = '';

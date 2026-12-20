@@ -12,7 +12,7 @@ function syncTranscriptionCard() {
     if (trPoll) clearInterval(trPoll);
     const v = tr = { board: cur, state: null, capture: null, loaded: false, fetching: false,
       notice: '', last: null, queue: [],
-      voices: null, voiceSetup: false, sampling: null };
+      voices: null, voiceSetup: false, sampling: null, durations: {} };
     void refreshTranscription(v);
     trPoll = setInterval(() => {
       if (tr === v && cur === v.board) void refreshTranscription(v);
@@ -25,11 +25,15 @@ async function refreshTranscription(v) {
   if (!v || v.fetching || tr !== v || cur !== v.board) return;
   v.fetching = true;
   try {
-    const { state, voices } = await api('GET', trPath(v));
+    const { state, voices, durations = {} } = await api('GET', trPath(v));
     if (tr !== v || cur !== v.board) return;
     if (!v.sampling) v.voices = voices;
     if (!v.state || !state || state.id !== v.state.id || state.revision >= v.state.revision) v.state = state;
     v.loaded = true;
+    if (JSON.stringify(durations) !== JSON.stringify(v.durations)) {
+      v.durations = durations;
+      safeRender();
+    }
     if (state && v.capture)
       v.capture.pending = v.capture.pending.filter(word => word[0] >= v.state.total);
     if (state && v.last && state.total >= v.last.total) v.last = null;

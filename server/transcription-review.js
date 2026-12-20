@@ -94,12 +94,25 @@ function reviewContributions(state, store, boardId, body) {
   return { status: 200 };
 }
 
-function transcriptionView(state, { busy = false, recording = false } = {}) {
+// How long the speech behind each card is, by its word range: cards are divided and joined on the board.
+function cardDurations(state, store) {
+  const out = {};
+  for (const { data: { source } } of store.query('items')) {
+    if (source?.recordingId !== state.id) continue;
+    const words = state.words.slice(source.wordStart, source.wordEnd + 1);
+    if (!words.length) continue;
+    const seconds = words.reduce((end, w) => Math.max(end, w[3]), 0) - words[0][2];
+    if (Number.isFinite(seconds)) out[source.wordStart + '-' + source.wordEnd] = Math.max(0, Math.round(seconds * 10) / 10);
+  }
+  return out;
+}
+
+function transcriptionView(state, { busy = false, recording = false, store = null } = {}) {
   if (!state) return { status: 200, state: null };
   const covered = state.cards.length ? state.cards.at(-1).wordEnd + 1 : 0;
   const statements = state.mode === 'raw' ? rawStatements(state) : null;
   const transcriptText = words => words.map(w => w[1].trim()).join(' ').replace(/\s+([,.;:!?…])/g, '$1');
-  return { status: 200, state: {
+  return { status: 200, ...(store ? { durations: cardDurations(state, store) } : {}), state: {
     id: state.id, cards: state.cards.map(c => c.promoted ? c : { ...c,
       sourceWords: state.words.slice(c.wordStart, c.wordEnd + 1).map(w => w[1]) }),
     total: state.words.length, covered, raw: state.words.slice(covered, covered + 45).map(w => w[1]).join(' '),
