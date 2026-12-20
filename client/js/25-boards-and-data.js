@@ -1,5 +1,6 @@
 /* ================= boards & data ================= */
 const boardId = new URLSearchParams(location.search).get('b');
+let targetCard = new URLSearchParams(location.search).get('card');
 function pickBoard() {
   const id = boardId;
   if (id !== cur) {
@@ -40,7 +41,13 @@ function pickBoard() {
             });
             applySnapshot(m);
             if (sourcePlayback && !items.has(sourcePlayback.cardId)) stopSourceAudio();
-            safeRender();
+            if (targetCard && items.has(targetCard)) {
+              const id = targetCard;
+              targetCard = null;
+              sel = id;
+              render();
+              requestAnimationFrame(() => { if (cur === boardId && sel === id) center(id); });
+            } else safeRender();
           },
           e =>
             toast(
