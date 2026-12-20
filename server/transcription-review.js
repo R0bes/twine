@@ -97,13 +97,15 @@ function reviewContributions(state, store, boardId, body) {
 function transcriptionView(state, { busy = false, recording = false } = {}) {
   if (!state) return { status: 200, state: null };
   const covered = state.cards.length ? state.cards.at(-1).wordEnd + 1 : 0;
+  const statements = state.mode === 'raw' ? rawStatements(state) : null;
+  const transcriptText = words => words.map(w => w[1].trim()).join(' ').replace(/\s+([,.;:!?…])/g, '$1');
   return { status: 200, state: {
     id: state.id, cards: state.cards.map(c => c.promoted ? c : { ...c,
       sourceWords: state.words.slice(c.wordStart, c.wordEnd + 1).map(w => w[1]) }),
     total: state.words.length, covered, raw: state.words.slice(covered, covered + 45).map(w => w[1]).join(' '),
-    transcript: state.words.map(w => w[1].trim()).join(' ').replace(/\s+([,.;:!?…])/g, '$1'),
+    transcript: transcriptText(state.words),
     mode: state.mode, source: state.source, fileName: state.fileName,
-    ...(state.mode === 'raw' ? { statements: rawStatements(state) } : {}),
+    ...(statements ? { statements, unassignedText: transcriptText(state.words.slice(statements.at(-1)?.end ?? 0)) } : {}),
     error: state.error, busy, recording, revision: state.revision, metrics: state.metrics,
     experiment: state.experiment
   } };

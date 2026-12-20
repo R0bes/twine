@@ -17,7 +17,7 @@ Port und andere Einstellungen kommen aus einer lokalen `.env` (Vorlage: [`.env.e
 
 Für die Transcription Card braucht der Twine-Server `AUDIOPSY_API_TOKEN`. Setze es in der lokalen `.env` im selben Checkout und starte Twine neu. Der Server liest die Datei bei `make start`, `npm start` und direktem Node-Start. Gesetzte Prozessvariablen haben Vorrang. `AUDIOPSY_URL` verwendet standardmäßig `http://127.0.0.1:9500`.
 
-Das Mikrofon transkribiert live. Audiodateien gehen in etwa einminütigen Abschnitten an Audiopsys Datei-Endpunkt, möglichst mit Schnitten in leisen Stellen. Die Rohtextkarte wächst mit jedem Abschnitt. Darunter erscheinen Kartenvorschläge anhand von Wortmenge, Satzenden und Sprechpausen. Mit `AUDIOPSY_MODEL` kann Twine ein bestimmtes Modell anfragen. Ohne diese Einstellung verwendet Audiopsy sein aktives Modell.
+Das Mikrofon transkribiert live. Audiodateien gehen in etwa einminütigen Abschnitten an Audiopsys Datei-Endpunkt, möglichst mit Schnitten in leisen Stellen. Kartenvorschläge erscheinen in Gesprächsreihenfolge anhand von Wortmenge, Satzenden und Sprechpausen. Die Rohtextkarte darunter zeigt den noch offenen Text, der beim nächsten Abschnitt weiterwächst. Mit `AUDIOPSY_MODEL` kann Twine ein bestimmtes Modell anfragen. Ohne diese Einstellung verwendet Audiopsy sein aktives Modell.
 
 Beim ersten Besuch wählt man Namen und Farbe, danach legt man ein Board an. Die zweite Person (oder ein weiteres eigenes Gerät) kommt über eine **Einladung aus Icons** dazu: oben rechts einladen, auf der Startseite „Beitreten“ und die Icons antippen. Zugang hängt am Browser, die Adresse enthält kein Geheimnis. Mit `TWINE_ADMIN` schaltet das Schloss auf der Startseite dauerhafte Boards frei.
 

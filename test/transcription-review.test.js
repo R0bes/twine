@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { promoteContribution } = require('../server/transcription-review');
+const { promoteContribution, transcriptionView } = require('../server/transcription-review');
 const { rawStatements, changeRawStatements } = require('../server/transcription-section');
 
 function store() {
@@ -53,4 +53,24 @@ test('raw proposals use sentence endings, pauses and a maximum length while keep
   assert.equal(changeRawStatements(state, { action: 'merge-raw', cut: 12, revision: 1 }).status, 200);
   assert.deepEqual(ranges(state), [[0, 20], [20, 75], [75, 77]]);
   assert.equal(state.words, words);
+});
+
+test('only the open words appear as raw text across incoming batches', () => {
+  const words = Array.from({ length: 14 }, (_, i) =>
+    [i, i === 11 ? 'Satzende.' : 'Wort' + i, i * 0.3, i * 0.3 + 0.1]);
+  const state = { words: words.slice(0, 12), cards: [], mode: 'raw', recording: true };
+  let view = transcriptionView(state).state;
+  assert.deepEqual(view.statements, []);
+  assert.match(view.unassignedText, /Satzende\.$/);
+
+  state.words.push(...words.slice(12));
+  view = transcriptionView(state).state;
+  assert.deepEqual(view.statements.map(s => s.end), [12]);
+  assert.equal(view.unassignedText, 'Wort12 Wort13');
+  assert.match(view.transcript, /Satzende\. Wort12 Wort13$/);
+
+  state.recording = false;
+  view = transcriptionView(state).state;
+  assert.deepEqual(view.statements.map(s => s.end), [12, 14]);
+  assert.equal(view.unassignedText, '');
 });

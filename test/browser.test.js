@@ -444,21 +444,25 @@ test('browser', { skip }, async t => {
   async function assertRawFinished(page, frame, streamIndex, source) {
     await frame.waitForFunction(() => !tr.capture && tr.state?.transcript === 'First Second' && !tr.state.recording,
       { timeout: 20000 });
-    assert.equal(await frame.$eval('#now-card .tc-final', e => e.textContent), 'First Second');
+    assert.equal(await frame.$eval('#now-card .tc-final', e => e.textContent), '');
+    assert.equal(await frame.$eval('.tc-raw', e => e.hidden), true);
+    assert.equal(await frame.$eval('.tc-proposal-text', e => e.textContent), 'First Second');
+    assert.ok(await frame.$eval('.tc-proposals', el =>
+      el.compareDocumentPosition(document.querySelector('.tc-raw')) & Node.DOCUMENT_POSITION_FOLLOWING));
     assert.equal(await frame.$eval('#now-card .tc-partial', e => e.textContent), '');
     assert.equal(await frame.$eval('#now-card', e => e.sameElement), true, 'the Now Card itself remains in place');
     assert.ok(await frame.$('#now-card.transcribing article[aria-label="Rohtranskript"]'));
     assert.ok(await frame.$('.tc-content > .ih .ab svg'));
     assert.ok(await frame.$('.tc-content > .ih button[aria-label="Karte teilen"] svg'));
-    assert.ok(await frame.$eval('.tc-content', card => {
-      const text = card.querySelector('.tc-final');
+    assert.ok(await frame.$eval('.tc-content[data-tr-start]', card => {
+      const text = card.querySelector('.tc-proposal-text');
       const original = text.textContent;
       text.textContent = Array(60).fill('Langes Rohtranskript').join('\n');
       const growsWithText = card.clientHeight > 360 && card.scrollHeight === card.clientHeight &&
         getComputedStyle(card.querySelector('.tc-text')).overflowY === 'visible';
       text.textContent = original;
       return growsWithText;
-    }), 'long transcripts grow in the board instead of scrolling inside the card');
+    }), 'long statements grow in the board instead of scrolling inside the card');
     await frame.waitForFunction(() => items.get(tr.state.id)?.role === 'abschnitt' &&
       document.querySelector('#now-card').closest('.secw')?.dataset.sec === tr.state.id);
     assert.equal(await frame.$eval('#rail .tl.n', e => e.textContent), 'Jetzt');
@@ -499,7 +503,7 @@ test('browser', { skip }, async t => {
     await frame.click('[data-tr-action="apply-split"]');
     await frame.waitForFunction(() => document.querySelectorAll('.tc-content[data-tr-start]').length === 2);
     assert.deepEqual(await frame.$$eval('.tc-proposal-text', els => els.map(e => e.textContent)), ['First', 'Second']);
-    assert.equal(await frame.$eval('.tc-raw .tc-final', e => e.textContent), 'First Second');
+    assert.equal(await frame.$eval('.tc-raw .tc-final', e => e.textContent), '');
     assert.ok(await frame.$('.tc-content > .ih button[aria-label="Mit nächster Karte zusammenführen"] svg'));
     // Reload from persisted raw data, not the capture object's transient text.
     // Twine's parent shell owns the board iframe. Reload the actual user-facing page.
@@ -514,6 +518,7 @@ test('browser', { skip }, async t => {
     }
     await reopened.waitForFunction(() => document.querySelectorAll('.tc-content[data-tr-start]').length === 2);
     assert.deepEqual(await reopened.$$eval('.tc-proposal-text', els => els.map(e => e.textContent)), ['First', 'Second']);
+    assert.equal(await reopened.$eval('.tc-raw', e => e.hidden), true);
     await reopened.click('[data-tr-action="merge"]');
     await reopened.waitForFunction(() => document.querySelectorAll('.tc-proposal-text').length === 1 &&
       document.querySelector('.tc-proposal-text')?.textContent === 'First Second');
@@ -535,7 +540,7 @@ test('browser', { skip }, async t => {
     const index = streams.length;
     page.once('dialog', dialog => dialog.accept());
     await frame.click('#now-card [data-act="mic"]');
-    await frame.waitForFunction(() => tr.capture?.text === 'First', { timeout: 20000 });
+    await frame.waitForFunction(() => document.querySelector('.tc-raw .tc-final')?.textContent === 'First', { timeout: 20000 });
     assert.equal(await frame.$eval('#now-card .tc-title', e => e.textContent), 'Live-Transkription');
     await frame.click('#now-card [data-tr-action="stop"]');
     await assertRawFinished(page, frame, index, 'microphone');

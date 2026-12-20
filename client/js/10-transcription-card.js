@@ -3,7 +3,6 @@
 let tr = null;
 let trPoll = null;
 const trPath = v => 'boards/' + encodeURIComponent(v.board) + '/transcription';
-const trText = words => words.map(w => w[1].trim()).join(' ').replace(/\s+([,.;:!?…])/g, '$1');
 
 function syncTranscriptionCard() {
   if (!cur || !me) return;
@@ -27,7 +26,9 @@ async function refreshTranscription(v) {
     if (tr !== v || cur !== v.board) return;
     if (!v.state || !state || state.id !== v.state.id || state.revision >= v.state.revision) v.state = state;
     v.loaded = true;
-    if (state) v.last = null;
+    if (state && v.capture)
+      v.capture.pending = v.capture.pending.filter(word => word[0] >= v.state.total);
+    if (state && v.last && state.total >= v.last.total) v.last = null;
     paintTranscription();
   } catch (e) {
     if (tr === v && !v.loaded) toast('Transkription konnte nicht geladen werden.', 3000, true);
@@ -57,22 +58,23 @@ function renderTranscriptionCard() {
     <div class="tz tc-heading"><span class="tc-source-icon"></span><b class="ttl tc-title"></b><span class="tc-filename"></span></div>
     <div class="bd tc-controls"><span class="tc-state"></span><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
     </header>
-    <article class="tc-content tc-raw" tabindex="0" aria-label="Rohtranskript">
-      ${transcriptCardHeader('Rohtranskript')}
-      <div class="tx tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div>
-    </article>
+    <div class="tc-notice" role="status" hidden></div>
     <section class="tc-proposals" aria-label="Kartenvorschläge" hidden>
       <h3>Kartenvorschläge</h3><div class="tc-statements"></div>
     </section>
-    <div class="tc-notice" role="status" hidden></div>`;
+    <article class="tc-content tc-raw" tabindex="0" aria-label="Rohtranskript">
+      ${transcriptCardHeader('Rohtranskript')}
+      <div class="tx tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div>
+    </article>`;
   const source = c?.source || s?.source;
   const isLive = source === 'microphone';
   const recording = !!c || !!s?.recording || !!tr.state?.recording;
   const statements = host.querySelector('.tc-statements');
   const proposalState = tr.state;
   const drafts = proposalState?.statements || [];
-  const savedText = s?.transcript || '';
-  const text = c && c.count >= (s?.total || 0) ? c.text : savedText;
+  const pending = (c?.pending || tr.last?.pending || []).filter(w => w[0] >= (proposalState?.total ?? 0));
+  const savedText = proposalState?.unassignedText ?? proposalState?.transcript ?? '';
+  const text = [savedText, ...pending.map(w => w[1].trim())].join(' ').trim().replace(/\s+([,.;:!?…])/g, '$1');
   const partial = c?.partial || '';
   const title = isLive && recording ? 'Live-Transkription' : 'Transkription';
   const icon = host.querySelector('.tc-source-icon');
@@ -110,7 +112,11 @@ function renderTranscriptionCard() {
         </article>`;
     }).join('');
   }
-  const finalEl = host.querySelector('.tc-final'), partialEl = host.querySelector('.tc-partial');
+  const raw = host.querySelector('.tc-raw');
+  const showRaw = recording || !!text || !!partial;
+  const rawVisibilityChanged = raw.hidden === showRaw;
+  raw.hidden = !showRaw;
+  const finalEl = raw.querySelector('.tc-final'), partialEl = raw.querySelector('.tc-partial');
   const finalText = text || (!partial && recording ? 'Warte auf transkribierten Text …' : '');
   const partialText = partial ? (text ? ' ' : '') + partial : '';
   if (finalEl.textContent !== finalText || partialEl.textContent !== partialText) {
@@ -129,7 +135,7 @@ function renderTranscriptionCard() {
   const noticeChanged = notice.textContent !== noticeText;
   notice.textContent = noticeText;
   notice.hidden = !notice.textContent;
-  return changed || textChanged || statusChanged || noticeChanged;
+  return changed || textChanged || statusChanged || noticeChanged || rawVisibilityChanged;
 }
 
 function paintTranscription() {
@@ -274,7 +280,7 @@ async function startRawTranscription(file = null) {
   const v = tr;
   const capture = { source: file ? 'file' : 'microphone', fileName: file?.name,
     status: file ? 'Audiodatei wird vorbereitet …' : 'Mikrofon wird vorbereitet …',
-    partial: '', text: '', count: 0, stopping: false };
+    partial: '', pending: [], count: 0, stopping: false };
   v.capture = capture;
   v.notice = '';
   // Preserve the text typed into the composer, but replace its visible controls in place.
@@ -298,7 +304,7 @@ async function startRawTranscription(file = null) {
     await releaseAudio();
     socket?.close();
     if (ready) v.last = { mode: 'raw', source: capture.source, fileName: capture.fileName,
-      transcript: capture.text, total: capture.count, error: failed ? message : null };
+      pending: capture.pending, total: capture.count, error: failed ? message : null };
     v.capture = null;
     v.notice = message;
     if (failed && !ready && !v.state) toast(message, 6000, true);
@@ -428,12 +434,13 @@ async function startRawTranscription(file = null) {
         if (tr === v) void refreshTranscription(v);
       } else if (event.type === 'segment' && file && !stopped) {
         clearTimeout(timer);
+        void refreshTranscription(v);
         void uploadFileSegment().catch(error => fail(error.message));
       } else if (event.type === 'partial') {
         capture.partial = event.text; update();
       } else if (event.type === 'final') {
         const words = event.words.filter(w => w[0] >= capture.count);
-        capture.text = (capture.text + ' ' + trText(words)).trim().replace(/\s+([,.;:!?…])/g, '$1');
+        capture.pending.push(...words.filter(w => w[0] >= (v.state?.total ?? 0)));
         capture.count += words.length;
         capture.partial = '';
         update();
