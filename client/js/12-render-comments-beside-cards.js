@@ -53,7 +53,7 @@ function renderComments() {
           : `<span class="ctx">${esc(c.text)}</span>`;
       let acts = '';
       if (isSel && me) {
-        if (!mine && !shared)
+        if (!mine)
           acts += `<button data-act="cack" data-id="${esc(c.id)}" class="${isObj(c.ack) && c.ack[me] ? 'on' : ''}" data-tip="Gesehen">${ic('check')}</button>`;
         acts += `<button data-act="creply" data-id="${esc(c.id)}" data-tip="Antworten">${ic('msg')}</button>`;
         if (typeof c.px === 'number')

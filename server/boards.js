@@ -238,9 +238,6 @@ class Boards {
     const s = this.live.get(id);
     if (seat === 'b' && !this.adminOf(id, token)) {
       delete a.members[sha(token)];
-      // whoever takes the seat next has to allow the shared mode again
-      if (!Object.values(a.members).includes('b')) delete a.shared;
-      else if (a.shared) a.shared.on = a.shared.on.filter(d => d !== sha(token));
       this.save(id);
       if (s) for (const c of s.hub.clients) if (c.token === token) c.ws.close(4001);
       this.notify(id);
@@ -385,25 +382,6 @@ class Boards {
     return { status: 200 };
   }
 
-  /* Shared mode: both people allow it once per board, then each device can be switched to it and back.
-     A device in shared mode stands for neither person. Both may sit at the same device, so either name can be
-     confirmed there; that gives nobody a right they did not have, because agreeing stays impossible in this mode. */
-  shared(id, token, { allow, revoke, on } = {}) {
-    if (!this.seat(id, token)) return fail(404, 'not_found');
-    const a = this.access.get(id),
-      s = a.shared || { ok: {}, on: [] },
-      device = sha(token);
-    if (revoke === true) delete a.shared;
-    else if (allow === 'a' || allow === 'b') a.shared = { ...s, ok: { ...s.ok, [allow]: true } };
-    else if (typeof on === 'boolean') {
-      if (on && !(s.ok.a && s.ok.b)) return fail(409, 'not_allowed_by_both');
-      a.shared = { ...s, on: [...s.on.filter(d => d !== device), ...(on ? [device] : [])] };
-    } else return fail(400, 'bad_request');
-    this.save(id);
-    this.notify(id);
-    return { status: 200 };
-  }
-
   // tell every connected browser of a board what its seat currently looks like
   notify(id, only) {
     const s = this.live.get(id);
@@ -417,10 +395,6 @@ class Boards {
         seat,
         kind: a.kind,
         seats: { a: taken.includes('a'), b: taken.includes('b') },
-        shared: {
-          ok: { a: !!a.shared?.ok.a, b: !!a.shared?.ok.b },
-          on: !!a.shared?.on.includes(sha(c.token))
-        },
         invites: this.invites(id)
           .filter(i => i.by === seat)
           .map(({ guest, ...i }) => ({ ...i, guest: guest ? { name: guest.name, c: guest.c } : null })),

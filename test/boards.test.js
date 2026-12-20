@@ -78,30 +78,10 @@ test('boards, seats and invites over http and websocket', async t => {
   assert.equal((await guest.socket(id)).seat, 'b');
   assert.equal((await guest.api('POST', `boards/${id}/invites`, { seat: 'a' })).http, 403);
 
-  // shared mode: both allow it once, then every device is switched on its own
-  const shared = (who, body) => who.api('POST', `boards/${id}/shared`, body);
-  assert.deepEqual((await owner.socket(id)).shared, { ok: { a: false, b: false }, on: false });
-  assert.equal((await shared(browser(), { allow: 'a' })).http, 404);
-  assert.equal((await shared(owner, { allow: 'c' })).http, 400);
-  assert.equal((await shared(owner, { allow: 'a' })).http, 200);
-  assert.equal((await shared(owner, { on: true })).http, 409);
-  assert.equal((await shared(guest, { allow: 'b' })).http, 200);
-  assert.equal((await shared(owner, { on: true })).http, 200);
-  assert.deepEqual((await owner.socket(id)).shared, { ok: { a: true, b: true }, on: true });
-  assert.equal((await guest.socket(id)).shared.on, false);
-  await shared(owner, { on: false });
-  assert.deepEqual((await owner.socket(id)).shared, { ok: { a: true, b: true }, on: false });
-  await shared(owner, { on: true });
-  assert.equal((await shared(guest, { revoke: true })).http, 200);
-  assert.deepEqual((await owner.socket(id)).shared, { ok: { a: false, b: false }, on: false });
-  await shared(owner, { allow: 'a' });
-  await shared(guest, { allow: 'b' });
-
   // the second person leaving does not delete the board
   assert.equal((await guest.api('DELETE', 'boards/' + id)).http, 200);
   assert.equal((await guest.socket(id)).code, 4001);
   assert.equal((await owner.socket(id)).seat, 'a');
-  assert.equal((await owner.socket(id)).shared.ok.a, false, 'a new second person has to allow the shared mode again');
 
   // admin: unlocking creates nothing, then lists and creates permanent boards
   await admin.api('GET', 'me');

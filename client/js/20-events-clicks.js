@@ -15,7 +15,7 @@ document.addEventListener(
       if (S && !S.isCollapsed && !e.target.closest('.ce,.tx,input,textarea,#selbar,[contenteditable]'))
         S.removeAllRanges();
     }
-    if (!e.target.closest('#pop,[data-act="shared"],[data-act="focusm"],[data-act="refm"],[data-act="buddy"]')) $('#pop').hidden = true;
+    if (!e.target.closest('#pop,[data-act="focusm"],[data-act="refm"],[data-act="buddy"]')) $('#pop').hidden = true;
   },
   true
 );
@@ -38,7 +38,6 @@ document.addEventListener('click', e => {
     it = sel ? items.get(sel) : null;
   if (confirmDel && a !== 'del') confirmDel = null;
   if (a.startsWith('draft')) return draftAction(a, b.dataset);
-  if (a.startsWith('shared')) return sharedAction(a, b.dataset);
   switch (a) {
     case 'sourceAudio':
       toggleSourceAudio(b.dataset.id);
@@ -453,7 +452,7 @@ document.addEventListener('click', e => {
       break;
     case 'cack': {
       const c = items.get(b.dataset.id);
-      if (c && me && !notPersonal()) {
+      if (c && me) {
         patch(b.dataset.id, { ack: { [me]: isObj(c.ack) && c.ack[me] ? 0 : Date.now() } });
         render();
       }

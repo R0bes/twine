@@ -88,7 +88,7 @@ function renderTranscriptionCard() {
   if (speakerButton && speaker) {
     speakerButton.style.setProperty('--pc', pc(speaker));
     speakerButton.setAttribute('aria-label', 'Sprecher:in wechseln, jetzt ' + pname(speaker));
-    speakerButton.dataset.tip = shared ? pname(speaker) + ' spricht' : speaker === me ? 'Ich spreche' : 'Für ' + pname(speaker) + ' mitschreiben';
+    speakerButton.dataset.tip = pname(speaker) + ' spricht';
   }
   const mic = host.querySelector('[data-act="mic"]');
   if (mic) {

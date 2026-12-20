@@ -7,8 +7,6 @@ function renderTools() {
     `<button data-act="refm" class="${refFiltered() ? 'on' : ''}" data-tip="Referenzlinien (L)" aria-label="Referenzlinien">${ic(anyRef() ? 'eye' : 'eyeoff')}</button>` +
     `<button data-act="focusm" class="${focusF.size ? 'on' : ''}" data-tip="${focusF.size ? 'Fokus: ' + esc([...focusF].map(k => FILTERS()[k]).join(' · ')) : 'Fokusfilter'}" aria-label="Fokusfilter">${ic('filter')}${focusF.size ? `<span class="badge">${focusF.size}</span>` : ''}</button>` +
     `<button data-act="buddy" data-tip="Twine Buddy" aria-label="Twine Buddy">${ic('bot')}</button>`;
-  $('#ctl3').innerHTML =
-    (me ? `<button data-act="shared" class="${shared ? 'on' : ''}" data-tip="${shared ? 'Gemeinsames Gerät' : 'Gemeinsam benutzen'}" aria-label="Gemeinsam benutzen" aria-pressed="${shared}">${ic('both')}${sharedWaiting() ? '<span class="badge">1</span>' : ''}</button>` : '');
   vp.className = linkFrom || tool === 'ref' ? 'mk' : 'pan';
   vp.classList.toggle('redit', !!(me && sel && refEdit === sel));
   applyPanMode();

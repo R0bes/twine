@@ -101,7 +101,6 @@ async function api(req, res, url, body) {
   else if (what === 'boards' && id && !sub && m === 'DELETE') out = boards.remove(id, token);
   else if (what === 'boards' && sub === 'seat' && m === 'POST') out = boards.claim(id, token, body.seat);
   else if (what === 'boards' && sub === 'seat' && m === 'GET') out = boards.names(id, token);
-  else if (what === 'boards' && sub === 'shared' && m === 'POST') out = boards.shared(id, token, body);
   else if (what === 'boards' && sub === 'seen' && m === 'POST') out = boards.seen(id, token);
   else if (what === 'boards' && sub === 'invites' && !iid && m === 'POST') out = boards.invite(id, token, body.seat);
   else if (what === 'boards' && sub === 'invites' && iid && m === 'POST')

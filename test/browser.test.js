@@ -253,20 +253,15 @@ test('browser', { skip }, async t => {
     assert.deepStrictEqual([...mira.errors, ...kai.errors], []);
   });
 
-  await t.test('a new title needs the other person to agree', async () => {
-    await miraB.$eval('#bt', e => {
+  await t.test('either editor can rename the board directly', async () => {
+    await kaiB.$eval('#bt', e => {
       e.focus();
       e.select();
     });
-    await mira.keyboard.type('Urlaub');
-    await mira.keyboard.press('Enter');
-    await kaiB.waitForFunction(() => /Mira schlägt vor: Urlaub/.test(document.querySelector('#btp').textContent));
-    assert.strictEqual(await kaiB.$eval('#bt', e => e.value), 'Board');
-    await kaiB.$eval('#btp [data-t="yes"]', e => e.click());
-    for (const p of [miraB, kaiB])
-      await p.waitForFunction(
-        () => document.querySelector('#bt').value === 'Urlaub' && document.querySelector('#btp').hidden
-      );
+    await kai.keyboard.type('Urlaub');
+    await kai.keyboard.press('Enter');
+    for (const frame of [miraB, kaiB])
+      await frame.waitForFunction(() => document.querySelector('#bt').value === 'Urlaub');
   });
 
   await t.test('either editor can edit, reassign and delete an existing card with legacy metadata', async () => {

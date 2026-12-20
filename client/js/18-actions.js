@@ -61,7 +61,6 @@ function create(role, place) {
   return id;
 }
 const SESSION_GAP = 3 * 36e5;
-const spkF = () => (!shared && spk && spk !== me ? { by: spk } : {});
 function appendLive(text, role = '', opt = {}) {
   if (!needMe() || !cur) return null;
   const f = flowItems(),
@@ -72,7 +71,7 @@ function appendLive(text, role = '', opt = {}) {
   const id = uid();
   begin();
   if (host && host.session && lastLive && Date.now() - num(lastLive.ts) < SESSION_GAP) {
-    put(id, { ...newCard({ mode: 'flow', ord }, role), text, live: true, ...spkF() });
+    put(id, { ...newCard({ mode: 'flow', ord }, role), text, live: true, by: spk || author() });
     patch(host.id, { endOrd: ord });
   } else {
     const sid = uid(),
@@ -85,7 +84,7 @@ function appendLive(text, role = '', opt = {}) {
       session: true,
       endOrd: ord + 1
     });
-    put(id, { ...newCard({ mode: 'flow', ord: ord + 1 }, role), text, live: true, ...spkF() });
+    put(id, { ...newCard({ mode: 'flow', ord: ord + 1 }, role), text, live: true, by: spk || author() });
   }
   if (opt.ref) {
     if (opt.ref.kind === 'ans') createRef(opt.ref.to, id, 'ans');
@@ -105,7 +104,7 @@ function appendCard(text, role = '') {
     const ord = next ? ordBetween(end, num(next.ord)) : end + 1;
     const id = uid();
     begin();
-    put(id, { ...newCard({ mode: 'flow', ord }, role), text, live: true, ...spkF() });
+    put(id, { ...newCard({ mode: 'flow', ord }, role), text, live: true, by: spk || author() });
     patch(section.id, { endOrd: ord });
     commit();
     return id;

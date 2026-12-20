@@ -97,7 +97,6 @@ function presenceSoon(p) {
       net.room.presence({ p: actor() }).catch(() => {});
       syncProfile();
     }
-    renderShared();
     renderSeat();
     safeRender();
   });
@@ -144,7 +143,7 @@ function presenceSoon(p) {
           const o = { a: false, b: false },
             lk = new Map();
           peers.forEach(p => {
-            const x = p.presence && actorOf(p.presence.p);
+            const x = p.presence && ab(p.presence.p);
             if (ab(x) && !p.sameTab) o[x] = true;
             if (x && !p.isMe && p.presence.b === cur && typeof p.presence.sel === 'string') lk.set(p.presence.sel, x);
           });
@@ -161,57 +160,30 @@ function presenceSoon(p) {
   }
 })();
 
-/* The board title. It belongs to both persons: once the second seat is taken,
-   a new title is a proposal (`prop`) until the other person confirms it. */
 function renderTitle(b) {
   if (!b && document.body.classList.contains('entering')) return;
   $('#btw').hidden = !b;
   if (!b) return;
-  const prop = isObj(b.prop) && ab(b.prop.by) ? b.prop : null,
-    mine = prop && prop.by === me,
-    t = $('#bt'),
-    p = $('#btp');
-  if (document.activeElement !== t) t.value = mine ? str(prop.title) : str(b.title);
-  t.readOnly = !me || shared || !!(prop && !mine);
-  t.classList.toggle('pending', !!mine);
-  p.hidden = !prop || !me || shared;
-  if (p.hidden) return;
-  const btn = (act, label, sign) => `<button data-t="${act}" title="${label}" aria-label="${label}">${sign}</button>`;
-  p.innerHTML = mine
-    ? `<span>wartet auf ${esc(pname(other(me)))}</span>${btn('no', 'Zurückziehen', '✕')}`
-    : `<span>${esc(pname(prop.by))} schlägt vor: <b>${esc(str(prop.title) || '…')}</b></span>${btn('yes', 'Annehmen', '✓')}${btn('no', 'Ablehnen', '✕')}`;
-}
-function setTitle(patch) {
-  const b = boards.find(x => x.id === cur);
-  Object.assign(b, patch);
-  w(db.doc('boards/' + cur).update(patch));
-  renderTop();
+  const title = $('#bt');
+  if (document.activeElement !== title) title.value = str(b.title);
+  title.readOnly = !me;
 }
 $('#bt').addEventListener('keydown', e => {
   e.stopPropagation();
-  if (e.key === 'Escape') {
-    renderTitle({ ...boards.find(x => x.id === cur) });
-    e.target.dataset.cancel = '1';
-  }
+  if (e.key === 'Escape') e.target.dataset.cancel = '1';
   if (e.key === 'Enter' || e.key === 'Escape') e.target.blur();
 });
 $('#bt').addEventListener('blur', e => {
-  const t = e.target,
-    b = boards.find(x => x.id === cur),
-    cancel = t.dataset.cancel;
-  delete t.dataset.cancel;
-  if (!b || !me || t.readOnly || cancel) return renderTop();
-  const v = t.value.trim(),
-    mine = isObj(b.prop) && b.prop.by === me;
-  if (v === str(b.title)) return mine ? setTitle({ prop: null }) : renderTop();
-  if (mine && v === b.prop.title) return;
-  setTitle(claimed(other(me)) ? { prop: { title: v, by: me } } : { title: v, prop: null });
-});
-$('#btp').addEventListener('click', e => {
-  const a = e.target.closest('[data-t]'),
-    b = boards.find(x => x.id === cur);
-  if (!a || !b || !isObj(b.prop)) return;
-  setTitle(a.dataset.t === 'yes' ? { title: str(b.prop.title), prop: null } : { prop: null });
+  const title = e.target;
+  const board = boards.find(x => x.id === cur);
+  const cancel = title.dataset.cancel;
+  delete title.dataset.cancel;
+  if (!board || !me || title.readOnly || cancel) return renderTop();
+  const next = title.value.trim();
+  if (next === str(board.title)) return renderTop();
+  board.title = next;
+  w(db.doc('boards/' + cur).update({ title: next, prop: null }));
+  renderTop();
 });
 
 /* Coming from the start page: the title starts where it was there, then flies into the header bar while the board
