@@ -78,7 +78,7 @@ function renderRail() {
     top = 40,
     nr = wrect(now.querySelector('article[aria-label="Eingabe"]') || now),
     section = now.classList.contains('transcribing'),
-    nowY = nr.y + nr.h / 2,
+    nowY = nr.y + Math.min(16, nr.h / 2),
     railEndY = nowY,
     nowTs = Date.now();
   const b = boards.find(x => x.id === cur);
@@ -96,7 +96,7 @@ function renderRail() {
       dg = dp ? ' drg' : '';
     const sec = it.role === 'abschnitt',
       mk = sec || it.role === 'zeitpunkt',
-      y = sec ? r.y + 16 : mk ? r.y + 14 : r.y + r.h / 2,
+      y = sec ? r.y + 16 : mk ? r.y + 14 : r.y + Math.min(16, r.h / 2),
       t = T.get(el.dataset.id);
     if (t) anchors.push({ y, ts: t.ts, mk, id: el.dataset.id });
     const ccol =
