@@ -37,12 +37,11 @@ async function refreshTranscription(v) {
 const transcriptAction = (action, symbol, label) =>
   `<button class="mini" type="button" data-tr-action="${action}" aria-label="${label}" title="${label}">${ic(symbol)}</button>`;
 
-function transcriptCardHeader(actions = '') {
-  return `<header class="ih tc-card-header">
-    <span class="kz"><span class="ab tc-badge" aria-hidden="true">${ic('transcript')}</span></span>
-    <span class="tz"><span class="ttl">Rohtranskript</span></span>
-    ${actions ? `<span class="bd tc-draft-actions">${actions}</span>` : ''}
-  </header>`;
+function transcriptCardHeader(title, actions = '') {
+  return conversationCardHeader({
+    badge: `<span class="ab tc-badge" aria-hidden="true">${ic('transcript')}</span>`,
+    title: `<span class="ttl">${title}</span>`, controls: actions, className: 'tc-card-header'
+  });
 }
 
 function renderTranscriptionCard() {
@@ -57,13 +56,21 @@ function renderTranscriptionCard() {
   if (!host.firstElementChild) host.innerHTML = `<header class="ih r-abschnitt tc-header">
     <div class="tz tc-heading"><span class="tc-source-icon"></span><b class="ttl tc-title"></b><span class="tc-filename"></span></div>
     <div class="bd tc-controls"><span class="tc-state"></span><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
-    </header><div class="tc-statements"></div>
+    </header>
+    <article class="tc-content tc-raw" tabindex="0" aria-label="Rohtranskript">
+      ${transcriptCardHeader('Rohtranskript')}
+      <div class="tx tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div>
+    </article>
+    <section class="tc-proposals" aria-label="Kartenvorschläge" hidden>
+      <h3>Kartenvorschläge</h3><div class="tc-statements"></div>
+    </section>
     <div class="tc-notice" role="status" hidden></div>`;
   const source = c?.source || s?.source;
   const isLive = source === 'microphone';
-  const recording = !!c || !!s?.recording;
+  const recording = !!c || !!s?.recording || !!tr.state?.recording;
   const statements = host.querySelector('.tc-statements');
-  const drafts = !c && !recording && s?.statements?.length ? s.statements : null;
+  const proposalState = tr.state;
+  const drafts = proposalState?.statements || [];
   const savedText = s?.transcript || '';
   const text = c && c.count >= (s?.total || 0) ? c.text : savedText;
   const partial = c?.partial || '';
@@ -83,36 +90,39 @@ function renderTranscriptionCard() {
   const stop = host.querySelector('.tc-stop');
   stop.hidden = !c;
   stop.disabled = !!c?.stopping;
-  const key = drafts ? s.id + ':' + s.revision + ':' + tr.splitStart : 'live';
+  statements.parentElement.hidden = !drafts.length;
+  const key = drafts.length
+    ? proposalState.id + ':' + (recording ? 'live-' + drafts.at(-1).end : proposalState.revision) + ':' + tr.splitStart
+    : '';
   let textChanged = statements.dataset.view !== key;
   if (textChanged) {
     statements.dataset.view = key;
-    statements.innerHTML = drafts ? drafts.map(({ start, end, text }, i) => {
+    statements.innerHTML = drafts.map(({ start, end, text }, i) => {
       const splitting = start === tr.splitStart;
-      const actions = splitting
+      const actions = recording ? '' : splitting
         ? transcriptAction('apply-split', 'check', 'Hier teilen') + transcriptAction('cancel-split', 'x', 'Abbrechen')
         : (end > start + 1 ? transcriptAction('split', 'split', 'Karte teilen') : '') +
           (i + 1 < drafts.length ? transcriptAction('merge', 'merge', 'Mit nächster Karte zusammenführen') : '');
-      return `<article class="tc-content" tabindex="0" aria-label="Rohtranskript" data-tr-start="${start}">
-        ${transcriptCardHeader(actions)}
+      return `<article class="tc-content" tabindex="0" aria-label="Kartenvorschlag" data-tr-start="${start}">
+        ${transcriptCardHeader('Vorschlag', actions)}
         ${splitting ? `<textarea readonly aria-label="Trennstelle im Text wählen">${esc(text)}</textarea>`
-          : `<div class="tx tc-text"><span class="tc-final">${esc(text)}</span><span class="tc-partial"></span></div>`}
+          : `<div class="tx tc-text tc-proposal-text">${esc(text)}</div>`}
         </article>`;
-    }).join('') : `<article class="tc-content" tabindex="0" aria-label="Rohtranskript">
-      ${transcriptCardHeader()}
-      <div class="tx tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div></article>`;
+    }).join('');
   }
-  if (!drafts) {
-    const content = statements.firstElementChild;
-    const finalEl = content.querySelector('.tc-final'), partialEl = content.querySelector('.tc-partial');
-    const finalText = text || (!partial && recording ? 'Warte auf transkribierten Text …' : '');
-    const partialText = partial ? (text ? ' ' : '') + partial : '';
-    if (finalEl.textContent !== finalText || partialEl.textContent !== partialText) {
-      finalEl.textContent = finalText;
-      finalEl.classList.toggle('tc-placeholder', !text);
-      partialEl.textContent = partialText;
-      textChanged = true;
+  const finalEl = host.querySelector('.tc-final'), partialEl = host.querySelector('.tc-partial');
+  const finalText = text || (!partial && recording ? 'Warte auf transkribierten Text …' : '');
+  const partialText = partial ? (text ? ' ' : '') + partial : '';
+  if (finalEl.textContent !== finalText || partialEl.textContent !== partialText) {
+    const previous = finalEl.textContent;
+    if (previous !== finalText) {
+      if (previous && !finalEl.classList.contains('tc-placeholder') && finalText.startsWith(previous))
+        finalEl.firstChild.appendData(finalText.slice(previous.length));
+      else finalEl.textContent = finalText;
     }
+    finalEl.classList.toggle('tc-placeholder', !text);
+    partialEl.textContent = partialText;
+    textChanged = true;
   }
   const notice = host.querySelector('.tc-notice');
   const noticeText = tr.notice || (s?.mode === 'raw' ? s.error || '' : '');
@@ -217,7 +227,7 @@ async function editTranscriptionDraft(button) {
   }
 }
 
-const FILE_SAMPLE_RATE = 16000, FILE_SEGMENT_SECONDS = 300, AUDIO_QUOTA = 512 * 1024 * 1024;
+const FILE_SAMPLE_RATE = 16000, FILE_SEGMENT_SECONDS = 60, AUDIO_QUOTA = 512 * 1024 * 1024;
 const trWait = ms => new Promise(resolve => setTimeout(resolve, ms));
 function fileSegmentEnd(decoded, start) {
   const rate = decoded.sampleRate;

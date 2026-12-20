@@ -103,7 +103,7 @@ function transcriptionView(state, { busy = false, recording = false } = {}) {
     total: state.words.length, covered, raw: state.words.slice(covered, covered + 45).map(w => w[1]).join(' '),
     transcript: state.words.map(w => w[1].trim()).join(' ').replace(/\s+([,.;:!?…])/g, '$1'),
     mode: state.mode, source: state.source, fileName: state.fileName,
-    ...(state.mode === 'raw' && !state.recording ? { statements: rawStatements(state) } : {}),
+    ...(state.mode === 'raw' ? { statements: rawStatements(state) } : {}),
     error: state.error, busy, recording, revision: state.revision, metrics: state.metrics,
     experiment: state.experiment
   } };

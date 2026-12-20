@@ -84,7 +84,7 @@ function openAudiopsyFile({ sampleRate, url = process.env.AUDIOPSY_URL || 'http:
     sendAudio(pcm) {
       if (ended || ending || processing) throw new Error('File segment is not accepting audio');
       if (!Buffer.isBuffer(pcm) || !pcm.length || pcm.length % 2 || pcm.length > 262144 ||
-          bytes + pcm.length > sampleRate * 2 * 300) throw new Error('Invalid file audio chunk');
+          bytes + pcm.length > sampleRate * 2 * 60) throw new Error('Invalid file audio chunk');
       chunks.push(pcm);
       bytes += pcm.length;
     },

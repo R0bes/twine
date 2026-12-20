@@ -242,6 +242,10 @@ function pickerHTML(it, mode) {
   }
   return '';
 }
+function conversationCardHeader({ badge, title, controls = '', between = '', className = '' }) {
+  return `<div class="ih${className ? ' ' + className : ''}"><span class="kz">${badge}</span><span class="tz">${title}</span>${between}<span class="bd">${controls}</span></div>`;
+}
+
 function cardHTML(it) {
   const id = it.id,
     p = ab(it.by),
@@ -484,7 +488,8 @@ function cardHTML(it) {
   const lkb = lk
     ? `<span class="lkb" data-tip="${esc(pname(lk))} bearbeitet gerade">${esc(initials(pname(lk)))}</span>`
     : '';
-  return `<div class="${cls.join(' ')}" data-id="${esc(id)}" data-ord="${num(it.ord)}" style="${style}">${lkb}${tabs ? `<span class="ftabs">${tabs}</span>` : ''}<div class="ih">${`<span class="kz">${grip}${icon}</span><span class="tz">${sym}${ttl}</span>`}${when}<span class="bd">${cat}${badges}</span></div>${side}${x}${body}${after}</div>`;
+  const header = conversationCardHeader({ badge: grip + icon, title: sym + ttl, between: when, controls: cat + badges });
+  return `<div class="${cls.join(' ')}" data-id="${esc(id)}" data-ord="${num(it.ord)}" style="${style}">${lkb}${tabs ? `<span class="ftabs">${tabs}</span>` : ''}${header}${side}${x}${body}${after}</div>`;
 }
 const insHTML = (a, b, sec, close) =>
   `<div class="ins" data-a="${a ?? ''}" data-b="${b ?? ''}"${sec ? ` data-sec="${esc(sec)}"` : ''}${close ? ` data-close="${esc(close)}"` : ''}><button data-act="ins" aria-label="Hier einfügen">${ic('plus')}</button></div>`;

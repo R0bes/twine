@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { promoteContribution } = require('../server/transcription-review');
+const { rawStatements, changeRawStatements } = require('../server/transcription-section');
 
 function store() {
   const docs = new Map();
@@ -36,4 +37,20 @@ test('rejects unconfirmed and unresolved contributions', () => {
   assert.throws(() => promoteContribution(s, 'board', 'recording', { ...reviewed, confirmed: false }));
   assert.throws(() => promoteContribution(s, 'board', 'recording', { ...reviewed, speaker: null }));
   assert.equal(s.query().length, 0);
+});
+
+test('raw proposals use sentence endings, pauses and a maximum length while keeping the open tail', () => {
+  const words = Array.from({ length: 77 }, (_, i) => {
+    const time = i * 0.25 + (i >= 20 ? 1.5 : 0);
+    return [i, i === 11 ? 'Satzende.' : 'Wort' + i, time, time + 0.2];
+  });
+  const ranges = state => rawStatements(state).map(({ start, end }) => [start, end]);
+  assert.deepEqual(ranges({ words: words.slice(0, 20), recording: true }), [[0, 12]]);
+  const state = { words, mode: 'raw', recording: true, revision: 1 };
+  assert.deepEqual(ranges(state), [[0, 12], [12, 20], [20, 75]]);
+  state.recording = false;
+  assert.deepEqual(ranges(state), [[0, 12], [12, 20], [20, 75], [75, 77]]);
+  assert.equal(changeRawStatements(state, { action: 'merge-raw', cut: 12, revision: 1 }).status, 200);
+  assert.deepEqual(ranges(state), [[0, 20], [20, 75], [75, 77]]);
+  assert.equal(state.words, words);
 });

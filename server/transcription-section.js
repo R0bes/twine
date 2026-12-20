@@ -14,9 +14,34 @@ function ensureTranscriptionSection(state, store, boardId) {
     ts: Date.now(), v: 1, acc: {} }]]);
 }
 
+const MIN_STATEMENT_WORDS = 12;
+const TARGET_STATEMENT_WORDS = 28;
+const MAX_STATEMENT_WORDS = 55;
+const END_OF_SENTENCE = /[.!?…][»”’"')\]]*$/;
+
+function suggestedCuts(words) {
+  const cuts = [];
+  let start = 0;
+  for (let i = 1; i < words.length; i++) {
+    const length = i - start;
+    const previous = words[i - 1];
+    const pause = words[i][2] - previous[3];
+    // A following word confirms the pause and keeps already published cuts stable.
+    if (length >= MAX_STATEMENT_WORDS ||
+        (length >= 7 && pause >= 1.2) ||
+        (length >= MIN_STATEMENT_WORDS && END_OF_SENTENCE.test(previous[1].trim())) ||
+        (length >= TARGET_STATEMENT_WORDS && pause >= 0.55)) {
+      cuts.push(i);
+      start = i;
+    }
+  }
+  return cuts;
+}
+
 function rawStatements(state) {
   if (!state.words.length) return [];
-  const bounds = [0, ...(state.cuts || []), state.words.length];
+  const bounds = [0, ...(state.cuts ?? suggestedCuts(state.words))];
+  if (!state.recording) bounds.push(state.words.length);
   return bounds.slice(0, -1).map((start, i) => {
     const end = bounds[i + 1], offsets = [];
     let text = '';
@@ -36,7 +61,7 @@ function changeRawStatements(state, body) {
   const cut = body.cut;
   if (!Number.isSafeInteger(cut) || cut <= 0 || cut >= state.words.length)
     return { status: 400, error: 'invalid_review' };
-  const cuts = new Set(state.cuts || []);
+  const cuts = new Set(state.cuts ?? suggestedCuts(state.words));
   if (body.action === 'split-raw') cuts.add(cut);
   else cuts.delete(cut);
   state.cuts = [...cuts].sort((a, b) => a - b);

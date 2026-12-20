@@ -33,7 +33,8 @@
 .tc-stop:hover { background: color-mix(in srgb, #e03131 11%, transparent); }
 .tc-content { --pc: var(--acc); background: color-mix(in srgb, var(--acc) 6%, var(--card)); margin: 6px 0 0; user-select: text; }
 .tc-card-header .tc-badge { --rk: var(--acc); }
-.tc-draft-actions { flex: none; }
+.tc-proposals { margin-top: 12px; }
+.tc-proposals > h3 { margin: 0 4px; color: var(--mute); font-size: 13px; font-weight: 600; }
 .tc-content textarea { width: 100%; min-height: 84px; field-sizing: content; resize: none; color: var(--ink);
   background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px; line-height: inherit; }
 .tc-partial, .tc-placeholder { color: var(--mute); }
