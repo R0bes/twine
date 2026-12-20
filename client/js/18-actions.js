@@ -63,7 +63,7 @@ function create(role, place) {
 }
 const SESSION_GAP = 3 * 36e5;
 // writing down what the other person says: they are the speaker, I am the one who captured it
-const spkF = () => (!shared && spk && spk !== me ? { by: spk, wb: me, acc: { [me]: 1 } } : {});
+const spkF = () => (spk && spk !== me ? { by: spk, wb: me, acc: { [me]: 1 } } : {});
 function appendLive(text, role = '', opt = {}) {
   if (!needMe() || !cur) return null;
   const f = flowItems(),
