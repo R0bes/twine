@@ -40,10 +40,14 @@ async function refreshTranscription(v) {
 const transcriptAction = (action, symbol, label) =>
   `<button class="mini" type="button" data-tr-action="${action}" aria-label="${label}" title="${label}">${ic(symbol)}</button>`;
 
-function transcriptCardHeader(title, actions = '') {
+function transcriptCardHeader(title, actions = '', speaker = '') {
+  const name = pname(speaker);
+  const attribution = speaker ? `<span class="tc-speaker" title="Vorläufige Sprecherzuordnung">
+    <i aria-hidden="true" style="--speaker-color:${esc(pc(speaker))}"></i>
+    ${esc(name === '?' ? 'Person ' + speaker.toUpperCase() : name)}</span>` : '';
   return conversationCardHeader({
     badge: `<span class="ab tc-badge" aria-hidden="true">${ic('transcript')}</span>`,
-    title: `<span class="ttl">${title}</span>`, controls: actions, className: 'tc-card-header'
+    title: `<span class="ttl">${title}</span>${attribution}`, controls: actions, className: 'tc-card-header'
   });
 }
 
@@ -182,13 +186,13 @@ function renderTranscriptionCard() {
   queue.textContent = tr.queue.length + (tr.queue.length === 1 ? ' Audioeingabe wartet.' : ' Audioeingaben warten.');
   statements.parentElement.hidden = !drafts.length;
   const key = drafts.length
-    ? proposalState.id + ':' + (recording ? drafts.map(d => d.start + '-' + d.end).join(',') : proposalState.revision) +
-      ':' + recording + ':' + me + ':' + tr.splitStart
+    ? proposalState.id + ':' + (recording ? drafts.map(d => d.start + '-' + d.end + d.speaker).join(',') : proposalState.revision) +
+      ':' + recording + ':' + me + ':' + tr.splitStart + ':' + ['a', 'b'].map(p => pname(p) + pc(p)).join(',')
     : '';
   let textChanged = statements.dataset.view !== key;
   if (textChanged) {
     statements.dataset.view = key;
-    statements.innerHTML = drafts.map(({ start, end, text, startTime, duration }, i) => {
+    statements.innerHTML = drafts.map(({ start, end, text, startTime, duration, speaker }, i) => {
       const splitting = start === tr.splitStart;
       const actions = !me ? '' : splitting
         ? transcriptAction('apply-split', 'check', 'Hier teilen') + transcriptAction('cancel-split', 'x', 'Abbrechen')
@@ -200,7 +204,7 @@ function renderTranscriptionCard() {
             <button type="button" data-tr-action="merge" aria-label="Vorschläge zusammenführen" title="Vorschläge zusammenführen">${ic('merge')}</button>
           </div>` : '';
       return `<article class="tc-content" tabindex="0" aria-label="Kartenvorschlag" data-tr-start="${start}">
-        ${transcriptCardHeader('Vorschlag', time + actions)}
+        ${transcriptCardHeader('Vorschlag', time + actions, speaker)}
         ${splitting ? '<div class="tx tc-split-editor"><span></span><button type="button" class="tc-split-marker" title="Trennstelle ziehen"></button><span></span></div>'
           : `<div class="tx tc-text tc-proposal-text">${esc(text)}</div>`}
         </article>${merge}`;
@@ -296,7 +300,7 @@ async function editTranscriptionDraft(button) {
   const accepting = action === 'accept' || action === 'accept-all';
   const request = accepting
     ? { action: 'accept-raw', ranges: (action === 'accept-all' ? state.statements : [statement])
-      .map(({ start, end }) => ({ start, end })) }
+      .map(({ start, end, speaker }) => ({ start, end, speaker })) }
     : { action: action === 'merge' ? 'merge-raw' : 'split-raw',
       cut: action === 'apply-split' ? v.splitCut : statement.end, revision: state.revision };
   v.editing = true;

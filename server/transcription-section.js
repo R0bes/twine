@@ -51,8 +51,11 @@ function rawStatements(state) {
   if (!state.words.length) return [];
   const bounds = [0, ...statementCuts(state)];
   if (!state.recording && bounds.at(-1) !== state.words.length) bounds.push(state.words.length);
+  let nextSpeaker = 'a';
   return bounds.slice(0, -1).map((start, i) => {
     const end = bounds[i + 1], offsets = [];
+    const speaker = state.acceptedSpeakers?.[start] ?? nextSpeaker;
+    nextSpeaker = speaker === 'a' ? 'b' : 'a';
     const startTime = state.words[start][2];
     let text = '', endTime = startTime;
     for (let j = start; j < end; j++) {
@@ -62,7 +65,7 @@ function rawStatements(state) {
       text += word;
       endTime = Math.max(endTime, state.words[j][3]);
     }
-    return { start, end, text, offsets, startTime, duration: endTime - startTime };
+    return { start, end, text, offsets, startTime, duration: endTime - startTime, speaker };
   });
 }
 
@@ -88,10 +91,11 @@ function acceptRawStatements(state, store, boardId, actor, ranges) {
   if (state?.mode !== 'raw' || !['a', 'b'].includes(actor) || !Array.isArray(ranges) || !ranges.length)
     return { status: 400, error: 'invalid_review' };
   const byStart = new Map(rawStatements(state).map(s => [s.start, s]));
-  const requested = new Map(ranges.map(s => [s?.start, s?.end]));
-  const cards = [...requested].sort(([a], [b]) => a - b).map(([start, end]) => {
+  const requested = new Map(ranges.map(s => [s?.start, s]));
+  const cards = [...requested].sort(([a], [b]) => a - b).map(([start, range]) => {
     const statement = byStart.get(start);
-    return statement?.end === end ? statement : null;
+    return statement && statement.end === range?.end &&
+      (range.speaker === undefined || statement.speaker === range.speaker) ? statement : null;
   });
   if (cards.some(s => !s || !s.text)) return { status: 409, error: 'stale_review' };
   ensureTranscriptionSection(state, store, boardId);
@@ -100,6 +104,7 @@ function acceptRawStatements(state, store, boardId, actor, ranges) {
     .filter(card => card.type === 'card' && card.mode !== 'free' && Number.isFinite(card.ord))
     .sort((a, b) => a.ord - b.ord);
   const accepted = { ...state.accepted };
+  const acceptedSpeakers = { ...state.acceptedSpeakers };
   const changes = [];
   let endOrd = section.endOrd ?? section.ord;
   for (const statement of cards) {
@@ -115,17 +120,20 @@ function acceptRawStatements(state, store, boardId, actor, ranges) {
         (card.ord > endOrd || (card.source?.recordingId === state.id && card.source.wordStart > statement.start)));
       const left = next < 0 ? endOrd : ordered[next - 1]?.ord ?? section.ord;
       const ord = next < 0 ? left + 1 : (left + ordered[next].ord) / 2;
-      const card = { type: 'card', bid: boardId, by: actor, mode: 'flow', ord,
-        title: '', text: statement.text, ts: Date.now(), v: 1, acc: {}, transcriptionInput: true,
+      const card = { type: 'card', bid: boardId, by: statement.speaker, mode: 'flow', ord,
+        ...(statement.speaker === actor ? {} : { wb: actor }),
+        title: '', text: statement.text, ts: Date.now(), v: 1, acc: {},
         source: { recordingId: state.id, wordStart: statement.start, wordEnd: statement.end - 1 } };
       changes.push([path, card]);
       ordered.splice(next < 0 ? ordered.length : next, 0, card);
       endOrd = Math.max(endOrd, ord);
     }
     accepted[statement.start] = id;
+    acceptedSpeakers[statement.start] = existing?.by ?? statement.speaker;
   }
   if (changes.length) store.batch([...changes, [sectionPath, { ...section, endOrd }]]);
   state.accepted = accepted;
+  state.acceptedSpeakers = acceptedSpeakers;
   state.revision++;
   return { status: 200 };
 }

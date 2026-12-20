@@ -40,10 +40,15 @@
 .tc-card-header .tc-badge { --rk: var(--acc); }
 .tc-card-header { flex-wrap: wrap; }
 .tc-time { white-space: nowrap; }
+.tc-speaker { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; }
+.tc-speaker i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--speaker-color); }
+.tc-card-header [data-tr-action="accept"],
+.tc-card-header [data-tr-action="split"],
+.tc-card-header [data-tr-action="apply-split"] { color: var(--acc); }
 .tc-proposals { margin-top: 12px; }
 .tc-proposals > h3 { margin: 0 4px; color: var(--mute); font-size: 13px; font-weight: 600; }
 .tc-merge { margin-top: 6px; }
-.tc-merge:not(:hover):not(:focus-within) button { opacity: 0.65; }
+.tc-merge:not(:hover):not(:focus-within) button { opacity: 0; }
 .tc-split-editor { cursor: text; user-select: none; }
 .tc-split-marker {
   position: relative; display: inline-block; vertical-align: text-bottom; z-index: 1;

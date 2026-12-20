@@ -503,6 +503,11 @@ test('browser', { skip }, async t => {
     await chooser.accept([fixture]);
     await assertRawFinished(page, frame, index, 'file');
     assert.equal(fileRequests, 2, 'only the failed file segment was retried');
+    assert.ok(await frame.evaluate(() => {
+      const expected = getComputedStyle(document.querySelector('.tc-source-icon')).color;
+      return ['accept', 'split'].every(action =>
+        getComputedStyle(document.querySelector(`[data-tr-action="${action}"]`)).color === expected);
+    }));
     await frame.click('[data-tr-action="split"]');
     const marker = await frame.waitForSelector('.tc-split-marker');
     const first = await marker.boundingBox();
@@ -524,6 +529,12 @@ test('browser', { skip }, async t => {
     assert.equal(await frame.$eval('.tc-raw .tc-final', e => e.textContent), '');
     assert.ok(await frame.$('.tc-content + .ins.tc-merge + .tc-content'));
     assert.ok(await frame.$('.ins.tc-merge button[aria-label="Vorschläge zusammenführen"] svg'));
+    assert.deepEqual(await frame.evaluate(() => tr.state.statements.map(s => s.speaker)), ['a', 'b']);
+    assert.deepEqual(await frame.$$eval('.tc-speaker', nodes => nodes.map(e => e.textContent.trim())), ['File', 'Person B']);
+    await frame.hover('.tc-header');
+    await frame.waitForFunction(() => getComputedStyle(document.querySelector('.tc-merge button')).opacity === '0');
+    await frame.hover('.tc-merge');
+    await frame.waitForFunction(() => getComputedStyle(document.querySelector('.tc-merge button')).opacity === '1');
     // Reload from persisted raw data, not the capture object's transient text.
     // Twine's parent shell owns the board iframe. Reload the actual user-facing page.
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -552,10 +563,14 @@ test('browser', { skip }, async t => {
     await nextFile.accept([fixture]);
     await reopened.waitForFunction(() => !tr.capture && !tr.state.recording &&
       tr.state.total === 6 && tr.state.statements.length === 1);
+    assert.equal(await reopened.evaluate(() => tr.state.statements[0].speaker), 'b');
     assert.equal(await reopened.$eval('.tc-time', el => el.textContent), 'Start 0:03 · Dauer 0:00,3');
     await reopened.click('[data-tr-action="accept-all"]');
     await reopened.waitForFunction(() => !tr.state.statements.length &&
       [...items.values()].filter(item => item.source?.recordingId === tr.state.id).length === 2);
+    assert.deepEqual(await reopened.evaluate(() => [...items.values()]
+      .filter(item => item.source?.recordingId === tr.state.id)
+      .sort((a, b) => a.source.wordStart - b.source.wordStart).map(item => item.by)), ['a', 'b']);
     assert.equal(await reopened.$$eval('.secw:has(#now-card) .it [data-act="sourceAudio"]', nodes => nodes.length), 2);
   });
   await t.test('a dropped audio file uses the same Audiopsy file endpoint', async () => {
