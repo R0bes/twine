@@ -209,7 +209,7 @@ function renderTranscriptionCard() {
   let textChanged = statements.dataset.view !== key;
   if (textChanged) {
     statements.dataset.view = key;
-    statements.innerHTML = drafts.map(({ start, end, text, startTime, duration, speaker, kind }, i) => {
+    statements.innerHTML = drafts.map(({ start, end, text, startTime, duration, speaker, kind, title }, i) => {
       const splitting = start === tr.splitStart;
       const actions = !me ? '' : splitting
         ? transcriptAction('apply-split', 'check', 'Hier teilen') + transcriptAction('cancel-split', 'x', 'Abbrechen')
@@ -219,12 +219,13 @@ function renderTranscriptionCard() {
       const label = esc(ROLES[kind]);
       const kindLabel = !me || splitting ? label
         : `<button type="button" class="tc-kind" data-tr-action="kind" title="${kind ? 'Doch keine Frage' : 'Als Frage kennzeichnen'}" aria-label="Art: ${label}. ${kind ? 'Als Aussage' : 'Als Frage'} kennzeichnen">${label}</button>`;
+      const titleLabel = !title ? '' : `<span class="tc-suggested-title">${esc(title)}${me && !splitting ? transcriptAction('untitle', 'x', 'Titelvorschlag entfernen') : ''}</span>`;
       const merge = me && !recording && !splitting && tr.splitStart === null && drafts[i + 1]?.start === end
         ? `<div class="ins tc-merge" data-tr-start="${start}">
             <button type="button" data-tr-action="merge" aria-label="Vorschläge zusammenführen" title="Vorschläge zusammenführen">${ic('merge')}</button>
           </div>` : '';
       return `<article class="tc-content" tabindex="0" aria-label="Kartenvorschlag" data-tr-start="${start}" style="--pc:${esc(pc(speaker))}">
-        ${transcriptCardHeader(kindLabel, time + actions, speaker, !!me && !recording && !splitting, ic(MOVES[kind]?.[1] || 'transcript'))}
+        ${transcriptCardHeader(kindLabel + titleLabel, time + actions, speaker, !!me && !recording && !splitting, ic(MOVES[kind]?.[1] || 'transcript'))}
         ${splitting ? '<div class="tx tc-split-editor"><span></span><button type="button" class="tc-split-marker" title="Trennstelle ziehen"></button><span></span></div>'
           : `<div class="tx tc-text tc-proposal-text">${esc(text)}</div>`}
         </article>${merge}`;
@@ -422,7 +423,8 @@ async function editTranscriptionDraft(button) {
   const accepting = action === 'accept' || action === 'accept-all';
   const request = accepting
     ? { action: 'accept-raw', ranges: (action === 'accept-all' ? state.statements : [statement])
-      .map(({ start, end, speaker, kind }) => ({ start, end, speaker, kind })) }
+      .map(({ start, end, speaker, kind, title }) => ({ start, end, speaker, kind, title })) }
+    : action === 'untitle' ? { action: 'untitle-raw', start }
     : action === 'kind' ? { action: 'kind-raw', start, kind: statement.kind ? '' : 'frage' }
     : action === 'speaker' || action === 'swap'
     ? { action: action + '-raw', start: statement?.start, revision: state.revision }

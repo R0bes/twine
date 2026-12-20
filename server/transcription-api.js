@@ -30,7 +30,7 @@ function transcription(file, store, boardId, method, body, reconstruct = (input,
     save(state);
     return response();
   }
-  if (['split-raw', 'merge-raw', 'speaker-raw', 'swap-raw', 'kind-raw'].includes(body.action)) {
+  if (['split-raw', 'merge-raw', 'speaker-raw', 'swap-raw', 'kind-raw', 'untitle-raw'].includes(body.action)) {
     const result = changeRawStatements(state, body);
     if (result.status !== 200) return result;
     save(state);

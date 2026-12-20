@@ -127,6 +127,9 @@ function recoverInput(state) {
   return state;
 }
 
+// A suggested title belongs to exactly these words; dividing or joining cards drops it.
+const titleKey = ({ start, end }) => start + '-' + end;
+
 function rawStatements(state) {
   if (!state.words.length) return [];
   const bounds = [0, ...statementCuts(state)];
@@ -153,7 +156,8 @@ function rawStatements(state) {
     }
     // Only a question at the end is meant for the other person; one that is talked over is often rhetorical.
     const kind = state.kinds?.[start] ?? (QUESTION.test(text) ? 'frage' : '');
-    return { start, end, text, offsets, startTime, duration: endTime - startTime, speaker, kind };
+    return { start, end, text, offsets, startTime, duration: endTime - startTime, speaker, kind,
+      title: state.titles?.[titleKey({ start, end })] || '' };
   });
 }
 
@@ -186,8 +190,17 @@ function changeKind(state, { start, kind }) {
   return { status: 200 };
 }
 
+function removeTitle(state, { start }) {
+  const statement = rawStatements(state).find(s => s.start === start);
+  if (!statement?.title || state.accepted?.[start]) return { status: 409, error: 'stale_review' };
+  state.titles = { ...state.titles, [titleKey(statement)]: '' };
+  state.revision++;
+  return { status: 200 };
+}
+
 function changeRawStatements(state, body) {
   if (state?.mode === 'raw' && body.action === 'kind-raw') return changeKind(state, body);
+  if (state?.mode === 'raw' && body.action === 'untitle-raw') return removeTitle(state, body);
   if (state?.mode !== 'raw' || state.recording || body.revision !== state.revision)
     return { status: 409, error: 'stale_review' };
   if (body.action === 'speaker-raw' || body.action === 'swap-raw') return changeSpeakers(state, body);
@@ -246,7 +259,8 @@ function acceptRawStatements(state, store, boardId, actor, ranges) {
       const card = { type: 'card', bid: boardId, by: statement.speaker, mode: 'flow', ord,
         ...(statement.kind ? { role: statement.kind } : {}),
         ...(statement.speaker === actor ? {} : { wb: actor }),
-        title: '', text: statement.text, ts: Date.now(), v: 1, acc: {},
+        // Only a title that was on screen is taken over.
+        title: requested.get(statement.start).title === statement.title ? statement.title : '', text: statement.text, ts: Date.now(), v: 1, acc: {},
         source: { recordingId: state.id, wordStart: statement.start, wordEnd: statement.end - 1 } };
       changes.push([path, card]);
       ordered.splice(next < 0 ? ordered.length : next, 0, card);
@@ -262,5 +276,5 @@ function acceptRawStatements(state, store, boardId, actor, ranges) {
   return { status: 200 };
 }
 
-module.exports = { ensureTranscriptionSection, inputSectionId, statementCuts, rawStatements,
+module.exports = { titleKey, ensureTranscriptionSection, inputSectionId, statementCuts, rawStatements,
   changeRawStatements, acceptRawStatements, assignSpeakers, closeInput, recoverInput };

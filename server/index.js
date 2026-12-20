@@ -15,6 +15,7 @@ const { attachRecording, sessions } = require('./live-recording');
 const { transcription, active } = require('./transcription-api');
 const { voicesView, voiceSample } = require('./voices');
 const { createBoundaryReviewer } = require('./boundary-review');
+const { createTitleSuggester } = require('./card-titles');
 const { migrate } = require('./migrate');
 const { openClip, sendClip } = require('./audio-playback');
 
@@ -28,6 +29,13 @@ const TRUST_PROXY = process.env.TWINE_TRUST_PROXY === '1';
 const boundaryReviewer = process.env.TWINE_BOUNDARY_MODEL?.trim()
   ? createBoundaryReviewer({ model: process.env.TWINE_BOUNDARY_MODEL.trim(), paused: () => sessions.size > 0 })
   : null;
+const titleSuggester = process.env.TWINE_TITLE_MODEL?.trim()
+  ? createTitleSuggester({ model: process.env.TWINE_TITLE_MODEL.trim(), paused: () => sessions.size > 0 })
+  : null;
+async function improveProposals(file) {
+  await boundaryReviewer?.review(file); // titles make sense only for the final cards
+  await titleSuggester?.run(file);
+}
 
 fs.mkdirSync(DATA, { recursive: true });
 const migrated = migrate(DATA);
@@ -102,7 +110,7 @@ async function api(req, res, url, body) {
     out = await boards.buddy(id, token, (file, store) => {
       const actor = boards.seat(id, token);
       // Open boards poll this endpoint, so an interrupted review resumes here.
-      if (m === 'GET') void boundaryReviewer?.review(file.replace(/\.buddy\.json$/, '.transcription.json'));
+      if (m === 'GET') void improveProposals(file.replace(/\.buddy\.json$/, '.transcription.json'));
       const result = sessions.has(id) ? sessions.get(id).access(store, m, body, actor)
         : transcription(file, store, id, m, body, undefined, actor);
       return Promise.resolve(result).then(out => out.status === 200 ? { ...out, voices: voicesView(file) } : out);

@@ -51,9 +51,9 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
         ensureTranscriptionSection(state, store, boardId);
         return transcriptionView(state, { busy: !!processing, recording: true });
       }
-      if (state && rawOnly && ['accept-raw', 'kind-raw'].includes(body.action)) {
-        const result = body.action === 'kind-raw' ? changeRawStatements(state, body)
-          : acceptRawStatements(state, store, boardId, actor, body.ranges);
+      if (state && rawOnly && ['accept-raw', 'kind-raw', 'untitle-raw'].includes(body.action)) {
+        const result = body.action === 'accept-raw'
+          ? acceptRawStatements(state, store, boardId, actor, body.ranges) : changeRawStatements(state, body);
         if (result.status !== 200) return result;
         save();
         return transcriptionView(state, { recording: true });
