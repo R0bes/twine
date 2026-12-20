@@ -390,7 +390,8 @@ document.addEventListener('click', e => {
       selectAudioFile();
       break;
     case 'mic':
-      queueRawInput();
+      if (tr?.capture?.source === 'microphone') $('#transcription-card .tc-stop')?.click();
+      else queueRawInput();
       break;
     case 'clock':
       if (me && sel) {
