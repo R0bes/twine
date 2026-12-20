@@ -12,7 +12,7 @@ function syncTranscriptionCard() {
     if (trPoll) clearInterval(trPoll);
     const v = tr = { board: cur, state: null, capture: null, loaded: false, fetching: false,
       notice: '', last: null, queue: [],
-      voices: null, voiceSetup: false, sampling: null, durations: {} };
+      voices: null, voiceSetup: false, pendingFile: null, sampling: null, durations: {} };
     void refreshTranscription(v);
     trPoll = setInterval(() => {
       if (tr === v && cur === v.board) void refreshTranscription(v);
@@ -187,11 +187,11 @@ function renderVoiceSetup(panel) {
   panel.innerHTML = `<h3>Wer ist wer?</h3>
     <p>Jede Person spricht einmal etwa ${VOICE_SAMPLE_SECONDS} Sekunden allein, so wie später im Gespräch. Gespeichert wird nur ein Stimmprofil bei diesem Board, nicht die Aufnahme.</p>
     ${['a', 'b'].map(p => `<div class="tc-voice${sampling?.person === p && sampling.state === 'recording' ? ' recording' : ''}" style="--pc:${esc(pc(p))}">
-      <i aria-hidden="true"></i><b>${esc(personLabel(p))}</b><span role="status">${status(p)}</span>
+      <i aria-hidden="true"></i><input class="tc-person-name" data-person="${p}" aria-label="Name ${p.toUpperCase()}" maxlength="40" value="${esc(personLabel(p))}" ${sampling ? 'disabled' : ''}><span role="status">${status(p)}</span>
       ${button('voice-sample', ic('mic') + (voices[p] ? ' Neu aufnehmen' : ' Aufnehmen'), `data-person="${p}" aria-label="Stimmprobe von ${esc(personLabel(p))} aufnehmen"${sampling ? ' disabled' : ''}`)}
     </div>`).join('')}
     <div class="tc-voice-actions">
-      ${voiceSetup === 'start' ? button('voices-start', known === 2 ? 'Aufnahme starten' : 'Ohne ' + (known ? 'zweite ' : '') + 'Stimmprobe starten', sampling ? 'disabled' : '') : ''}
+      ${voiceSetup === 'start' ? button('voices-start', tr.pendingFile ? 'Transkription starten' : 'Aufnahme starten', sampling ? 'disabled' : '') : ''}
       ${known ? button('voices-delete', 'Stimmprofile löschen', sampling ? 'disabled' : '') : ''}
       ${button('voices-close', voiceSetup === 'start' ? 'Abbrechen' : 'Schließen')}
     </div>`;
@@ -254,6 +254,18 @@ async function recordVoiceSample(v, person) {
 async function voiceAction(button) {
   const v = tr, action = button.dataset.trAction;
   if (!v || !me) return;
+  if (action === 'voice-sample' || action === 'voices-start') {
+    const next = { ...people };
+    document.querySelectorAll('.tc-person-name').forEach(input => {
+      const p = input.dataset.person;
+      next[p] = { ...people[p], n: input.value.trim().slice(0, 40) || DEFAULT_PEOPLE[p].n, t: Date.now() };
+    });
+    if (['a', 'b'].some(p => next[p].n !== people[p].n)) {
+      await db.doc('meta/people').set(next);
+      if (tr !== v) return;
+      Object.assign(people, next);
+    }
+  }
   if (action === 'voice-sample') return recordVoiceSample(v, button.dataset.person);
   if (action === 'voices-delete') {
     try { v.voices = (await api('DELETE', 'boards/' + encodeURIComponent(v.board) + '/voices')).voices; }
@@ -261,7 +273,8 @@ async function voiceAction(button) {
   } else {
     if (action === 'voices-close') v.sampling?.cancel();
     v.voiceSetup = action === 'voices' ? 'manage' : false;
-    if (action === 'voices-start') void startRawTranscription();
+    if (action === 'voices-start') { const file = v.pendingFile; v.pendingFile = null; void startRawTranscription(file); }
+    if (action === 'voices-close') v.pendingFile = null;
   }
   if (tr === v) paintTranscription();
 }
@@ -324,7 +337,8 @@ function queueRawInput(file = null) {
   if (tr.capture || tr.state?.recording || tr.queue.length) {
     tr.queue.push(file);
     paintTranscription();
-  } else if (!file && tr.voices && !(tr.voices.a && tr.voices.b)) {
+  } else if (tr.voices && (!(tr.voices.a && tr.voices.b) || ['a', 'b'].some(p => personLabel(p) === DEFAULT_PEOPLE[p].n))) {
+    tr.pendingFile = file;
     tr.voiceSetup = 'start';
     paintTranscription();
   } else void startRawTranscription(file);
