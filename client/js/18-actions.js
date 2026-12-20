@@ -100,6 +100,19 @@ function appendLive(text, role = '', opt = {}) {
 function appendCard(text, role = '') {
   text = (text || '').trim();
   if (!text) return null;
+  const flow = flowItems();
+  const section = flow.find(item => item.transcription);
+  if (section) {
+    const end = num(section.endOrd ?? section.ord);
+    const next = flow.find(item => num(item.ord) > end);
+    const ord = next ? ordBetween(end, num(next.ord)) : end + 1;
+    const id = uid();
+    begin();
+    put(id, { ...newCard({ mode: 'flow', ord }, role), text, live: true, ...spkF() });
+    patch(section.id, { endOrd: ord });
+    commit();
+    return id;
+  }
   return appendLive(text, role);
 }
 const ceText = el => (el.innerText || '').replace(/\u00a0/g, ' ').replace(/\n$/, '');
@@ -125,7 +138,7 @@ new MutationObserver(() => {
   if (rm) rm.classList.toggle('open', !P.hidden && P.dataset.kind === 'refs');
 }).observe($('#pop'), { attributes: true, attributeFilter: ['hidden'] });
 document.addEventListener('pointerover', e => {
-  const bt = e.target.closest && e.target.closest('.ins button');
+  const bt = e.target.closest && e.target.closest('.ins button[data-act="ins"]');
   if (!bt || !me) return;
   clearTimeout(insT);
   insT = setTimeout(() => {

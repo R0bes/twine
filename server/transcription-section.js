@@ -1,16 +1,20 @@
 'use strict';
+const crypto = require('node:crypto');
 
-// The recording has one stable section in the board's normal flow.
+const inputSectionId = boardId => 'input-' + boardId;
+
+// Older recordings already own a section. New boards get one before audio arrives.
 function ensureTranscriptionSection(state, store, boardId) {
-  if (state?.mode !== 'raw' || !/^[a-f0-9-]{36}$/.test(state.id)) return;
-  const path = 'items/' + state.id;
+  const id = state?.mode === 'raw' ? state.id : inputSectionId(boardId);
+  if (!store || !/^[a-z0-9-]+$/.test(id)) return;
+  const path = 'items/' + id;
   if (store.get(path)) return;
   const ord = store.query('items').reduce((last, { data }) =>
     data.type === 'card' && data.mode !== 'free'
       ? Math.max(last, Number(data.endOrd ?? data.ord) || 0, Number(data.ord) || 0)
       : last, 0) + 1;
   store.batch([[path, { type: 'card', bid: boardId, role: 'abschnitt', mode: 'flow',
-    title: 'Transkription', transcription: true, ord, endOrd: ord,
+    title: 'Input', transcription: true, ord, endOrd: ord,
     ts: Date.now(), v: 1, acc: {} }]]);
 }
 
@@ -19,10 +23,10 @@ const TARGET_STATEMENT_WORDS = 28;
 const MAX_STATEMENT_WORDS = 55;
 const END_OF_SENTENCE = /[.!?…][»”’"')\]]*$/;
 
-function suggestedCuts(words) {
+function suggestedCuts(words, from = 0) {
   const cuts = [];
-  let start = 0;
-  for (let i = 1; i < words.length; i++) {
+  let start = from;
+  for (let i = from + 1; i < words.length; i++) {
     const length = i - start;
     const previous = words[i - 1];
     const pause = words[i][2] - previous[3];
@@ -38,10 +42,15 @@ function suggestedCuts(words) {
   return cuts;
 }
 
+function statementCuts(state) {
+  if (state.inputStart === undefined) return state.cuts ?? suggestedCuts(state.words);
+  return [...state.cuts, ...suggestedCuts(state.words, state.inputStart)];
+}
+
 function rawStatements(state) {
   if (!state.words.length) return [];
-  const bounds = [0, ...(state.cuts ?? suggestedCuts(state.words))];
-  if (!state.recording) bounds.push(state.words.length);
+  const bounds = [0, ...statementCuts(state)];
+  if (!state.recording && bounds.at(-1) !== state.words.length) bounds.push(state.words.length);
   return bounds.slice(0, -1).map((start, i) => {
     const end = bounds[i + 1], offsets = [];
     const startTime = state.words[start][2];
@@ -63,7 +72,11 @@ function changeRawStatements(state, body) {
   const cut = body.cut;
   if (!Number.isSafeInteger(cut) || cut <= 0 || cut >= state.words.length)
     return { status: 400, error: 'invalid_review' };
-  const cuts = new Set(state.cuts ?? suggestedCuts(state.words));
+  const involved = rawStatements(state).filter(s =>
+    body.action === 'split-raw' ? s.start < cut && cut < s.end : s.end === cut || s.start === cut);
+  if (involved.length !== (body.action === 'split-raw' ? 1 : 2) ||
+      involved.some(s => state.accepted?.[s.start])) return { status: 409, error: 'stale_review' };
+  const cuts = new Set(statementCuts(state));
   if (body.action === 'split-raw') cuts.add(cut);
   else cuts.delete(cut);
   state.cuts = [...cuts].sort((a, b) => a - b);
@@ -71,4 +84,51 @@ function changeRawStatements(state, body) {
   return { status: 200 };
 }
 
-module.exports = { ensureTranscriptionSection, rawStatements, changeRawStatements };
+function acceptRawStatements(state, store, boardId, actor, ranges) {
+  if (state?.mode !== 'raw' || !['a', 'b'].includes(actor) || !Array.isArray(ranges) || !ranges.length)
+    return { status: 400, error: 'invalid_review' };
+  const byStart = new Map(rawStatements(state).map(s => [s.start, s]));
+  const requested = new Map(ranges.map(s => [s?.start, s?.end]));
+  const cards = [...requested].sort(([a], [b]) => a - b).map(([start, end]) => {
+    const statement = byStart.get(start);
+    return statement?.end === end ? statement : null;
+  });
+  if (cards.some(s => !s || !s.text)) return { status: 409, error: 'stale_review' };
+  ensureTranscriptionSection(state, store, boardId);
+  const sectionPath = 'items/' + state.id, section = store.get(sectionPath);
+  const ordered = store.query('items').map(({ data }) => data)
+    .filter(card => card.type === 'card' && card.mode !== 'free' && Number.isFinite(card.ord))
+    .sort((a, b) => a.ord - b.ord);
+  const accepted = { ...state.accepted };
+  const changes = [];
+  let endOrd = section.endOrd ?? section.ord;
+  for (const statement of cards) {
+    if (accepted[statement.start]) continue;
+    const id = crypto.createHash('sha256')
+      .update(JSON.stringify([boardId, state.id, statement.start])).digest('hex').slice(0, 32);
+    const path = 'items/' + id;
+    const existing = store.get(path);
+    if (existing && (existing.source?.recordingId !== state.id ||
+        existing.source.wordEnd !== statement.end - 1)) return { status: 409, error: 'stale_review' };
+    if (!existing) {
+      const next = ordered.findIndex(card => card.ord > section.ord &&
+        (card.ord > endOrd || (card.source?.recordingId === state.id && card.source.wordStart > statement.start)));
+      const left = next < 0 ? endOrd : ordered[next - 1]?.ord ?? section.ord;
+      const ord = next < 0 ? left + 1 : (left + ordered[next].ord) / 2;
+      const card = { type: 'card', bid: boardId, by: actor, mode: 'flow', ord,
+        title: '', text: statement.text, ts: Date.now(), v: 1, acc: {}, transcriptionInput: true,
+        source: { recordingId: state.id, wordStart: statement.start, wordEnd: statement.end - 1 } };
+      changes.push([path, card]);
+      ordered.splice(next < 0 ? ordered.length : next, 0, card);
+      endOrd = Math.max(endOrd, ord);
+    }
+    accepted[statement.start] = id;
+  }
+  if (changes.length) store.batch([...changes, [sectionPath, { ...section, endOrd }]]);
+  state.accepted = accepted;
+  state.revision++;
+  return { status: 200 };
+}
+
+module.exports = { ensureTranscriptionSection, inputSectionId, statementCuts, rawStatements,
+  changeRawStatements, acceptRawStatements };

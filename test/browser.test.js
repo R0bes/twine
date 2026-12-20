@@ -391,7 +391,8 @@ test('browser', { skip }, async t => {
     await sleep(700);
     await mira.click('.board .open');
     miraB = await boardOf(mira);
-    await miraB.waitForFunction(n => typeof items !== 'undefined' && items.size === n, { timeout: 15000 }, expected);
+    await miraB.waitForFunction(n => [...items.values()].filter(item => !item.transcription).length === n,
+      { timeout: 15000 }, expected);
     assert.match(await miraB.$eval('#bt', e => e.value), /Filmabend/);
     await miraB.waitForFunction(() => document.querySelectorAll('#flow .it').length > 20);
     await miraB.waitForFunction(() => {
@@ -439,6 +440,8 @@ test('browser', { skip }, async t => {
     await page.$eval('#plus', e => e.click());
     const frame = await boardOf(page);
     await frame.waitForFunction(() => me === 'a' && tr?.loaded && !tr.state);
+    await frame.waitForSelector('.tc-raw #comp', { visible: true });
+    assert.equal(await frame.$eval('#now-card .tc-title', el => el.textContent), 'Input');
     await frame.$eval('#now-card', el => { el.sameElement = true; });
     return { page, frame };
   }
@@ -447,13 +450,13 @@ test('browser', { skip }, async t => {
     await frame.waitForFunction(text => !tr.capture && tr.state?.transcript === text && !tr.state.recording,
       { timeout: 20000 }, expected);
     assert.equal(await frame.$eval('#now-card .tc-final', e => e.textContent), '');
-    assert.equal(await frame.$eval('.tc-raw', e => e.hidden), true);
+    assert.equal(await frame.$eval('.tc-raw .tc-text', e => e.hidden), true);
     assert.equal(await frame.$eval('.tc-proposal-text', e => e.textContent), expected);
     assert.ok(await frame.$eval('.tc-proposals', el =>
       el.compareDocumentPosition(document.querySelector('.tc-raw')) & Node.DOCUMENT_POSITION_FOLLOWING));
     assert.equal(await frame.$eval('#now-card .tc-partial', e => e.textContent), '');
     assert.equal(await frame.$eval('#now-card', e => e.sameElement), true, 'the Now Card itself remains in place');
-    assert.ok(await frame.$('#now-card.transcribing article[aria-label="Rohtranskript"]'));
+    assert.ok(await frame.$('#now-card.transcribing article[aria-label="Eingabe"]'));
     assert.ok(await frame.$('.tc-content > .ih .ab svg'));
     assert.ok(await frame.$('.tc-content > .ih button[aria-label="Karte teilen"] svg'));
     assert.ok(await frame.$eval('.tc-content[data-tr-start]', card => {
@@ -470,7 +473,7 @@ test('browser', { skip }, async t => {
     assert.equal(await frame.$eval('#rail .tl.n', e => e.textContent), 'Jetzt');
     assert.ok(await frame.$('#rail .rcon.now-link'));
     assert.equal((await frame.$$('#rail .rd.m.rn')).length, 2, 'the Now range has a start and end marker');
-    assert.equal(await frame.$eval('#now-card #comp', e => getComputedStyle(e).display), 'none');
+    assert.ok(await frame.$('.tc-raw #comp'));
     assert.equal(await frame.evaluate(() => tr.state.cards.length), 0);
     const id = await frame.evaluate(() => cur);
     const base = path.join(srv.data, 'boards', 'temp', id + '.transcription');
@@ -534,12 +537,26 @@ test('browser', { skip }, async t => {
     }
     await reopened.waitForFunction(() => document.querySelectorAll('.tc-content[data-tr-start]').length === 2);
     assert.deepEqual(await reopened.$$eval('.tc-proposal-text', els => els.map(e => e.textContent)), ['First Second', 'Third']);
-    assert.equal(await reopened.$eval('.tc-raw', e => e.hidden), true);
+    assert.equal(await reopened.$eval('.tc-raw .tc-text', e => e.hidden), true);
     await reopened.click('[data-tr-action="merge"]');
     await reopened.waitForFunction(() => document.querySelectorAll('.tc-proposal-text').length === 1 &&
       document.querySelector('.tc-proposal-text')?.textContent === 'First Second Third');
     assert.deepEqual(await reopened.evaluate(() => tr.state.statements.map(s => s.text)), ['First Second Third']);
     assert.equal(await reopened.$eval('.tc-time', el => el.textContent), 'Start 0:00 · Dauer 0:00,3');
+    await reopened.click('[data-tr-action="accept"]');
+    await reopened.waitForFunction(() => !tr.state.statements.length &&
+      [...items.values()].some(item => item.source?.recordingId === tr.state.id));
+    const [nextFile] = await Promise.all([
+      page.waitForFileChooser(), reopened.click('#now-card [data-act="audiofile"]')
+    ]);
+    await nextFile.accept([fixture]);
+    await reopened.waitForFunction(() => !tr.capture && !tr.state.recording &&
+      tr.state.total === 6 && tr.state.statements.length === 1);
+    assert.equal(await reopened.$eval('.tc-time', el => el.textContent), 'Start 0:03 · Dauer 0:00,3');
+    await reopened.click('[data-tr-action="accept-all"]');
+    await reopened.waitForFunction(() => !tr.state.statements.length &&
+      [...items.values()].filter(item => item.source?.recordingId === tr.state.id).length === 2);
+    assert.equal(await reopened.$$eval('.secw:has(#now-card) .it [data-act="sourceAudio"]', nodes => nodes.length), 2);
   });
   await t.test('a dropped audio file uses the same Audiopsy file endpoint', async () => {
     const { page, frame } = await rawBoard('Drop');
@@ -558,7 +575,12 @@ test('browser', { skip }, async t => {
     page.once('dialog', dialog => dialog.accept());
     await frame.click('#now-card [data-act="mic"]');
     await frame.waitForFunction(() => document.querySelector('.tc-raw .tc-final')?.textContent === 'First', { timeout: 20000 });
-    assert.equal(await frame.$eval('#now-card .tc-title', e => e.textContent), 'Live-Transkription');
+    assert.equal(await frame.$eval('#now-card .tc-title', e => e.textContent), 'Input');
+    await frame.type('#comp', 'Getippt während der Aufnahme');
+    await page.keyboard.press('Enter');
+    await frame.waitForFunction(() => tr.capture && [...document.querySelectorAll('#flow .it .tx')]
+      .some(el => el.textContent === 'Getippt während der Aufnahme'));
+    assert.equal(await frame.evaluate(() => document.activeElement?.id), 'comp');
     await frame.click('#now-card [data-tr-action="stop"]');
     await assertRawFinished(page, frame, index, 'microphone');
     assert.ok(streams[index].chunks.length >= 2);

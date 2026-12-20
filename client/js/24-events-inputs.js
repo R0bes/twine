@@ -200,7 +200,7 @@ document.addEventListener('keydown', e => {
     const v = t.value;
     t.value = '';
     const id = appendCard(v);
-    if (id && !(e.ctrlKey || e.metaKey)) {
+    if (id && !tr?.capture && !tr?.state?.recording && !(e.ctrlKey || e.metaKey)) {
       sel = id;
       fresh.add(id);
       focusEd = 'ptitle';

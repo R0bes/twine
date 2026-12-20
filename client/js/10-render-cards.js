@@ -258,7 +258,7 @@ function cardHTML(it) {
     timeRole = role === 'zeitpunkt' || role === 'abschnitt',
     col = timeRole ? colorOf(it) : '';
   const cls = ['it', 'k-card', 'r-' + (role || 'karte')];
-  if (!timeRole) cls.push('p-' + (p || 'a'));
+  if (!timeRole && !it.transcriptionInput) cls.push('p-' + (p || 'a'));
   if (col && role !== 'abschnitt') cls.push('cc');
   const bg = timeRole ? bgOf(it) : '';
   if (bg) cls.push('bg-' + (bg[0] === 'p' ? 'p' : bg));
@@ -278,7 +278,7 @@ function cardHTML(it) {
   if (it.mode === 'free') cls.push('free');
   let style =
     `--rk:${AK[kindOf(it)]};` +
-    (!timeRole && p ? `--pc:${pc(p)};` : '') +
+    (!timeRole && p && !it.transcriptionInput ? `--pc:${pc(p)};` : '') +
     (bg && bg[0] === 'p' && !timeRole ? `--pt:${pc(bg[1])};` : '') +
     (col ? `--cc:${col};` : '') +
     (lk ? `--lk:${pc(lk)};` : '');
@@ -503,13 +503,14 @@ function renderFlow() {
       ? `<div class="sech ${w}" data-sech="${w}" data-id="${esc(sid)}" title="${w === 'top' ? 'Anfang' : 'Ende'} des Abschnitts verschieben"><i></i></div>`
       : '';
   const closeSec = (a, b) => {
-    h += insHTML(a, b, open.id) + handle(open.id, 'bot') + '</div>' + insHTML(a, b, null, open.id);
+    h += (open.transcription ? nowCard : insHTML(a, b, open.id) + handle(open.id, 'bot')) +
+      '</div>' + insHTML(a, b, null, open.id);
     const o = open;
     open = null;
     return o;
   };
   const spkP = me && spk && spk !== me ? spk : me;
-  const nowCard = `<div id="now-card" class="now${spkP !== me ? ' forother' : ''}" style="${me ? '--pc:' + pc(spkP) : ''}">${me ? `<button class="spkb" data-act="spkt" style="--pc:${pc(spkP)}" data-tip="${spkP === me ? 'Ich spreche' : 'Für ' + esc(pname(spkP)) + ' mitschreiben'}" aria-label="Sprecher:in wechseln, jetzt ${esc(pname(spkP))}"><i class="pdot"></i></button>` : ''}<textarea id="comp" data-key="comp" rows="1" placeholder="…" aria-label="Neue Karte jetzt" title="Enter: anlegen und Details öffnen · Strg+Enter: anlegen und weiterschreiben"${me ? '' : ' disabled'}></textarea>${me ? `<span class="recst"><i></i><i></i><i></i><i></i><i></i><b class="rect">0:00</b></span><button class="micb" data-act="audiofile" aria-label="Audiodatei öffnen" data-tip="Audiodatei öffnen">${ic('audiofile')}</button><button class="micb" data-act="mic" aria-label="Live-Transkription starten" data-tip="Live-Transkription starten">${ic('mic')}</button>` : ''}<section id="transcription-card" aria-label="Transkription" hidden></section></div>`;
+  const nowCard = `<div id="now-card" class="now${spkP !== me ? ' forother' : ''}" style="${me ? '--pc:' + pc(spkP) : ''}">${me ? `<button class="spkb" data-act="spkt" style="--pc:${pc(spkP)}" data-tip="${spkP === me ? 'Ich spreche' : 'Für ' + esc(pname(spkP)) + ' mitschreiben'}" aria-label="Sprecher:in wechseln, jetzt ${esc(pname(spkP))}"><i class="pdot"></i></button>` : ''}<textarea id="comp" data-key="comp" rows="1" placeholder="Text eingeben …" aria-label="Text eingeben" title="Enter: Karte anlegen und Details öffnen · Strg+Enter: anlegen und weiterschreiben"${me ? '' : ' disabled'}></textarea>${me ? `<button class="micb" data-act="audiofile" aria-label="Audiodatei öffnen" data-tip="Audiodatei öffnen">${ic('audiofile')}</button><button class="micb" data-act="mic" aria-label="Live-Transkription starten" data-tip="Live-Transkription starten">${ic('mic')}</button>` : ''}<section id="transcription-card" aria-label="Input-Bereich" hidden></section></div>`;
   let lastTs = null;
   const airy = (() => {
     const seq = f.map(x => x.id),
@@ -554,7 +555,7 @@ function renderFlow() {
       h +=
         `<div class="secw${sel === it.id ? ' sel' : ''}${c ? ' sb' : ''}${isObj(it.del) ? ' delreq' : ''}${me && !it.transcription && !it.del && !accepted(it, me) && !fresh.has(it.id) ? ' todo' : ''}" data-sec="${esc(it.id)}" style="${c ? '--sb:' + c : ''}">` +
         handle(it.id, 'top') +
-        (it.transcription ? nowCard : cardHTML(it));
+        (it.transcription ? '' : cardHTML(it));
       open = it;
     } else {
       if (!closed) h += insHTML(prev, o, open && open.id);

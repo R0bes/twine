@@ -92,8 +92,11 @@ async function api(req, res, url, body) {
     out = result || { status: 404, error: 'audio_not_found' };
   }
   else if (what === 'boards' && sub === 'transcription' && !iid && ['GET', 'POST'].includes(m))
-    out = await boards.buddy(id, token, (file, store) =>
-      sessions.has(id) ? sessions.get(id).access(store, m, body) : transcription(file, store, id, m, body));
+    out = await boards.buddy(id, token, (file, store) => {
+      const actor = boards.seat(id, token);
+      return sessions.has(id) ? sessions.get(id).access(store, m, body, actor)
+        : transcription(file, store, id, m, body, undefined, actor);
+    });
   else if (what === 'boards' && sub === 'buddy' && !iid && m === 'GET')
     out = boards.buddy(id, token, (file, store, b) => b.status(file));
   else if (what === 'boards' && sub === 'buddy' && iid === 'export' && m === 'GET')

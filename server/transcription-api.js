@@ -6,11 +6,11 @@ const { createBuffer } = require('./transcription-buffer');
 const { createReconstructor } = require('./reconstruction');
 const { reviewContributions, transcriptionView, REVIEW_ACTIONS } = require('./transcription-review');
 const { loadExperiment } = require('./experiment');
-const { ensureTranscriptionSection, changeRawStatements } = require('./transcription-section');
+const { ensureTranscriptionSection, changeRawStatements, acceptRawStatements } = require('./transcription-section');
 const active = new Set();
 const client = createReconstructor();
 
-function transcription(file, store, boardId, method, body, reconstruct = (input, options) => client.reconstruct(input, options)) {
+function transcription(file, store, boardId, method, body, reconstruct = (input, options) => client.reconstruct(input, options), actor) {
   file = file.replace(/\.buddy\.json$/, '.transcription.json');
   const read = () => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
   const save = state => {
@@ -21,6 +21,12 @@ function transcription(file, store, boardId, method, body, reconstruct = (input,
   const response = () => transcriptionView(state, { busy: active.has(file) });
   if (method === 'GET') {
     ensureTranscriptionSection(state, store, boardId);
+    return response();
+  }
+  if (body.action === 'accept-raw') {
+    const result = acceptRawStatements(state, store, boardId, actor, body.ranges);
+    if (result.status !== 200) return result;
+    save(state);
     return response();
   }
   if (body.action === 'split-raw' || body.action === 'merge-raw') {

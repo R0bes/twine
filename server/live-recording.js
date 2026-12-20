@@ -7,29 +7,39 @@ const { createBuffer } = require('./transcription-buffer');
 const { active, client } = require('./transcription-api');
 const { reviewContributions, transcriptionView, REVIEW_ACTIONS } = require('./transcription-review');
 const { loadExperiment } = require('./experiment');
-const { ensureTranscriptionSection } = require('./transcription-section');
+const { ensureTranscriptionSection, inputSectionId, statementCuts, rawStatements, acceptRawStatements } = require('./transcription-section');
 const sessions = new Map();
 
 function attachRecording(ws, { file, boardId, authorized, participants, connect = openAudiopsy,
   connectFile = openAudiopsyFile, reconstruct = (input, options) => client.reconstruct(input, options),
   experiment }) {
   const send = data => { if (ws.readyState === 1) ws.send(JSON.stringify(data)); };
-  if (sessions.size || active.has(file) || fs.existsSync(file) || fs.existsSync(file.replace(/\.json$/, '.pcm'))) {
+  const audio = file.replace(/\.json$/, '.pcm');
+  let previous;
+  try { if (fs.existsSync(file)) previous = JSON.parse(fs.readFileSync(file, 'utf8')); }
+  catch { ws.close(4009, 'recording exists'); return; }
+  if (sessions.size || active.has(file) || (fs.existsSync(audio) && !previous) || (previous && previous.mode !== 'raw')) {
     ws.close(4009, 'recording exists'); return;
   }
   let settings, buffer, rawOnly = false;
   let stream, fd, state, finished = false, processing = null, ending = false;
-  const audio = file.replace(/\.json$/, '.pcm');
+  let timeOffset = 0, wordOffset = 0;
   const save = () => {
     fs.writeFileSync(file + '.tmp', JSON.stringify(state), { mode: 0o600 });
     fs.renameSync(file + '.tmp', file);
   };
   let processTimer;
   sessions.set(boardId, {
-    access(store, method, body) {
+    access(store, method, body, actor) {
       if (method === 'GET') {
         ensureTranscriptionSection(state, store, boardId);
         return transcriptionView(state, { busy: !!processing, recording: true });
+      }
+      if (state && rawOnly && body.action === 'accept-raw') {
+        const result = acceptRawStatements(state, store, boardId, actor, body.ranges);
+        if (result.status !== 200) return result;
+        save();
+        return transcriptionView(state, { recording: true });
       }
       if (!state || rawOnly || !REVIEW_ACTIONS.has(body.action)) return { status: 409, error: 'recording_active' };
       const result = reviewContributions(state, store, boardId, body);
@@ -74,6 +84,9 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
           if (!error) await kick(true).catch(() => { state.error = 'Reconstruction failed'; });
           if (!state.error && state.words.length && state.cards.at(-1)?.wordEnd !== state.words.at(-1)[0])
             state.error = 'Unprocessed transcript words remain';
+        } else if (state.inputStart !== undefined) {
+          state.cuts = statementCuts(state).filter(cut => cut < state.words.length);
+          delete state.inputStart;
         }
         state.recording = false;
         state.error = error || state.error;
@@ -111,23 +124,41 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
         if (rawOnly && !['microphone', 'file'].includes(msg.source)) throw new Error('Invalid audio source');
         if (!Number.isInteger(msg.sampleRate) || msg.sampleRate < 8000 || msg.sampleRate > 96000)
           throw new Error('Invalid sample rate');
+        if (previous && (!rawOnly || previous.sampleRate !== msg.sampleRate || !fs.existsSync(audio)))
+          throw new Error('The previous recording cannot be continued with this audio format');
         // Raw transcription must work without Ollama or an experiment configuration.
         if (!rawOnly) settings = experiment || loadExperiment();
-        buffer = createBuffer({ ...settings, participants, reconstruct: input => reconstruct(input, settings) });
+        if (!rawOnly)
+          buffer = createBuffer({ ...settings, participants, reconstruct: input => reconstruct(input, settings) });
         const connectSource = rawOnly && msg.source === 'file' ? connectFile : connect;
         stream = connectSource({ sampleRate: msg.sampleRate });
-        fd = fs.openSync(audio, 'wx', 0o600);
-        state = { id: crypto.randomUUID(), words: [], cards: [], revision: 0,
-          error: null, recording: true, sampleRate: msg.sampleRate, audioBytes: 0,
-          ...(rawOnly ? { mode: 'raw', source: msg.source,
-            ...(msg.source === 'file' && typeof msg.fileName === 'string' ? { fileName: msg.fileName.slice(0, 255) } : {})
+        fd = fs.openSync(audio, previous ? 'a' : 'wx', 0o600);
+        const base = previous || { id: rawOnly ? inputSectionId(boardId) : crypto.randomUUID(),
+          words: [], cards: [], revision: 0 };
+        const audioBytes = fs.fstatSync(fd).size;
+        wordOffset = base.words.length;
+        timeOffset = audioBytes / (2 * msg.sampleRate);
+        state = { ...base, revision: base.revision + (previous ? 1 : 0),
+          error: null, recording: true, sampleRate: msg.sampleRate, audioBytes,
+          ...(rawOnly ? { mode: 'raw', source: msg.source, inputStart: wordOffset,
+            cuts: rawStatements({ ...base, recording: false }).map(s => s.end),
+            fileName: msg.source === 'file' && typeof msg.fileName === 'string' ? msg.fileName.slice(0, 255) : undefined
           } : { experiment: settings }) };
         save();
-        stream.events.on('ready', () => send({ type: 'ready' }));
+        stream.events.on('ready', () => send({ type: 'ready', wordOffset }));
         stream.events.on('partial', text => send({ type: 'partial', text }));
         stream.events.on('segment', () => send({ type: 'segment' }));
         stream.events.on('final', event => {
           if (finished) return;
+          if (rawOnly) {
+            const words = event.words.map(([i, text, start, end, p]) =>
+              [i + wordOffset, text, start + timeOffset, end + timeOffset, p]);
+            state.words.push(...words);
+            state.revision++;
+            save();
+            send({ type: 'final', words });
+            return;
+          }
           buffer.append(event.words);
           persistBuffer();
           send(event);

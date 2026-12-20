@@ -421,7 +421,7 @@ document.addEventListener('click', e => {
       selectAudioFile();
       break;
     case 'mic':
-      void startRawTranscription();
+      queueRawInput();
       break;
     case 'clock':
       if (me && sel) {

@@ -28,6 +28,11 @@
 .tc-heading .tc-title { flex: 0 1 auto; }
 .tc-source-icon { display: inline-flex; align-self: center; color: var(--acc); }
 .tc-filename, .tc-state, .tc-notice { color: var(--mute); font-size: 12px; overflow-wrap: anywhere; }
+.tc-input-controls { display: flex; align-items: flex-start; gap: 4px; }
+.tc-input-controls #comp { min-width: 0; }
+.tc-queue { color: var(--mute); font-size: 12px; padding: 0 4px 4px; }
+.tc-accept-all.mini { width: auto; padding: 0 7px; color: var(--acc); white-space: nowrap; }
+.tc-accept-all .i { margin-right: 4px; }
 .tc-state.recording::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e03131; margin-right: 6px; }
 .tc-stop { color: #e03131; width: 32px; height: 32px; }
 .tc-stop:hover { background: color-mix(in srgb, #e03131 11%, transparent); }

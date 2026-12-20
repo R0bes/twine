@@ -10,7 +10,7 @@ function syncTranscriptionCard() {
     tr?.capture?.stop();
     if (trPoll) clearInterval(trPoll);
     const v = tr = { board: cur, state: null, capture: null, loaded: false, fetching: false,
-      notice: '', last: null, splitStart: null, splitCut: null };
+      notice: '', last: null, splitStart: null, splitCut: null, queue: [] };
     void refreshTranscription(v);
     trPoll = setInterval(() => {
       if (tr === v && cur === v.board) void refreshTranscription(v);
@@ -31,6 +31,7 @@ async function refreshTranscription(v) {
       v.capture.pending = v.capture.pending.filter(word => word[0] >= v.state.total);
     if (state && v.last && state.total >= v.last.total) v.last = null;
     paintTranscription();
+    if (!v.capture && !state?.recording && v.queue.length) void startRawTranscription(v.queue.shift());
   } catch (e) {
     if (tr === v && !v.loaded) toast('Transkription konnte nicht geladen werden.', 3000, true);
   } finally { v.fetching = false; }
@@ -104,23 +105,34 @@ function renderTranscriptionCard() {
   const host = $('#transcription-card'), now = $('#now-card');
   if (!host || !now || !tr || tr.board !== cur) return false;
   const c = tr.capture, s = tr.last && (!tr.state || tr.last.total >= tr.state.total) ? tr.last : tr.state;
-  const show = !!(c || s);
-  const changed = host.hidden === show;
-  host.hidden = !show;
-  now.classList.toggle('transcribing', show);
-  if (!show) return changed;
-  if (!host.firstElementChild) host.innerHTML = `<header class="ih r-abschnitt tc-header">
+  const changed = host.hidden;
+  host.hidden = false;
+  now.classList.add('transcribing');
+  if (!host.firstElementChild) {
+    host.innerHTML = `<header class="ih r-abschnitt tc-header">
     <div class="tz tc-heading"><span class="tc-source-icon"></span><b class="ttl tc-title"></b><span class="tc-filename"></span></div>
-    <div class="bd tc-controls"><span class="tc-state"></span><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
+    <div class="bd tc-controls"><span class="tc-state"></span><button class="mini tc-accept-all" data-tr-action="accept-all" hidden>${ic('check')} Alle annehmen</button></div>
     </header>
     <div class="tc-notice" role="status" hidden></div>
     <section class="tc-proposals" aria-label="Kartenvorschläge" hidden>
       <h3>Kartenvorschläge</h3><div class="tc-statements"></div>
     </section>
-    <article class="tc-content tc-raw" tabindex="0" aria-label="Rohtranskript">
-      ${transcriptCardHeader('Rohtranskript')}
+    <article class="tc-content tc-raw" tabindex="0" aria-label="Eingabe">
+      ${transcriptCardHeader('Eingabe')}
       <div class="tx tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div>
+      <div class="tc-input-controls"><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
+      <div class="tc-queue" role="status" hidden></div>
     </article>`;
+    const controls = host.querySelector('.tc-input-controls');
+    controls.prepend(...now.querySelectorAll(':scope > .spkb, :scope > #comp, :scope > .micb'));
+    const stopButton = controls.querySelector('.tc-stop');
+    stopButton.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      // The input section may move as the typed card arrives through board sync.
+      event.preventDefault();
+      stopButton.setPointerCapture(event.pointerId);
+    });
+  }
   const source = c?.source || s?.source;
   const isLive = source === 'microphone';
   const recording = !!c || !!s?.recording || !!tr.state?.recording;
@@ -135,36 +147,55 @@ function renderTranscriptionCard() {
   const savedText = proposalState?.unassignedText ?? proposalState?.transcript ?? '';
   const text = [savedText, ...pending.map(w => w[1].trim())].join(' ').trim().replace(/\s+([,.;:!?…])/g, '$1');
   const partial = c?.partial || '';
-  const title = isLive && recording ? 'Live-Transkription' : 'Transkription';
-  const icon = host.querySelector('.tc-source-icon');
-  if (icon.dataset.source !== source) {
-    icon.dataset.source = source || '';
-    icon.innerHTML = ic(isLive ? 'mic' : 'audiofile');
+  const speaker = spk && spk !== me ? spk : me;
+  const speakerButton = host.querySelector('.spkb');
+  if (speakerButton && speaker) {
+    speakerButton.style.setProperty('--pc', pc(speaker));
+    speakerButton.setAttribute('aria-label', 'Sprecher:in wechseln, jetzt ' + pname(speaker));
+    speakerButton.dataset.tip = speaker === me ? 'Ich spreche' : 'Für ' + pname(speaker) + ' mitschreiben';
   }
-  host.querySelector('.tc-title').textContent = title;
+  const mic = host.querySelector('[data-act="mic"]');
+  if (mic) {
+    const label = recording ? 'Mikrofonaufnahme vormerken' : 'Live-Transkription starten';
+    mic.setAttribute('aria-label', label);
+    mic.dataset.tip = label;
+  }
+  const icon = host.querySelector('.tc-source-icon');
+  if (icon.dataset.source !== (source || '')) {
+    icon.dataset.source = source || '';
+    icon.innerHTML = source ? ic(isLive ? 'mic' : 'audiofile') : ic('transcript');
+  }
+  host.querySelector('.tc-title').textContent = 'Input';
   host.querySelector('.tc-filename').textContent = c?.fileName || s?.fileName || '';
   const status = host.querySelector('.tc-state');
-  const statusText = c?.status || (recording ? 'Läuft …' : s?.mode === 'raw' && s?.error ? 'Unterbrochen' : 'Abgeschlossen');
+  const statusText = c?.status || (recording ? 'Läuft …' : s?.source ? s.error ? 'Unterbrochen' : 'Abgeschlossen' : '');
   const statusChanged = status.textContent !== statusText;
   status.textContent = statusText;
   status.classList.toggle('recording', recording);
   const stop = host.querySelector('.tc-stop');
   stop.hidden = !c;
   stop.disabled = !!c?.stopping;
+  const acceptAll = host.querySelector('.tc-accept-all');
+  acceptAll.hidden = !me || !drafts.length;
+  const queue = host.querySelector('.tc-queue');
+  queue.hidden = !tr.queue.length;
+  queue.textContent = tr.queue.length + (tr.queue.length === 1 ? ' Audioeingabe wartet.' : ' Audioeingaben warten.');
   statements.parentElement.hidden = !drafts.length;
   const key = drafts.length
-    ? proposalState.id + ':' + (recording ? 'live-' + drafts.at(-1).end : proposalState.revision) + ':' + tr.splitStart
+    ? proposalState.id + ':' + (recording ? drafts.map(d => d.start + '-' + d.end).join(',') : proposalState.revision) +
+      ':' + recording + ':' + me + ':' + tr.splitStart
     : '';
   let textChanged = statements.dataset.view !== key;
   if (textChanged) {
     statements.dataset.view = key;
     statements.innerHTML = drafts.map(({ start, end, text, startTime, duration }, i) => {
       const splitting = start === tr.splitStart;
-      const actions = recording ? '' : splitting
+      const actions = !me ? '' : splitting
         ? transcriptAction('apply-split', 'check', 'Hier teilen') + transcriptAction('cancel-split', 'x', 'Abbrechen')
-        : end > start + 1 ? transcriptAction('split', 'split', 'Karte teilen') : '';
+        : (!recording && end > start + 1 ? transcriptAction('split', 'split', 'Karte teilen') : '') +
+          transcriptAction('accept', 'check', 'Vorschlag annehmen');
       const time = `<span class="tm tc-time">Start ${transcriptTime(startTime)} · Dauer ${transcriptTime(duration)}</span>`;
-      const merge = !recording && !splitting && tr.splitStart === null && i + 1 < drafts.length
+      const merge = me && !recording && !splitting && tr.splitStart === null && drafts[i + 1]?.start === end
         ? `<div class="ins tc-merge" data-tr-start="${start}">
             <button type="button" data-tr-action="merge" aria-label="Vorschläge zusammenführen" title="Vorschläge zusammenführen">${ic('merge')}</button>
           </div>` : '';
@@ -179,8 +210,9 @@ function renderTranscriptionCard() {
   }
   const raw = host.querySelector('.tc-raw');
   const showRaw = recording || !!text || !!partial;
-  const rawVisibilityChanged = raw.hidden === showRaw;
-  raw.hidden = !showRaw;
+  const rawText = raw.querySelector('.tc-text');
+  const rawVisibilityChanged = rawText.hidden === showRaw;
+  rawText.hidden = !showRaw;
   const finalEl = raw.querySelector('.tc-final'), partialEl = raw.querySelector('.tc-partial');
   const finalText = text || (!partial && recording ? 'Warte auf transkribierten Text …' : '');
   const partialText = partial ? (text ? ' ' : '') + partial : '';
@@ -212,11 +244,11 @@ function paintTranscription() {
 
 function selectAudioFile() {
   syncTranscriptionCard();
-  if (!tr || tr.capture || tr.state || tr.last) return;
+  if (!tr || !me) return;
   const input = Object.assign(document.createElement('input'), {
     type: 'file', accept: 'audio/*,.wav,.mp3,.m4a,.mp4,.ogg,.opus,.flac,.aac,.webm'
   });
-  input.onchange = () => { if (input.files?.[0]) void startRawTranscription(input.files[0]); };
+  input.onchange = () => { if (input.files?.[0]) queueRawInput(input.files[0]); };
   input.click();
 }
 
@@ -226,7 +258,7 @@ for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) document.addE
   e.preventDefault();
   if (type === 'dragleave' && now.contains(e.relatedTarget)) return;
   if (type === 'drop' || type === 'dragleave') now.classList.remove('audio-drop');
-  if (!me || tr?.capture || tr?.state || tr?.last) {
+  if (!me || !tr) {
     if (type === 'dragover') e.dataTransfer.dropEffect = 'none';
     return;
   }
@@ -235,7 +267,7 @@ for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) document.addE
     now.classList.add('audio-drop');
   } else if (type === 'drop') {
     if (e.dataTransfer.files.length !== 1) return toast('Bitte eine Audiodatei auswählen.', 3000, true);
-    void startRawTranscription(e.dataTransfer.files[0]);
+    queueRawInput(e.dataTransfer.files[0]);
   }
 });
 document.addEventListener('click', e => {
@@ -248,11 +280,11 @@ document.addEventListener('click', e => {
 async function editTranscriptionDraft(button) {
   const v = tr, state = v?.state;
   if (!state?.statements || v.editing) return;
-  const card = button.closest('[data-tr-start]');
-  const start = Number(card.dataset.trStart);
-  const statement = state.statements.find(item => item.start === start);
-  if (!statement) return;
   const action = button.dataset.trAction;
+  const card = button.closest('[data-tr-start]');
+  const start = Number(card?.dataset.trStart);
+  const statement = state.statements.find(item => item.start === start);
+  if (!statement && action !== 'accept-all') return;
   if (action === 'split' || action === 'cancel-split') {
     v.splitStart = action === 'split' ? start : null;
     v.splitCut = null;
@@ -261,13 +293,16 @@ async function editTranscriptionDraft(button) {
     target.querySelector(action === 'split' ? '.tc-split-marker' : '[data-tr-action="split"]')?.focus();
     return;
   }
-  const cut = action === 'apply-split' ? v.splitCut : statement.end;
+  const accepting = action === 'accept' || action === 'accept-all';
+  const request = accepting
+    ? { action: 'accept-raw', ranges: (action === 'accept-all' ? state.statements : [statement])
+      .map(({ start, end }) => ({ start, end })) }
+    : { action: action === 'merge' ? 'merge-raw' : 'split-raw',
+      cut: action === 'apply-split' ? v.splitCut : statement.end, revision: state.revision };
   v.editing = true;
   button.disabled = true;
   try {
-    const result = await api('POST', trPath(v), {
-      action: action === 'merge' ? 'merge-raw' : 'split-raw', cut, revision: state.revision
-    });
+    const result = await api('POST', trPath(v), request);
     if (tr !== v) return;
     if (!v.state || result.state.revision >= v.state.revision) v.state = result.state;
     v.splitStart = null;
@@ -286,6 +321,17 @@ async function editTranscriptionDraft(button) {
 }
 
 const FILE_SAMPLE_RATE = 16000, FILE_SEGMENT_SECONDS = 60, AUDIO_QUOTA = 512 * 1024 * 1024;
+function queueRawInput(file = null) {
+  syncTranscriptionCard();
+  if (!tr || !me) return;
+  if (!tr.loaded) return toast('Bitte warten, bis das Board geladen ist.', 2000, true);
+  if (file && (!file.size || file.size > AUDIO_QUOTA)) return toast('Audiodatei ist leer oder zu groß.', 4000, true);
+  if (tr.capture || tr.state?.recording || tr.queue.length) {
+    tr.queue.push(file);
+    paintTranscription();
+  } else void startRawTranscription(file);
+}
+
 const trWait = ms => new Promise(resolve => setTimeout(resolve, ms));
 function fileSegmentEnd(decoded, start) {
   const rate = decoded.sampleRate;
@@ -322,7 +368,7 @@ function filePcmChunk(decoded, start, end) {
 
 async function startRawTranscription(file = null) {
   syncTranscriptionCard();
-  if (!tr || tr.capture || tr.state || tr.last || !me) return;
+  if (!tr || tr.capture || tr.state?.recording || !me) return;
   if (!tr.loaded) return toast('Bitte warten, bis das Board geladen ist.', 2000, true);
   if (!window.AudioContext) return toast('Audio wird von diesem Browser nicht unterstützt.', 4000, true);
   if (!file && (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia))
@@ -332,11 +378,9 @@ async function startRawTranscription(file = null) {
   const v = tr;
   const capture = { source: file ? 'file' : 'microphone', fileName: file?.name,
     status: file ? 'Audiodatei wird vorbereitet …' : 'Mikrofon wird vorbereitet …',
-    partial: '', pending: [], count: 0, stopping: false };
+    partial: '', pending: [], count: v.state?.total ?? 0, stopping: false };
   v.capture = capture;
   v.notice = '';
-  // Preserve the text typed into the composer, but replace its visible controls in place.
-  if (document.activeElement === $('#comp')) document.activeElement.blur();
   paintTranscription();
   let context, decoded, media, node, source, socket, wake, timer, stopped = false, cleaned = false, ready = false, endSent = false;
   let fileOffset = 0;
@@ -423,14 +467,14 @@ async function startRawTranscription(file = null) {
   }
   try {
     if (file) {
-      context = new AudioContext({ sampleRate: FILE_SAMPLE_RATE });
+      context = new AudioContext({ sampleRate: v.state?.sampleRate || FILE_SAMPLE_RATE });
       decoded = await context.decodeAudioData(await file.arrayBuffer());
       if (cleaned) return;
       if (!decoded.length || decoded.length * 2 > AUDIO_QUOTA) throw new Error('Dekodierte Audiodatei ist leer oder zu groß.');
       await context.close();
       if (cleaned) return;
     } else {
-      context = new AudioContext();
+      context = new AudioContext({ sampleRate: v.state?.sampleRate || FILE_SAMPLE_RATE });
       await context.resume();
       media = await navigator.mediaDevices.getUserMedia({ audio: {
         channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false
@@ -455,6 +499,7 @@ async function startRawTranscription(file = null) {
       if (event.type === 'ready') {
         if (ready) return fail('Doppelte Aufnahmebestätigung.');
         ready = true;
+        capture.count = event.wordOffset ?? capture.count;
         clearTimeout(timer);
         if (file) {
           void uploadFileSegment().catch(error => fail(error.message));
