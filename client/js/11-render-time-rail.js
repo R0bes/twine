@@ -76,11 +76,10 @@ function renderRail() {
   const s = view.s,
     fs = (11.5 / s).toFixed(2),
     top = 40,
-    nr = wrect(now.closest('.secw') || now),
+    nr = wrect(now.querySelector('article[aria-label="Eingabe"]') || now),
     section = now.classList.contains('transcribing'),
-    nowY = nr.y + (section ? 22 : nr.h / 2),
-    endY = section ? nr.y + nr.h - 14 : nowY,
-    railEndY = section ? wrect(flow).y + wrect(flow).h : endY,
+    nowY = nr.y + nr.h / 2,
+    railEndY = nowY,
     nowTs = Date.now();
   const b = boards.find(x => x.id === cur);
   const anchors = [],
@@ -198,9 +197,7 @@ function renderRail() {
   anchorLbl.forEach(l => labels.push(l));
   labels.push({ y: nowY, pri: section ? 11 : 8, html: `<span class="tl n" style="top:${nowY}px;font-size:${fs}px">Jetzt</span>` });
   if (section) {
-    h += `<i class="now-span" style="top:${nowY}px;height:${endY - nowY}px"></i>
-      <i class="rcon now-link" style="top:${nowY}px;left:92px;width:${Math.max(0, nr.x - 92)}px"></i>
-      <i class="rd m rn end" style="top:${endY}px"></i>`;
+    h += `<i class="rcon now-link" style="top:${nowY}px;left:92px;width:${Math.max(0, nr.x - 92)}px"></i>`;
   }
   h += `<i class="rd rn${section ? ' m' : ''}" style="top:${nowY}px" title="${esc(fmtTs(nowTs))}"></i>`;
   // dates, now, time points and sections always count; card times and ticks only as loose orientation
