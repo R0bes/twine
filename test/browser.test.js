@@ -538,7 +538,14 @@ test('browser', { skip }, async t => {
       document.querySelector('#now-card').closest('.secw')?.dataset.sec === tr.state.id);
     assert.equal(await frame.$eval('#rail .tl.n', e => e.textContent), 'Jetzt');
     assert.ok(await frame.$('#rail .rcon.now-link'));
-    assert.equal((await frame.$$('#rail .rd.m.rn')).length, 2, 'the Now range has a start and end marker');
+    assert.equal((await frame.$('#rail .rd.rn')).length, 1, 'Now has a single marker');
+    assert.equal(await frame.$('#rail .now-span'), null);
+    assert.ok(await frame.evaluate(() => {
+      const input = document.querySelector('#now-card article[aria-label="Eingabe"]');
+      const marker = document.querySelector('#rail .rd.rn');
+      const r = wrect(input);
+      return Math.abs(parseFloat(marker.style.top) - (r.y + r.h / 2)) < 1;
+    }), 'Now is aligned with the input card');
     assert.ok(await frame.$('.tc-raw #comp'));
     assert.equal(await frame.evaluate(() => tr.state.cards.length), 0);
     const id = await frame.evaluate(() => cur);
