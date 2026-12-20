@@ -338,8 +338,18 @@ document.addEventListener('click', e => {
       render();
       break;
     }
+    case 'compsend': {
+      const c = $('#comp');
+      if (c && c.value.trim()) {
+        const id = appendCard(c.value);
+        if (id) c.value = '';
+        render();
+        $('#comp')?.focus();
+      }
+      break;
+    }
     case 'spkt': {
-      spk = spk && spk !== me ? null : me === 'a' ? 'b' : 'a';
+      spk = ['a', 'b'].includes(b.dataset.v) ? b.dataset.v : me;
       render();
       setTimeout(() => {
         const c = $('#comp');
