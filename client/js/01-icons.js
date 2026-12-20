@@ -55,7 +55,7 @@ const P = {
   spinner: 'M12 3a9 9 0 109 9',
   swap: 'M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7',
   split: 'M5 4h14v5H5zM5 15h14v5H5zM3 12h18',
-  merge: 'M5 4h14v16H5zM8 9l4 4 4-4M12 13v4',
+  merge: 'M12 2v8M8 6l4 4 4-4M12 22v-8M8 18l4-4 4 4',
   mic: 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM19 11a7 7 0 01-14 0M12 18v3M9 21h6',
   play: 'M8 5l12 7-12 7z',
   stopq: 'M8 8h8v8H8z',

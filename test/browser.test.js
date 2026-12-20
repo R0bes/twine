@@ -567,6 +567,16 @@ test('browser', { skip }, async t => {
       .sort((a, b) => a[0] - b[0])), [[0, 1], [2, 2]]);
     assert.equal(await frame.$eval('.tc-raw .tc-final', e => e.textContent), '');
     assert.ok(await frame.$('.it.draft + .draft-join:has(.join) + .it.draft'));
+    const mergeLayout = await frame.$eval('.draft-join', el => {
+      const button = el.querySelector('.join');
+      const previous = el.previousElementSibling;
+      const next = el.nextElementSibling;
+      return { height: el.offsetHeight, buttonSize: button.offsetHeight,
+        gap: next.offsetTop - previous.offsetTop - previous.offsetHeight };
+    });
+    assert.equal(mergeLayout.height, 0, 'merge adds no row to the draft area');
+    assert.ok(mergeLayout.buttonSize <= 16, 'merge icon is compact');
+    assert.ok(mergeLayout.gap <= 7, 'merge keeps normal card spacing');
     // The changes are in the board's history like any other.
     await frame.evaluate(() => doUndo());
     assert.deepEqual(await texts(frame), ['a:First Second Third']);

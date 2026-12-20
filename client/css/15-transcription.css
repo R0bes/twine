@@ -178,13 +178,26 @@ body.shared #now-card { outline: 2px solid var(--acc); outline-offset: 3px; bord
 }
 #flow > .it + .it, #flow .secw > .it + .it { margin-top: 6px; }
 #flow .draft-area > .it { margin: 0; }
-#flow .draft-area > .it + .it { margin-top: 6px; }
+#flow .draft-area > .it + .it,
+#flow .draft-area > .draft-join + .it { margin-top: 6px; }
 .draft-toolbar { display: flex; justify-content: flex-end; gap: 4px; padding: 0 2px 3px; }
 .draft-toolbar:last-child { padding: 3px 2px 0; }
-.draft-toolbar .mini, .draft-join .join { color: var(--acc); padding: 0; }
-.draft-toolbar .mini:hover, .draft-join .join:hover { background: color-mix(in srgb, var(--acc) 12%, var(--card)); }
-.draft-join { height: 16px; display: flex; justify-content: center; align-items: center; position: relative; z-index: 1; }
-.draft-join .join { background: var(--card); border: 1px solid color-mix(in srgb, var(--acc) 55%, var(--line)); border-radius: 50%; min-width: 22px; min-height: 22px; width: 22px; height: 22px; }
+.draft-toolbar .mini { color: var(--acc); padding: 0; }
+.draft-toolbar .mini:hover { background: color-mix(in srgb, var(--acc) 12%, var(--card)); }
+/* Overlay the normal card gap; the merge affordance adds no layout height. */
+.draft-join { height: 0; display: flex; position: relative; z-index: 2; }
+.draft-join .join {
+  position: absolute; top: 3px; left: 50%; transform: translate(-50%, -50%);
+  display: grid; place-items: center; box-sizing: border-box;
+  width: 16px; height: 16px; min-width: 16px; min-height: 16px;
+  padding: 0; border: 0; border-radius: 4px;
+  background: var(--card); color: var(--mute); opacity: .7;
+}
+.draft-join .join .i { width: 12px; height: 12px; }
+.draft-join .join::before { content: ''; position: absolute; inset: -4px; }
+.draft-join .join:hover, .draft-join .join:focus-visible {
+  color: var(--acc); background: var(--card); opacity: 1;
+}
 .card-comments { border-top: 1px solid var(--line); padding-top: 6px; }
 .card-comments li { border-left: 2px solid var(--pc); padding-left: 6px; align-items: flex-start; }
 .card-comments li > b { color: var(--pc); font-size: 12px; }
