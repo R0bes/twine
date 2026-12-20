@@ -17,7 +17,7 @@ test('promotes reviewed text with source and no agreement', () => {
   const card = s.get('items/' + result.id);
   assert.equal(card.type, 'card');
   assert.equal(card.by, 'a');
-  assert.deepEqual(card.acc, {});
+  assert.equal(card.acc, undefined);
   assert.deepEqual(card.source, { recordingId: 'recording', wordStart: 10, wordEnd: 12 });
   assert.equal(card.text, reviewed.text);
 });
@@ -153,7 +153,7 @@ test('proposals are ordinary cards in the input section, created once', () => {
   const [first, ...rest] = draftsOf(state, s);
   assert.equal(rest.length, 0, 'the open turn is no card yet');
   assert.deepEqual({ ...first, id: undefined }, { id: undefined, type: 'card', bid: 'b1', by: 'b', mode: 'flow',
-    ord: first.ord, draft: true, role: '', title: '', text: 'Eins.', ts: 1000000, v: 1, acc: {},
+    ord: first.ord, draft: true, role: '', title: '', text: 'Eins.', ts: 1000000, v: 1,
     when: { d: '', tm: '', ca: false }, live: true, source: { recordingId: 'input-b1', wordStart: 0, wordEnd: 0 } });
   // Somebody deletes it and types a card later than the next thing that was said.
   const section = s.get('items/input-b1');

@@ -48,7 +48,7 @@ function renderComments() {
           ? `<span class="ack" style="color:${pc(o)}" data-tip="${esc(pname(o))} hat es gesehen">${ic('check')}</span>`
           : '';
       let body =
-        isSel && mine
+        isSel && me
           ? `<div class="ctx" data-cedit="${esc(c.id)}" data-key="cedit:${esc(c.id)}" contenteditable="${CE}">${esc(c.text)}</div>`
           : `<span class="ctx">${esc(c.text)}</span>`;
       let acts = '';
@@ -58,7 +58,7 @@ function renderComments() {
         acts += `<button data-act="creply" data-id="${esc(c.id)}" data-tip="Antworten">${ic('msg')}</button>`;
         if (typeof c.px === 'number')
           acts += `<button data-act="cback" data-id="${esc(c.id)}" data-tip="Zurück an die Karte">${ic('revert')}</button>`;
-        if (mine) acts += `<button data-act="cdel" data-id="${esc(c.id)}" data-tip="Löschen">${ic('trash')}</button>`;
+        acts += `<button data-act="cdel" data-id="${esc(c.id)}" data-tip="Löschen">${ic('trash')}</button>`;
       }
       el.innerHTML = `<b>${esc(pname(p))}</b>${body}${ack}${acts ? `<div class="cacts">${acts}</div>` : ''}${isSel && cmOpen === 'reply' ? `<textarea data-key="cm" data-cm="${esc(c.id)}" rows="1" placeholder="Antwort …" aria-label="Antwort"></textarea>` : ''}`;
       box.appendChild(el);

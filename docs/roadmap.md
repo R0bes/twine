@@ -1,5 +1,7 @@
 # Twine – Roadmap
 
+Aktuelle Priorität und Arbeitsstand: [Conversation Board Refactoring Sprint](conversation-board-sprint.md).
+
 ## Entwicklungsmodus
 
 Prototyping bedeutet geringer Architekturaufwand, nicht geringe Produktqualität. Bestehende Qualität, konsistente Gestaltung, gute Bedienbarkeit und robuste Datenverarbeitung erhalten. Ziel: möglichst heute Abend praktisch nutzbar; kein garantiertes Fertigstellungsdatum und keine Pflicht, alle APs vorher abzuschließen. Kleine kohärente Implementierungen, vorhandene Mechanismen wiederverwenden, gezielte Tests und echte End-to-End-Erprobung. Keine generische Backend-Infrastruktur auf Vorrat; Twine soll perspektivisch NEMA Conversation Frontend werden. Datenintegrität, Zugangsschutz, lokale Speicherung, menschliche Korrekturen und Bestätigungen schützen. Keine automatische externe KI-Übertragung.

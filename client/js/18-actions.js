@@ -37,7 +37,6 @@ function newCard(place, role = '') {
     text: '',
     when: { d: '', tm: '', ca: false },
     v: 1,
-    acc: ownAcc(1),
     ...place
   };
   if (place.mode === 'free') d.w = 280;
@@ -62,8 +61,7 @@ function create(role, place) {
   return id;
 }
 const SESSION_GAP = 3 * 36e5;
-// writing down what the other person says: they are the speaker, I am the one who captured it
-const spkF = () => (!shared && spk && spk !== me ? { by: spk, wb: me, acc: { [me]: 1 } } : {});
+const spkF = () => (!shared && spk && spk !== me ? { by: spk } : {});
 function appendLive(text, role = '', opt = {}) {
   if (!needMe() || !cur) return null;
   const f = flowItems(),
@@ -83,7 +81,6 @@ function appendLive(text, role = '', opt = {}) {
       ...newCard({ mode: 'flow', ord }, 'abschnitt'),
       title: 'Twine Session',
       color: '',
-      acc: {},
       when: { d: iso(now), tm: hm(now), ca: false, cad: false },
       session: true,
       endOrd: ord + 1
@@ -187,8 +184,7 @@ function createRef(src, dst, kind = '') {
     label: '',
     bi: false,
     c: 0,
-    v: 1,
-    acc: ownAcc(1)
+    v: 1
   });
   if (merge && undoStack.length > 1) {
     const a = undoStack.pop(),

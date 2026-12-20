@@ -11,7 +11,6 @@ const BUDDY_ERRORS = {
 };
 const SKIPPED = {
   changed: 'seit dem Export bearbeitet',
-  approved: 'bestätigt, wird nicht gelöscht',
   commented: 'kommentiert, wird nicht gelöscht',
   exists: 'id schon vergeben',
   deleted_since: 'inzwischen gelöscht',
@@ -79,7 +78,6 @@ async function buddyPreview(changes) {
   const n = p.summary.add + p.summary.update + p.summary.delete + p.rounds;
   buddyShow(
     `<p>${p.summary.add} neu · ${p.summary.update} geändert · ${p.summary.delete} gelöscht · Aufnahmen eingearbeitet: ${p.rounds}</p>` +
-      (p.outdated ? `<p>${p.outdated} bereits bestätigte Einträge müssen neu bestätigt werden.</p>` : '') +
       (p.skipped.length
         ? `<hr><p><b>${p.skipped.length} werden ausgelassen</b></p>${list}${p.skipped.length > 8 ? '<p>…</p>' : ''}`
         : '') +

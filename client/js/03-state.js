@@ -11,7 +11,6 @@ const SHARED = 's';
 const actor = () => (shared ? SHARED : me);
 const author = () => (shared && spk) || me; // whose words are being added
 const actorOf = p => (p === SHARED ? p : ab(p));
-const ownAcc = v => (shared ? {} : { [me]: v });
 function notPersonal() {
   if (shared) toast('Das geht nur, wenn das Gerät auf „Nur ich“ steht.', 4000);
   return shared;
@@ -46,8 +45,8 @@ let view = { x: 70, y: 30, s: 1 },
   editingId = null,
   linkFrom = null,
   linkKind = '',
-  showRefs = true,
-  showAgp = false;
+  showRefs = true;
+
 const RDEF = { fc: true, tc: true, fh: true, th: true, sel: false, al: 1, ali: 0.4 };
 const refsHidden = () => refShow.sel || !(refShow.fc || refShow.tc || refShow.fh || refShow.th);
 let refShow = (() => {

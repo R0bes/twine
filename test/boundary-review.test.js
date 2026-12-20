@@ -120,3 +120,16 @@ test('never joins proposals that were split by voice', async t => {
   assert.equal(model.calls.length, 0);
   assert.deepEqual(f.starts(), [0, 1, 2]);
 });
+
+test('keeps a human-corrected draft intact if it changes during inference', async t => {
+  const f = fixture(t, 3);
+  const model = ollama(() => 'weiter', () => {
+    const { id, ...card } = f.cards()[1];
+    f.store.batch([['items/' + id, {
+      ...card, text: 'Corrected by an editor.', source: { ...card.source, manual: true }
+    }]]);
+  });
+  await createBoundaryReviewer({ model: 'test', ...model }).review(f.file, f.withStore);
+  assert.deepEqual(f.starts(), [0, 1, 2]);
+  assert.equal(f.cards()[1].text, 'Corrected by an editor.');
+});

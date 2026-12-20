@@ -100,13 +100,13 @@ test('buddy exchange', async t => {
     ex = await api('GET', base + 'buddy/export');
     assert.strictEqual(ex.format, 'twine-buddy-exchange');
     assert.strictEqual(ex.people.a.n, 'Ada');
-    assert.deepStrictEqual(ex.cards[1], { id: 'k2', by: 'b', text: 'zwei', ord: 2, ok: 'b' });
+    assert.deepStrictEqual(ex.cards[1], { id: 'k2', by: 'b', text: 'zwei', ord: 2 });
     assert.deepStrictEqual(ex.cards[2], { id: 'k3', by: 'a', text: '⟨1:drei⟩', ord: 3 });
     assert.deepStrictEqual(ex.rounds[0].words[0], ['hallo', 0, 0.5, 0.9]);
   });
 
   let answer;
-  await t.test('preview writes nothing; edits made meanwhile and approved entries are protected', async () => {
+  await t.test('preview writes nothing; edits made meanwhile are protected', async () => {
     await write('update', 'items/c1', { text: 'von Hand' });
     answer = changes({
       add: {
@@ -129,7 +129,6 @@ test('buddy exchange', async t => {
     });
     const p = await load(answer, false);
     assert.deepStrictEqual(p.summary, { add: 2, update: 1, delete: 1 });
-    assert.strictEqual(p.outdated, 1);
     assert.deepStrictEqual(Object.fromEntries(p.skipped.map(s => [s.id, s.reason])), {
       k1: 'changed',
       n3: 'no_target',
@@ -155,7 +154,7 @@ test('buddy exchange', async t => {
     assert.strictEqual(now.c2.v, 2);
     assert.deepStrictEqual(now.c2.acc, { b: 1 });
     assert.strictEqual(now.c2.hist[0].text, 'zwei');
-    assert.deepStrictEqual(now[n1].acc, {});
+    assert.equal(now[n1].acc, undefined);
     assert.strictEqual((await api('GET', base + 'buddy')).rounds[0].status, 'integrated');
     const again = await load(answer);
     assert.deepStrictEqual(again.summary, { add: 0, update: 0, delete: 0 });

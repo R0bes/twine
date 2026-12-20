@@ -70,13 +70,6 @@ function norm(d) {
     o.text = str(o.text);
     o.role = ROLES[o.role] !== undefined ? o.role : '';
   }
-  if (AGREEABLE.includes(o.type)) {
-    o.v = num(o.v) || 1;
-    if (!isObj(o.acc)) {
-      o.acc = { ...(isObj(o.conf) ? o.conf : {}) };
-      const p = ab(o.by);
-      if (p && !o.acc[p]) o.acc[p] = o.v;
-    }
-  }
+  if (o.type === 'card' || o.type === 'ref') o.v = num(o.v) || 1;
   return o;
 }

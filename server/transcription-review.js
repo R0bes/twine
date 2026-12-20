@@ -2,7 +2,7 @@
 const crypto = require('node:crypto');
 const { rawStatements } = require('./transcription-section');
 
-// Promotion is separate from agreement with the content of an utterance.
+// Promotion records human review of the transcription.
 function promoteContribution(store, boardId, recordingId, contribution) {
   if (typeof recordingId !== 'string' || !recordingId ||
       !contribution?.confirmed || !['a', 'b'].includes(contribution.speaker) ||
@@ -30,7 +30,7 @@ function promoteContribution(store, boardId, recordingId, contribution) {
   store.batch([[path, {
     type: 'card', bid: boardId, by: contribution.speaker, mode: 'flow',
     ord, role: '', title: '', text: contribution.text, ts: Date.now(),
-    v: 1, acc: {}, when: { ca: false, cad: false, d: '', tm: '' },
+    v: 1, when: { ca: false, cad: false, d: '', tm: '' },
     source: { recordingId, wordStart: contribution.wordStart, wordEnd: contribution.wordEnd }
   }]]);
   return { id, created: true };

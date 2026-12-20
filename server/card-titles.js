@@ -21,7 +21,7 @@ function createTitleSuggester({ model, url = process.env.OLLAMA_URL || 'http://1
     return state.mode === 'raw' && !state.recording ? state : null;
   }
   const untitled = (state, store) => draftsOf(state, store)
-    .filter(card => !card.title && wordCount(card) >= MIN_WORDS && !state.titled?.[card.id]);
+    .filter(card => !card.title && !card.source.manual && wordCount(card) >= MIN_WORDS && !state.titled?.[card.id]);
 
   async function suggest(cards) {
     const ids = cards.map((_, i) => String(i + 1));
@@ -67,7 +67,7 @@ function createTitleSuggester({ model, url = process.env.OLLAMA_URL || 'http://1
         withStore(store => {
           const changes = batch.flatMap((card, i) => {
             const now = store.get('items/' + card.id);
-            return titles[i] && now?.draft && !now.title && now.text === card.text
+            return titles[i] && now?.draft && !now.source?.manual && !now.title && now.text === card.text
               ? [['items/' + card.id, { ...now, title: titles[i] }]] : [];
           });
           if (changes.length) store.batch(changes);

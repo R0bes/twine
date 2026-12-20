@@ -29,7 +29,6 @@ const flowItems = () =>
     .map(([id, v]) => ({ id, ...v }))
     .sort((a, b) => num(a.ord) - num(b.ord));
 const freeItems = () => [];
-const canDelete = it => !!me && (it.role === 'zeitpunkt' || it.role === 'abschnitt' || ab(it.by) === me);
 const isEmpty = it => !it || (it.type === 'card' && !it.title && !(it.text || '').trim() && !hasWhen(it));
 function resolveHl(h, text) {
   const q = h.quote || '';
@@ -70,15 +69,14 @@ const cmtRefs = () =>
     r => (items.get(r.src && r.src.id) || {}).type === 'cmt' || (items.get(r.dst && r.dst.id) || {}).type === 'cmt'
   );
 const FILTERS = () => ({
-  todo: 'Von mir zu bestätigen',
-  open: 'Zustimmung offen',
+  draft: 'Transkriptvorschläge',
   fragen: 'Offene Fragen und Bitten',
   regeln: 'Vereinbarungen',
   merken: 'Gemerkt',
   a: pname('a'),
   b: pname('b')
 });
-const FGROUP = { todo: 's', open: 's', fragen: 's', regeln: 's', merken: 's', a: 'p', b: 'p' };
+const FGROUP = { draft: 's', fragen: 's', regeln: 's', merken: 's', a: 'p', b: 'p' };
 function matchF(it) {
   const groups = {};
   focusF.forEach(k => {
@@ -88,12 +86,10 @@ function matchF(it) {
 }
 function match1(it, k) {
   switch (k) {
-    case 'todo':
-      return AGREEABLE.includes(it.type) && !it.draft && !!me && !shared && (isObj(it.del) ? ab(it.del.by) !== me : !accepted(it, me));
-    case 'open':
-      return AGREEABLE.includes(it.type) && !it.draft && agState(it) !== 'ok';
+    case 'draft':
+      return !!it.draft;
     case 'fragen':
-      return OPENERS.includes(it.role) && qState(it.id) !== 'ok';
+      return OPENERS.includes(it.role) && qState(it.id) === 'open';
     case 'regeln':
       return it.role === 'regel';
     case 'merken':
@@ -109,5 +105,3 @@ const lockedBy = id => {
   const p = locks.get(id);
   return p && p !== actor() ? p : '';
 };
-const agreeables = () => [...items].filter(([, v]) => AGREEABLE.includes(v.type) && !v.draft).map(([id, v]) => ({ id, ...v }));
-const myTodo = () => (me && !shared ? agreeables().filter(x => (isObj(x.del) ? ab(x.del.by) !== me : !accepted(x, me))) : []);

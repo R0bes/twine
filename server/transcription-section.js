@@ -15,7 +15,7 @@ function ensureTranscriptionSection(state, store, boardId) {
       : last, 0) + 1;
   store.batch([[path, { type: 'card', bid: boardId, role: 'abschnitt', mode: 'flow',
     title: 'Input', transcription: true, ord, endOrd: ord,
-    ts: Date.now(), v: 1, acc: {} }]]);
+    ts: Date.now(), v: 1 }]]);
 }
 
 const MIN_FORCED_WORDS = 12;
@@ -201,7 +201,7 @@ function publishProposals(state, store, boardId) {
     const left = next < 0 ? endOrd : ordered[next - 1]?.ord ?? section.ord;
     const ord = next < 0 ? left + 1 : (left + ordered[next].ord) / 2;
     const card = { type: 'card', bid: boardId, by: statement.speaker, mode: 'flow', ord, draft: true,
-      role: statement.kind, title: '', text: statement.text, ts, v: 1, acc: {},
+      role: statement.kind, title: '', text: statement.text, ts, v: 1,
       when: { d: '', tm: '', ca: false }, ...(live ? { live: true } : {}),
       ...(statement.flags.length ? { flags: statement.flags } : {}),
       source: { recordingId: state.id, wordStart: statement.start, wordEnd: statement.end - 1 } };

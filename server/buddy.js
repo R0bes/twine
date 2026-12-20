@@ -31,8 +31,7 @@ const stable = v =>
           .map(k => JSON.stringify(k) + ':' + stable(v[k]))
           .join(',')}}`
       : (JSON.stringify(v) ?? 'null');
-// agreeing to something is not editing it: it must not turn Buddy's change into a conflict
-// nor is a time that Twine itself has read from the recording
+// Legacy agreement votes and automatically inferred recording times are excluded from conflict detection.
 const hashOf = ({ acc, when, ...item }) => sha(stable(free(when) ? item : { ...item, when })).slice(0, 16);
 
 const text = max => v => typeof v === 'string' && v.length <= max;
@@ -66,7 +65,7 @@ const FIELDS = {
   },
   hl: { ...COMMON, on: v => typeof v === 'string' && ID.test(v), s: finite, e: finite, quote: text(2000), c: finite }
 };
-// changing one of these makes a new version, so that earlier approvals count as outdated
+// Changes to these fields create a new revision.
 const VERSIONED = ['title', 'text', 'when', 'role', 'label', 'by'];
 
 const INSTRUCTIONS = `Dies ist ein Buddy-Exchange aus Twine. Antworte mit genau einer JSON-Datei, die NUR deine Änderungen enthält:
@@ -82,7 +81,6 @@ Regeln:
   Änderst du den Text einer Karte, muss der neue Text alle Markierungen enthalten, die bleiben sollen.
 - "marks" sind Markierungen, auf die etwas verweist; sie bleiben bestehen, solange ihre Textstelle im Text vorkommt.
 - update enthält je Eintrag die "id" und nur die geänderten Felder.
-- "ok" nennt, wer der aktuellen Fassung zugestimmt hat. Zustimmungen kannst du nicht setzen.
 - Jede Runde mit "words" ist neu: je Wort [Wort, Start, Ende, Wahrscheinlichkeit], Zeiten in Sekunden ab Beginn der Runde.`;
 
 /* ---------- highlights as ⟨…⟩ in the text ---------- */
@@ -245,7 +243,6 @@ const withoutDrafts = items => {
   return new Map([...items].filter(([, it]) => !it.draft && !ofDraft(it)));
 };
 
-const okOf = it => ['a', 'b'].filter(p => it.acc && it.acc[p] === (it.v || 1)).join('');
 // empty values are left out of the exchange
 const lean = o =>
   Object.fromEntries(
@@ -300,7 +297,6 @@ function compact(items) {
       color: c.color,
       flags: c.flags,
       when: c.when && (c.when.d || c.when.tm) ? [c.when.d, c.when.tm].filter(Boolean).join(' ') : undefined,
-      ok: okOf(c)
     })
   );
   return {
@@ -316,7 +312,6 @@ function compact(items) {
         kind: r.kind,
         label: r.label,
         c: r.c || undefined,
-        ok: okOf(r)
       })
     ),
     marks: named.map(h => {
@@ -455,7 +450,6 @@ const pick = (type, src) => {
 const complete = (type, it) =>
   type === 'card' ? person(it.by) : type === 'ref' ? person(it.by) && it.src && it.dst : person(it.by) && it.on;
 const targets = it => (it.type === 'ref' ? [it.src.id, it.dst.id] : it.type === 'hl' ? [it.on] : []);
-const approved = it => Object.values(it.acc || {}).some(v => v > 0);
 
 /* What the changes file would do to the board as it is now. Nothing is written here.
    Entries that clash with what happened since the export are left out and listed. */
@@ -464,8 +458,7 @@ function plan(exchange, current, changes, boardId) {
     skipped = [],
     conflicted = new Set(),
     added = [];
-  let unchanged = 0,
-    outdated = 0;
+  let unchanged = 0;
   const skip = (id, reason) => {
     skipped.push({ id: String(id).slice(0, 64), reason });
     conflicted.add(id);
@@ -508,7 +501,6 @@ function plan(exchange, current, changes, boardId) {
             ts: Date.now()
           }
         ].slice(-40);
-        if (approved(old)) outdated++;
       }
       next.set(id, it);
     }
@@ -543,14 +535,13 @@ function plan(exchange, current, changes, boardId) {
         title: it.title || '',
         text: it.text || '',
         mode: 'flow',
-        v: 1,
-        acc: {}
+        v: 1
       });
     if (type === 'card' && !finite(it.ord)) {
       skip(id, 'invalid');
       continue;
     }
-    if (type === 'ref') Object.assign(it, { kind: it.kind || '', label: it.label || '', v: 1, acc: {} });
+    if (type === 'ref') Object.assign(it, { kind: it.kind || '', label: it.label || '', v: 1 });
     next.set(id, it);
     added.push(id);
   }
@@ -561,7 +552,6 @@ function plan(exchange, current, changes, boardId) {
     if (!old) unchanged++;
     else if (!FIELDS[old.type]) skip(id, 'invalid');
     else if (touched(id)) skip(id, 'changed');
-    else if (approved(old)) skip(id, 'approved');
     else if ([...current.values()].some(x => x.type === 'cmt' && x.on === id)) skip(id, 'commented');
     else {
       next.delete(id);
@@ -592,7 +582,6 @@ function plan(exchange, current, changes, boardId) {
     added,
     skipped,
     unchanged,
-    outdated,
     summary: {
       add: count(o => !o.before),
       update: count(o => o.before && o.after),
@@ -632,7 +621,6 @@ function importChanges(file, store, id, changes, apply) {
         };
       }),
     unchanged: p.unchanged,
-    outdated: p.outdated,
     rounds: integrate.length
   };
   if (!apply) return out;

@@ -582,3 +582,8 @@ button.cf:hover::after {
   border-radius: 6px;
   white-space: nowrap;
 }
+
+.card-speaker {
+  color: var(--speaker);
+  font-weight: 700;
+}

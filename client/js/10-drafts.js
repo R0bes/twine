@@ -2,7 +2,7 @@
    this file adds what only proposals need: accepting, dividing at a word and joining neighbours. */
 let draftSplit = null; // { id, at }: the card being divided and the position in its text
 
-const draftCards = () => byType('card').filter(it => it.draft && !it.del);
+const draftCards = () => byType('card').filter(it => it.draft);
 const draftAcceptHTML = id => me
   ? `<button class="mini accept" data-act="draftAccept" data-id="${esc(id)}" aria-label="Vorschlag annehmen" title="Vorschlag annehmen">${ic('check')}</button>`
   : '';
@@ -105,16 +105,16 @@ function applyDraftSplit() {
   begin();
   put(right, { ...clone(it), title: '', flags: [], ord, text: it.text.slice(at),
     role: OPENERS.includes(it.role) && !/\?\W*$/.test(it.text) ? '' : it.role || '',
-    source: { ...it.source, wordStart: cut, split: true } });
+    source: { ...it.source, wordStart: cut, split: true, manual: true } });
   moveAttachments(id, right, { after: at, shift: -at });
-  patch(id, { text: it.text.slice(0, at).trimEnd(), source: { wordEnd: cut - 1 },
+  patch(id, { text: it.text.slice(0, at).trimEnd(), source: { wordEnd: cut - 1, manual: true },
     ...(it.role === 'frage' && !/\?\W*$/.test(it.text.slice(0, at)) ? { role: '' } : {}) });
   if (section && ord > num(section.endOrd ?? section.ord)) patch(section.id, { endOrd: ord });
   commit();
   render();
 }
 
-const joinable = (a, b) => !!(me && a?.draft && b?.draft && !a.del && !b.del &&
+const joinable = (a, b) => !!(me && a?.draft && b?.draft &&
   a.source?.recordingId === b.source?.recordingId && a.source.wordEnd + 1 === b.source.wordStart);
 const draftMergeButton = (a, b) => joinable(a, b)
   ? `<button class="join" data-act="draftMerge" data-id="${esc(b.id)}" data-into="${esc(a.id)}" aria-label="Vorschläge zusammenführen" title="Vorschläge zusammenführen">${ic('merge')}</button>` : '';
@@ -128,20 +128,20 @@ function mergeDrafts(intoId, id) {
   for (const cmt of byType('cmt')) if (cmt.on === id) patch(cmt.id, { on: intoId });
   for (const r of byType('ref')) for (const end of ['src', 'dst']) if (r[end]?.id === id) patch(r.id, { [end]: { id: intoId } });
   patch(intoId, { text: a.text + ' ' + b.text, title: a.title || b.title || '', role: b.role || a.role || '',
-    flags: [...new Set([...flagsOf(a), ...flagsOf(b)])], source: { wordEnd: b.source.wordEnd } });
+    flags: [...new Set([...flagsOf(a), ...flagsOf(b)])], source: { wordEnd: b.source.wordEnd, manual: true } });
   del(id);
   commit();
   if (sel === id) sel = intoId;
   render();
 }
 
-// Accepting means "this was said like that". Agreeing to it stays a separate step for each person.
+// Review confirms the transcription and retains its source audio range.
 function acceptDrafts(ids) {
   if (!needMe()) return;
   begin();
   for (const id of ids) {
     const it = items.get(id);
-    if (it?.draft) patch(id, { draft: false, ...(!shared && ab(it.by) !== me ? { wb: me } : {}) });
+    if (it?.draft) patch(id, { draft: false });
   }
   commit();
   render();
@@ -150,7 +150,7 @@ function acceptDrafts(ids) {
 async function swapDraftSpeakers() {
   if (!needMe()) return;
   begin();
-  for (const it of draftCards()) patch(it.id, { by: other(ab(it.by)) });
+  for (const it of draftCards()) bump(it.id, { by: other(ab(it.by)) });
   commit();
   render();
   if (!tr?.state?.detected) return;

@@ -9,7 +9,7 @@ function listRefs(id) {
       ok = refGeo(r.id),
       oi = items.get(o) || {},
       sym = oi.type === 'hl' ? ic('hl') : oi.type === 'card' ? ic(artIcon(oi)) : '';
-    return `<li style="--rc:${refColor(r)}">${yyHTML(r.id, r)}<button class="rl" data-act="go" data-id="${esc(o || '')}" data-tip="Zum ${dir === 'out' ? 'Ziel' : 'Ursprung'}">${ic(r.kind === 'ans' ? (dir === 'out' ? 'ans' : 'rin') : dir === 'out' ? 'rout' : 'rin')}<span class="x">${esc(excerpt(o))}</span>${ok ? '' : ic('broken')}</button>${me && !r.del ? `<button class="mini rdel" data-act="rdel" data-id="${esc(r.id)}" title="Referenz entfernen" aria-label="Referenz entfernen">${ic('unlink')}</button>` : ''}</li>`;
+    return `<li style="--rc:${refColor(r)}"><button class="rl" data-act="go" data-id="${esc(o || '')}" data-tip="Zum ${dir === 'out' ? 'Ziel' : 'Ursprung'}">${ic(r.kind === 'ans' ? (dir === 'out' ? 'ans' : 'rin') : dir === 'out' ? 'rout' : 'rin')}<span class="x">${esc(excerpt(o))}</span>${ok ? '' : ic('broken')}</button>${me ? `<button class="mini rdel" data-act="rdel" data-id="${esc(r.id)}" title="Referenz entfernen" aria-label="Referenz entfernen">${ic('unlink')}</button>` : ''}</li>`;
   };
   return `<ul class="pl refl">${out.map(r => li(r, 'out')).join('')}${inn.map(r => li(r, 'inn')).join('')}</ul>`;
 }
@@ -20,41 +20,11 @@ function listComments(id) {
   return `<div class="pk">${ic('msg')}</div><ul class="pl">${cs
     .map(c => {
       const p = ab(c.by);
-      return `<li style="--pc:${pc(p)}"><span class="x"><b>${esc(pname(p))}</b> ${esc(c.text)}</span>${p === me ? `<button data-act="cdel" data-id="${esc(c.id)}" title="Kommentar löschen" aria-label="Kommentar löschen">${ic('x')}</button>` : ''}</li>`;
+      return `<li style="--pc:${pc(p)}"><span class="x"><b>${esc(pname(p))}</b> ${esc(c.text)}</span>${me ? `<button data-act="cdel" data-id="${esc(c.id)}" title="Kommentar löschen" aria-label="Kommentar löschen">${ic('x')}</button>` : ''}</li>`;
     })
     .join(
       ''
     )}</ul>${me ? `<div class="cmt"><textarea data-key="cm" data-cm="${esc(id)}" rows="1" aria-label="Kommentar" placeholder="…"></textarea>${btn('csend', 'check', 'Kommentieren')}</div>` : ''}`;
-}
-function diffPanel(id, it) {
-  const v = it.v || 1;
-  for (const p of [me, other(me)].filter(Boolean)) {
-    const x = num(it.acc && it.acc[p]);
-    if (x > 0 && x < v) {
-      const base = versionOf(it, x);
-      if (!base) return '';
-      const rows = [];
-      if ((base.title || '') !== (it.title || '')) rows.push(wdiff(base.title || '', it.title || ''));
-      const txc = (base.text || '') !== (it.text || '');
-      if (txc && it.type !== 'card') rows.push(wdiff(base.text || '', it.text || ''));
-      const bw = whenLbl(base.when),
-        cw = whenLbl(it.when);
-      if (it.type === 'card' && bw !== cw) rows.push(`<del>${esc(bw || '—')}</del> <ins>${esc(cw || '—')}</ins>`);
-      if (it.type === 'card' && (base.role || '') !== (it.role || ''))
-        rows.push(`<del>${esc(ROLES[base.role || ''])}</del> <ins>${esc(ROLES[it.role || ''])}</ins>`);
-      if (it.type === 'ref' && (base.label || '') !== (it.label || ''))
-        rows.push(`<del>${esc(base.label || '—')}</del> <ins>${esc(it.label || '—')}</ins>`);
-      if (!rows.length && !txc) return '';
-      const rv =
-        ab(it.eb) === (shared ? '' : me)
-          ? `<button class="mini" data-act="revert" data-v="${x}" data-tip="Änderung zurücknehmen" aria-label="Änderung zurücknehmen">${ic('revert')}</button>`
-          : !shared && p === me
-            ? `<button class="mini" data-act="acc" data-id="${esc(id)}" data-tip="Änderung zustimmen" aria-label="Änderung zustimmen">${ic('check')}</button>`
-            : '';
-      return `<div class="dfw" style="--pc:${pc(ab(it.eb))}"><div class="dfr">${rows.map(r => `<div class="df">${r}</div>`).join('')}</div>${rv}</div>`;
-    }
-  }
-  return '';
 }
 function panelHTML() {
   const it = items.get(sel);
@@ -62,7 +32,6 @@ function panelHTML() {
   const id = sel,
     k = it.type,
     p = ab(it.by),
-    mine = p === me,
     dc = confirmDel === id,
     ro = me ? '' : ' readonly';
   const roleKey = k === 'card' ? it.role || 'card' : k;
@@ -73,12 +42,11 @@ function panelHTML() {
       ? `<button class="rolebtn" data-act="roles" title="Art: ${esc(ROLES[it.role || ''])}" aria-label="Art ändern, aktuell ${esc(ROLES[it.role || ''])}" aria-expanded="${roleOpen}">${ic(roleKey)}</button>`
       : `<span class="rolebtn">${ic(roleKey === 'hl' ? 'hl' : roleKey)}</span>`;
   h += `<span class="who" title="${esc(fmtTs(it.ts))}">${esc(pname(p))}</span><span class="sp"></span>`;
-  if (AGREEABLE.includes(k) && !it.draft) h += yyHTML(id, it);
   const timeRole = it.role === 'zeitpunkt' || it.role === 'abschnitt';
   if (k === 'card' && me && !hasWhen(it) && !timeRole)
     h += btn('when', 'cal', 'Datum und Uhrzeit', whenOpen ? 'class="on"' : '');
   if (me) h += btn('link', 'ref', 'Referenz setzen');
-  if (canDelete(it)) h += btn('del', 'trash', dc ? 'Wirklich löschen?' : 'Löschen', dc ? 'class="warnb"' : '');
+  if (me) h += btn('del', 'trash', dc ? 'Wirklich löschen?' : 'Löschen', dc ? 'class="warnb"' : '');
   h += btn('close', 'x', 'Schließen') + `</div>`;
   if (roleOpen && k === 'card')
     h += `<div class="rolepop">${Object.keys(ROLES)
@@ -98,15 +66,11 @@ function panelHTML() {
         h += `<div class="dim" style="font-size:12.5px;margin:-2px 0 4px 30px">→ ${esc(dayLbl(new Date(t.ts)))}</div>`;
     }
   }
-  h += diffPanel(id, it);
   if (k === 'card' && it.role === 'frage') {
     const as = answersOf(id);
     h += `<ul class="pl">${as
       .map(r => {
-        const t = items.get(r.dst.id),
-          ok = agState(r) === 'ok' && agState(t) === 'ok',
-          mineDone = accepted(r, me) && accepted(t, me);
-        return `<li>${ic('ans')}<span class="x">${esc(excerpt(r.dst.id))}</span>${ok ? `<span title="beidseitig zugestimmt">${ic('agr')}</span>` : me && !mineDone ? btn('accans', 'check', 'Antwort annehmen', `data-id="${esc(r.id)}"`) : ''}<button data-act="go" data-id="${esc(r.dst.id)}" title="Zur Antwort" aria-label="Zur Antwort">${ic('go')}</button>${me ? btn('unans', 'unlink', 'Antwort-Verknüpfung lösen', `data-id="${esc(r.id)}"`) : ''}</li>`;
+        return `<li>${ic('ans')}<span class="x">${esc(excerpt(r.dst.id))}</span><button data-act="go" data-id="${esc(r.dst.id)}" title="Zur Antwort" aria-label="Zur Antwort">${ic('go')}</button>${me ? btn('unans', 'unlink', 'Antwort-Verknüpfung lösen', `data-id="${esc(r.id)}"`) : ''}</li>`;
       })
       .join(
         ''
@@ -121,7 +85,7 @@ function panelHTML() {
     const host = items.get(it.on),
       r = host ? resolveHl(it, host.text || '') : null;
     h += `<p class="${r ? '' : 'brk'}" style="margin:6px 0">${r ? '' : ic('broken')} „${esc(it.quote)}“</p>`;
-    if (mine)
+    if (me)
       h += `<div class="prow">${HC.map((c, i) => `<button class="sw${num(it.c) === i ? ' on' : ''}" style="--hc:${c}" data-act="hcol" data-c="${i}" aria-label="Farbe ${i + 1}"></button>`).join('')}</div>`;
     h += `<ul class="pl"><li>${ic('card')}<span class="x">${esc(excerpt(it.on))}</span><button data-act="go" data-id="${esc(it.on)}" title="Zum Text" aria-label="Zum Text">${ic('go')}</button></li></ul>`;
   }
@@ -143,7 +107,7 @@ function panelHTML() {
   h += `<ul class="pl">${cs
     .map(c => {
       const cp = ab(c.by);
-      return `<li style="--pc:${pc(cp)}">${ic('msg')}<span class="x"><b>${esc(pname(cp))}</b> ${esc(c.text)}</span>${cp === me ? `<button data-act="cdel" data-id="${esc(c.id)}" title="Kommentar löschen" aria-label="Kommentar löschen">${ic('x')}</button>` : ''}</li>`;
+      return `<li style="--pc:${pc(cp)}">${ic('msg')}<span class="x"><b>${esc(pname(cp))}</b> ${esc(c.text)}</span>${me ? `<button data-act="cdel" data-id="${esc(c.id)}" title="Kommentar löschen" aria-label="Kommentar löschen">${ic('x')}</button>` : ''}</li>`;
     })
     .join('')}${me && !cmOpen ? `<li>${btn('cmopen', 'msg', 'Kommentieren')}</li>` : ''}</ul>`;
   if (me && cmOpen)

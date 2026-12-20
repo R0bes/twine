@@ -486,13 +486,12 @@ function renderLines(tmp) {
   for (const { r, isSel, touch } of vis) {
     const g = geo.get(r.id);
     if (!g) continue;
-    const ans = r.kind === 'ans',
-      delr = isObj(r.del);
+    const ans = r.kind === 'ans';
     const col = refColor(r);
-    const op = delr ? 0.35 : sel && !touch ? 0.25 : filtDim(r) ? 0.2 : 1,
+    const op = sel && !touch ? 0.25 : filtDim(r) ? 0.2 : 1,
       sw = isSel ? 3.2 : touch ? 2.7 : 2.2;
     const line = o =>
-      `<path class="rvis" d="${g.d}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="${o}" stroke-linecap="round" marker-end="url(#ah)"${delr ? ' stroke-dasharray="4 4"' : ''}/>`;
+      `<path class="rvis" d="${g.d}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="${o}" stroke-linecap="round" marker-end="url(#ah)"/>`;
     const rfDim =
       refFocus &&
       !(() => {
@@ -513,7 +512,7 @@ function renderLines(tmp) {
     under += line(op * al) + '</g>';
     h += `<g class="rg${isSel ? ' rsel' : ''}" data-rid="${esc(r.id)}">`;
     // over cards a line is pale already; the dimming for "not related to the selection" must not hide it there
-    const opIn = !delr && sel && !touch ? 0.75 : op;
+    const opIn = sel && !touch ? 0.75 : op;
     h += line(opIn * al * ali);
     h += `<path data-ref="${esc(r.id)}" class="rhit" data-rid="${esc(r.id)}" d="${g.d}" fill="none" stroke="transparent" stroke-width="16" data-tip="${esc(excerpt(r.id))}"></path></g>`;
     const pr = pillRect.get(r.id);
@@ -524,12 +523,12 @@ function renderLines(tmp) {
       return g.mx > q.x && g.mx < q.x + q.w && g.my > q.y && g.my < q.y + q.h;
     });
     pills +=
-      `<g class="pill${isSel ? ' psel' : ''}" data-rid="${esc(r.id)}" data-ref="${esc(r.id)}" opacity="${delr ? 0.6 : Math.max(0.25, op * al * (overCard ? Math.max(ali, 0.5) : 1))}"><rect x="${pr.x}" y="${pr.y}" width="${pr.w}" height="${pr.h}" rx="9" style="fill:color-mix(in srgb,color-mix(in srgb,${col} 13%,var(--card)) 88%,transparent);stroke:color-mix(in srgb,${col} 50%,transparent)" stroke-width="1"/>` +
+      `<g class="pill${isSel ? ' psel' : ''}" data-rid="${esc(r.id)}" data-ref="${esc(r.id)}" opacity="${Math.max(0.25, op * al * (overCard ? Math.max(ali, 0.5) : 1))}"><rect x="${pr.x}" y="${pr.y}" width="${pr.w}" height="${pr.h}" rx="9" style="fill:color-mix(in srgb,color-mix(in srgb,${col} 13%,var(--card)) 88%,transparent);stroke:color-mix(in srgb,${col} 50%,transparent)" stroke-width="1"/>` +
       `<g transform="translate(${pr.x + 5} ${pr.y + 5}) scale(.58)" style="color:color-mix(in srgb,${col} 50%,var(--mute))" class="pgrip"><path d="${P.grip}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></g>` +
       (lab
         ? `<text x="${pr.x + 20}" y="${pr.y + 16}" font-size="12" font-weight="500" style="fill:color-mix(in srgb,${col} 55%,var(--ink))">${lab}</text>`
         : '') +
-      `<g transform="translate(${pr.x + pr.w - 21} ${pr.y + 3}) scale(.75)"><g data-ref="${esc(r.id)}" data-yy="${esc(r.id)}" class="rdot"><circle cx="12" cy="12" r="12" fill="var(--card)"/>${delr ? `<path d="${P.trash}" fill="none" stroke="var(--mute)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` : yySVG(r).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g></g></g>`;
+      '</g>';
   }
   h += pills;
   {
@@ -643,7 +642,7 @@ function refPopHTML() {
   const rc = refColor(r);
   const al = r.al != null ? num(r.al) : 1,
     ali = r.ali != null ? num(r.ali) : 0.4;
-  return `<div class="refpop fl${r.label ? '' : ' nolab'}" style="left:${(g.px ?? g.mx - 12) - 4}px;top:${(g.py ?? g.my - 12) - 6}px;--rc:${rc}"><div class="ih">${me ? `<span class="grip rgrip" data-ref="${esc(sel)}" data-tip="Ziehen: Pille entlang der Referenz verschieben">${ic('grip')}</span>` : ''}<span class="ab rab" style="--rk:${rc}">${icN('ref')}</span><input class="ttl-in" data-key="rl" data-pf="label" value="${esc(r.label)}" placeholder="" aria-label="Beschriftung"${ro}><span class="bd">${me ? `<span class="swg">${[0, 1, 2, 3, 4, 5].map(c => `<button class="sw sm${num(r.c) === c ? ' on' : ''}" style="--hc:${c ? HC[c % HC.length] : entColor(r.src && r.src.id)}" data-act="rcol" data-c="${c}" aria-label="Farbe ${c + 1}"></button>`).join('')}</span>` + btn('redit', 'bez', 'Verlauf bearbeiten') + (custom(r) || bzOf(r) || r.pt != null ? btn('vreset', 'revert', 'Verlauf zurücksetzen') : '') + btn('del', 'trash', 'Löschen (Entf)') : ''}${yyHTML(sel, r)}</span></div>${delRowHTML(sel, r)}${diffPanel(sel, r)}${(() => {
+  return `<div class="refpop fl${r.label ? '' : ' nolab'}" style="left:${(g.px ?? g.mx - 12) - 4}px;top:${(g.py ?? g.my - 12) - 6}px;--rc:${rc}"><div class="ih">${me ? `<span class="grip rgrip" data-ref="${esc(sel)}" data-tip="Ziehen: Pille entlang der Referenz verschieben">${ic('grip')}</span>` : ''}<span class="ab rab" style="--rk:${rc}">${icN('ref')}</span><input class="ttl-in" data-key="rl" data-pf="label" value="${esc(r.label)}" placeholder="" aria-label="Beschriftung"${ro}><span class="bd">${me ? `<span class="swg">${[0, 1, 2, 3, 4, 5].map(c => `<button class="sw sm${num(r.c) === c ? ' on' : ''}" style="--hc:${c ? HC[c % HC.length] : entColor(r.src && r.src.id)}" data-act="rcol" data-c="${c}" aria-label="Farbe ${c + 1}"></button>`).join('')}</span>` + btn('redit', 'bez', 'Verlauf bearbeiten') + (custom(r) || bzOf(r) || r.pt != null ? btn('vreset', 'revert', 'Verlauf zurücksetzen') : '') + btn('del', 'trash', 'Löschen (Entf)') : ''}</span></div>${(() => {
     const li = (o, dir) => {
       const oi = items.get(o) || {},
         sym = oi.type === 'hl' ? ic('hl') : oi.type === 'card' ? ic(artIcon(oi)) : '';

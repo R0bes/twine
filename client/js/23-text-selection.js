@@ -28,7 +28,7 @@ document.addEventListener('selectionchange', () => {
       return;
     }
     lastSel = info;
-    const own0 = shared || ((items.get(info.id) || {}).by && ab(items.get(info.id).by) === me);
+    const own0 = !!me;
     bar.innerHTML =
       (own0
         ? [
@@ -94,7 +94,7 @@ function showTip(el, html) {
 document.addEventListener('pointerover', e => {
   const t = e.target;
   if (!t.closest) return;
-  const el = t.closest('[data-yy],[data-tipk],[data-tip],[title]');
+  const el = t.closest('[data-tipk],[data-tip],[title]');
   if (el === tipEl) return;
   clearTimeout(tipT);
   tipEl = el;
@@ -113,13 +113,6 @@ document.addEventListener('pointerover', e => {
         $('#tip').classList.add('col');
       }
     }, 300);
-    return;
-  }
-  if (el.dataset.yy) {
-    const it = items.get(el.dataset.yy);
-    if (!it) return;
-    showTip(el, isObj(it.del) ? `<span>${ic('trash')} Löschung beantragt</span>` : yyTipHTML(it));
-    $('#tip').classList.add('col');
     return;
   }
   if (!el.dataset.tip) return;
@@ -152,7 +145,7 @@ document.addEventListener('pointerover', e => {
   if (g) document.querySelectorAll(`[data-rid="${CSS.escape(g.dataset.rid)}"]`).forEach(x => x.classList.add('hov'));
 });
 document.addEventListener('pointerout', e => {
-  if (tipEl && !e.relatedTarget?.closest?.('[data-yy],[data-tipk],[data-tip],[title]')) {
+  if (tipEl && !e.relatedTarget?.closest?.('[data-tipk],[data-tip],[title]')) {
     clearTimeout(tipT);
     tipEl = null;
     $('#tip').hidden = true;

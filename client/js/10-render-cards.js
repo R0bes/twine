@@ -168,34 +168,22 @@ const colorOf = it => {
 };
 // background beyond the pastels: other person's tint, plain white, none
 const bgOf = it => (['pa', 'pb', 'none'].includes(it.color) ? it.color : '');
-/* ---- deletion as an agreement: if the other person has a stake, deleting becomes a request ---- */
-const hasStake = it =>
-  !it.draft && AGREEABLE.includes(it.type) && me && (ab(it.by) === other(me) || num(it.acc && it.acc[other(me)]) > 0);
-function requestDelete(id) {
-  const it = items.get(id);
-  if (!it || !me) return;
-  if (shared) {
-    // What somebody has agreed to is not removed without them.
-    const agreed = !it.draft && AGREEABLE.includes(it.type) && (num(it.acc?.a) > 0 || num(it.acc?.b) > 0);
-    if (it.type === 'cmt' || agreed || isObj(it.del)) return void notPersonal();
-    cascadeDelete(id);
-    if (sel === id) sel = null;
-    return;
-  }
-  if ((it.type === 'cmt' || it.type === 'hl') && ab(it.by) !== me) return;
-  if (isObj(it.del)) {
-    if (it.del.by !== me) cascadeDelete(id);
-    return;
-  }
-  if (hasStake(it)) patch(id, { del: { by: me, ts: Date.now() } });
-  else cascadeDelete(id);
-  if (sel === id && !items.has(id)) sel = null;
+function deleteBoardItem(id) {
+  if (!me || !items.has(id)) return;
+  cascadeDelete(id);
+  if (sel === id) sel = null;
 }
-function delRowHTML(id, it) {
-  if (!isObj(it.del)) return '';
-  const by = ab(it.del.by);
-  return `<div class="xrow delrow" style="--pc:${pc(by)}">${ic('trash')}<span class="x">${by === me ? 'Löschung beantragt' : esc(pname(by)) + ' möchte das löschen'}</span>${shared ? '' : by === me ? btn('delno', 'revert', 'Löschantrag zurücknehmen', `data-id="${esc(id)}"`) : me ? btn('delok', 'check', 'Löschen bestätigen', `data-id="${esc(id)}"`) + btn('delno', 'x', 'Behalten', `data-id="${esc(id)}"`) : ''}</div>`;
+
+function speakerButton(id, it) {
+  const speaker = ab(it.by);
+  const name = speaker ? pname(speaker) : 'Nicht zugeordnet';
+  const initial = speaker ? Array.from(name.trim())[0]?.toUpperCase() || speaker.toUpperCase() : '?';
+  const style = speaker ? pc(speaker) : 'var(--mute)';
+  return me
+    ? `<button class="mini card-speaker" style="--speaker:${style}" data-act="speaker" data-id="${esc(id)}" aria-label="Sprecher wechseln, aktuell ${esc(name)}">${esc(initial)}</button>`
+    : `<span class="mini card-speaker" style="--speaker:${style}" title="${esc(name)}">${esc(initial)}</span>`;
 }
+
 function pickerHTML(it, mode) {
   if (mode === 'art') {
     const ro = kindOf(it),
@@ -242,7 +230,7 @@ function pickerHTML(it, mode) {
     const sw = (v, hc, t, x = '') =>
       `<button class="sw${x}${cur === v ? ' on' : ''}" style="--hc:${hc}" data-act="color" data-v="${v}" title="${t}" aria-label="${t}"></button>`;
     const tk = it.role === 'zeitpunkt' || it.role === 'abschnitt';
-    return `<div class="picker"><div class="pg sw8">${tk ? sw('', 'transparent', 'Keine Farbe', ' nobg') : sw('', `color-mix(in srgb,${pc(own)} 22%,var(--card))`, 'Standard (Ersteller:in)', ' pers') + sw('p' + oth, `color-mix(in srgb,${pc(oth)} 22%,var(--card))`, 'Andere Person', ' pers') + sw('none', 'transparent', 'Kein Hintergrund', ' nobg')}<i class="sep"></i>${COLORS.filter(
+    return `<div class="picker"><div class="pg sw8">${tk ? sw('', 'transparent', 'Keine Farbe', ' nobg') : sw('', `color-mix(in srgb,${pc(own)} 22%,var(--card))`, 'Standard (Sprecher:in)', ' pers') + sw('p' + oth, `color-mix(in srgb,${pc(oth)} 22%,var(--card))`, 'Andere Person', ' pers') + sw('none', 'transparent', 'Kein Hintergrund', ' nobg')}<i class="sep"></i>${COLORS.filter(
       Boolean
     )
       .map(c => sw(c, c, 'Farbe'))
@@ -271,11 +259,7 @@ function cardHTML(it) {
   const bg = timeRole ? bgOf(it) : '';
   if (bg) cls.push('bg-' + (bg[0] === 'p' ? 'p' : bg));
   if (role === 'aufgabe' && it.done) cls.push('done');
-  if (agState(it) === 'ok' && !it.del && !timeRole) cls.push('st-ok');
-  if (agState(it) === 'rej' && !it.del) cls.push('st-rej');
   if (it.draft) cls.push('draft');
-  else if (me && !shared && !it.del && !accepted(it, me) && !fresh.has(id)) cls.push('todo');
-  if (isObj(it.del)) cls.push('delreq');
   if (!timeRole && flagsOf(it).length) cls.push('hasfl');
   if (filtDim(it)) cls.push('fdim');
   const lk = lockedBy(id);
@@ -306,17 +290,11 @@ function cardHTML(it) {
   if (OPENERS.includes(kd)) {
     const q = qState(id);
     bcls = q === 'open' ? ' dash' : '';
-    btip +=
-      q === 'open' ? ' · offen' : q === 'ok' ? ' · Antwort beidseitig zugestimmt' : ' · beantwortet, Zustimmung offen';
-  } else if (kd === 'regel') {
-    const s1 = agState(it);
-    bcls = s1 === 'ok' ? '' : s1 === 'rej' ? ' rej' : ' dash';
-    btip += s1 === 'ok' ? ' · gilt' : s1 === 'rej' ? ' · abgelehnt' : ' · vorgeschlagen';
+    btip += q === 'open' ? ' · offen' : ' · beantwortet';
   }
   if (it.draft) btip += ' · automatisch erkannter Vorschlag';
   else if (it.source?.recordingId) btip += ' · aus einer Aufnahme';
-  if (it.wb && ab(it.wb) !== ab(it.by)) btip += ` · erfasst von ${pname(ab(it.wb))}`;
-  const badge = (x = '') => `<span class="ab${bcls}" style="--rk:${AK[kd]}"${x}>${icN(bic)}</span>`;
+  const badge = (x = '') => `<span class="ab${bcls}" style="--rk:${AK[kd]}" data-tip="${esc(btip)}"${x}>${icN(bic)}</span>`;
   let icon = '';
   icon = own && me ? '' : badge(` data-artopen="${esc(id)}"`);
   if (own && me)
@@ -327,7 +305,6 @@ function cardHTML(it) {
     ? `<span class="grip fix" data-tip="Live-Eintrag">${ic('grip')}</span>`
     : `<span class="grip" data-tip="Verschieben">${ic('grip')}</span>`;
   const when = '';
-  const st = agState(it);
   const tc = times.get(id);
   const tabs = timeRole
     ? ''
@@ -351,11 +328,11 @@ function cardHTML(it) {
       : nOut
         ? `<span class="rio" data-rio="${esc(id)}" data-dir="out" title="${nOut} ausgehende Referenz${nOut > 1 ? 'en' : ''}">${ic('rout')}<b class="cnt">${nOut > 99 ? ':D' : nOut}</b></span>`
         : '');
-  const agree = it.draft && !it.del ? draftAcceptHTML(id) : it.del ? `<span class="mini" title="Löschung beantragt">${ic('trash')}</span>` : yyHTML(id, it);
+  const speaker = speakerButton(id, it) + (it.draft ? draftAcceptHTML(id) : '');
   // header buttons (date, time, history); answer + reference anchors sit right in the middle, delete bottom right.
   // Expanded: always visible. Collapsed: they fade in after a longer hover. Same buttons, same tooltips in both.
   let side = '';
-  if (me && !editing && (own || !it.del)) {
+  if (me && !editing) {
     const w0 = it.when || {},
       hc = histOk(it).length,
       cnt = n => (n ? `<b class="cnt">${n > 99 ? ':D' : n}</b>` : '');
@@ -380,8 +357,8 @@ function cardHTML(it) {
     const hv = own || draftSplit?.id === id ? '' : ' hv';
     badges += `<span class="hbx${hv}">${hb}${mid}${bot}</span>`;
   }
-  if (me && !it.del && typeof it.source?.recordingId === 'string') badges += sourceAudioButton(id);
-  badges += agree;
+  if (me && typeof it.source?.recordingId === 'string') badges += sourceAudioButton(id);
+  badges += speaker;
   const ttl =
     own && me
       ? `<input class="ttl-in" data-key="ptitle" data-pf="title" value="${esc(it.title === '–' ? '' : it.title)}" placeholder="" aria-label="Titel">`
@@ -389,21 +366,7 @@ function cardHTML(it) {
         ? `<span class="ttl">${esc(it.title)}</span>`
         : '<span class="ttl"></span>';
   const showTx = (it.text || '').trim() || (!it.title && !timeRole) || (own && me);
-  const pend = (() => {
-    const v = it.v || 1;
-    for (const q of ['a', 'b']) {
-      const x = num(it.acc && it.acc[q]);
-      if (x > 0 && x < v) {
-        const bs = versionOf(it, x);
-        if (bs && (bs.text || '') !== (it.text || '')) return bs;
-      }
-    }
-    return null;
-  })();
-  const body = draftSplit?.id === id ? draftSplitHTML(it) :
-    pend && !(own && me && rawEdit === id)
-      ? `<div class="tx dfx" data-tx="${esc(id)}"${own && me ? ' data-act="rawedit" title="Bearbeiten"' : ''}>${wdiff(pend.text || '', it.text || '')}</div>`
-      : own && me
+  const body = draftSplit?.id === id ? draftSplitHTML(it) : own && me
         ? `<div class="tx ce" data-tx="${esc(id)}" data-key="ce:${esc(id)}" contenteditable="${CE}" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Inhalt">${textHTML(id, it)}</div>`
         : showTx
           ? `<div class="tx" data-tx="${esc(id)}">${textHTML(id, it)}</div>`
@@ -411,12 +374,11 @@ function cardHTML(it) {
   let x = '';
   if (exp) {
     if (own && roleOpen && me) x += pickerHTML(it, roleOpen);
-    x += delRowHTML(id, it);
     if (hlSel) {
       const h = sIt,
         host = it,
         r = resolveHl(h, host.text || ''),
-        hm_ = ab(h.by) === me;
+        hm_ = !!me;
       x += `<div class="xrow" style="--pc:${pc(ab(h.by))}">${ic('hl')}<span class="x${r ? '' : ' brk'}">${r ? '' : ic('broken')}„${esc(h.quote)}“</span>${hm_ ? `<span class="swg">${HC.map((c, i) => `<button class="sw sm${num(h.c) === i ? ' on' : ''}" style="--hc:${c}" data-act="hcol" data-c="${i}" aria-label="Farbe ${i + 1}"></button>`).join('')}</span>` : ''}${hm_ ? btn('del', 'trash', 'Markierung entfernen') : ''}</div>`;
     }
   }
@@ -453,19 +415,6 @@ function cardHTML(it) {
       }
       after += `</div>`;
     }
-    after += diffPanel(id, it);
-    if (false) {
-      const as = answersOf(id);
-      if (as.length)
-        after += `<ul class="pl">${as
-          .map(r => {
-            const t = items.get(r.dst.id),
-              ok = agState(r) === 'ok' && agState(t) === 'ok',
-              done = accepted(r, me) && accepted(t, me);
-            return `<li>${ic('ans')}<span class="x">${esc(excerpt(r.dst.id))}</span>${ok ? `<span title="beidseitig zugestimmt">${ic('agr')}</span>` : me && !done ? btn('accans', 'check', 'Antwort annehmen', `data-id="${esc(r.id)}"`) : ''}${me ? btn('unans', 'unlink', 'Antwort-Verknüpfung lösen', `data-id="${esc(r.id)}"`) : ''}</li>`;
-          })
-          .join('')}</ul>`;
-    }
     after += listRefs(id);
     const hs = hlsOf(id).filter(h => !resolveHl(h, it.text || ''));
     if (hs.length)
@@ -484,7 +433,7 @@ function cardHTML(it) {
         if (num(o.dur) !== num(n.dur)) c.push(`Dauer: ${num(o.dur) ? num(o.dur) + ' min' : '–'}`);
         return c;
       };
-      after += `<ul class="pl hist">${it.wb && ab(it.wb) !== ab(it.by) ? `<li style="--pc:${pc(ab(it.wb))}"><span class="x">Erfasst von <b>${esc(pname(ab(it.wb)))}</b> für ${esc(pname(ab(it.by)))}</span></li>` : ''}${histOk(
+      after += `<ul class="pl hist">${histOk(
         it
       )
         .map((v, i) => ({ v, c: diff(v, vs[i + 1]) }))
@@ -565,7 +514,7 @@ function renderFlow() {
       const c = colorOf(it);
       if (!closed) h += insHTML(prev, o);
       h +=
-        `<div class="secw${sel === it.id ? ' sel' : ''}${c ? ' sb' : ''}${isObj(it.del) ? ' delreq' : ''}${me && !it.transcription && !it.del && !accepted(it, me) && !fresh.has(it.id) ? ' todo' : ''}" data-sec="${esc(it.id)}" style="${c ? '--sb:' + c : ''}">` +
+        `<div class="secw${sel === it.id ? ' sel' : ''}${c ? ' sb' : ''}" data-sec="${esc(it.id)}" style="${c ? '--sb:' + c : ''}">` +
         handle(it.id, 'top') +
         (it.transcription ? '' : cardHTML(it));
       open = it;
@@ -573,7 +522,7 @@ function renderFlow() {
       if (!closed) h += insHTML(prev, o, open && open.id, null, i ? draftMergeButton(f[i - 1], it) : '');
       if (airy.has(it.id)) h += '<div class="rgap"></div>';
       h +=
-        it.role === 'zeitpunkt' && !open && sel === it.id && me && !it.del
+        it.role === 'zeitpunkt' && !open && sel === it.id && me
           ? `<div class="zpw">${cardHTML(it)}${handle(it.id, 'bot')}</div>`
           : cardHTML(it);
     }

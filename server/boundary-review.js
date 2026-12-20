@@ -35,6 +35,7 @@ function createBoundaryReviewer({ model, url = process.env.OLLAMA_URL || 'http:/
     if (i < 1 || state.fixedCuts?.includes(cut) || drafts[i].source.split ||
         (state.speakers?.[cut] && state.speakers[cut] !== state.speakers[cut - 1])) return null; // voices beat text
     const left = drafts[i - 1], right = drafts[i];
+    if (left.source.manual || right.source.manual) return null;
     if (left.source.wordEnd + 1 !== cut || wordsIn(left, right) > MAX_JOINED_WORDS) return null;
     // A card that something refers to has already been worked with.
     const used = store.query('items').some(({ data }) => [data.on, data.src?.id, data.dst?.id].includes(right.id));

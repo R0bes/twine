@@ -173,7 +173,7 @@ vp.addEventListener('pointerdown', e => {
             idx = +v;
           }
         }
-        viaDrag = { id: rid, yy: !!t.closest('.rdot'), mid, vs, idx, mode, ex, d: (geo.get(rid) || {}).d };
+        viaDrag = { id: rid, mid, vs, idx, mode, ex, d: (geo.get(rid) || {}).d };
         try {
           vp.setPointerCapture(e.pointerId);
         } catch (x) {}
@@ -436,8 +436,7 @@ function endPointer(e) {
       patch(vd.id, { ...vt.f, bend: null });
       commit();
     } else if (!moved) {
-      if (vd.yy && me) toggleAccept(vd.id);
-      else if (vd.mode === 'pt') {
+      if (vd.mode === 'pt') {
         sel = vd.id;
         pillOpen = vd.id;
         refEdit = null;
@@ -732,11 +731,6 @@ world.addEventListener('click', e => {
   }
   const tx = e.target.closest('.tx');
   if (id && id === sel && tx) return;
-  if (id && id === sel && e.target.closest('.rdot') && me) {
-    toggleAccept(id);
-    render();
-    return;
-  }
   if (id && id === sel) {
     const it0 = items.get(id) || {};
     if (it0.type === 'ref' && e.target.closest('.rhit') && me) {

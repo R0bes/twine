@@ -386,8 +386,7 @@ let spk = null,
   refEdit = null,
   hvKeep = null,
   refFocus = null;
-let rawEdit = null,
-  histOpen = null,
+let histOpen = null,
   focusEd = null,
   lastPt = null,
   lastSelR = null,
@@ -410,12 +409,10 @@ function renderNow() {
   const c = capture();
   renderTop();
   renderTools();
-  const pn = $('#panel'),
-    ag = $('#agp');
+  const pn = $('#panel');
   pn.hidden = true;
   if (!cur) {
     ['#flow', '#free', '#lines', '#lunder', '#rail', '#cmts', '#rpop'].forEach(s => ($(s).innerHTML = ''));
-    ag.hidden = true;
     rendering = false;
     return;
   }
@@ -440,8 +437,6 @@ function renderNow() {
   placeHlDot();
   $('#rpop').innerHTML = refPopHTML();
   if (stt.on) recUpdate();
-  ag.hidden = !showAgp;
-  if (showAgp) ag.innerHTML = agpHTML();
   rendering = false;
   if (!$('#selbar').hidden && !selInfo()) $('#selbar').hidden = true;
   if (focusEd) {

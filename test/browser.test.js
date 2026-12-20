@@ -269,57 +269,22 @@ test('browser', { skip }, async t => {
       );
   });
 
-  await t.test('a shared device edits and accepts for both, but agrees for nobody', async () => {
-    const click = (frame, selector) => frame.$eval(selector, e => e.click());
-    await click(miraB, '[data-act="shared"]');
-    await click(miraB, '[data-act="sharedAllow"][data-v="a"]');
-    await miraB.waitForSelector('[data-act="sharedAllow"][data-v="a"][disabled]');
-    assert.equal(await miraB.$('[data-act="sharedOn"]'), null, 'one of two is not enough');
-    await kaiB.waitForSelector('[data-act="shared"] .badge');
-    await click(kaiB, '[data-act="shared"]');
-    await click(kaiB, '[data-act="sharedAllow"][data-v="b"]');
-    await miraB.waitForSelector('[data-act="sharedOn"][data-v="1"]');
-    const agreed = await miraB.evaluate(() => appendCard('Agreed'));
-    await kaiB.waitForFunction(id => items.has(id), {}, agreed);
-    await kaiB.evaluate(id => toggleAccept(id), agreed);
-    await miraB.waitForFunction(id => agState(items.get(id)) === 'ok', {}, agreed);
-    await click(miraB, '[data-act="sharedOn"][data-v="1"]');
-    await miraB.waitForFunction(() => shared && document.body.classList.contains('shared'));
-    assert.equal(await kaiB.evaluate(() => shared), false, 'only this device');
-    const got = await miraB.evaluate(id => {
-      const out = { undo: undoStack.length, todo: myTodo().length };
-      spk = 'b';
-      const typed = appendCard('Typed');
-      out.typed = [items.get(typed).by, items.get(typed).acc, 'wb' in items.get(typed)];
-      spk = null;
-      toggleAccept(typed);
-      out.agreedHere = agState(items.get(typed));
-      const draft = uid();
-      put(draft, { ...newCard({ mode: 'flow', ord: 900 }), by: 'b', text: 'Said', acc: {}, draft: true });
-      acceptDrafts([draft]);
-      const { draft: open, acc, wb = null } = items.get(draft);
-      out.accepted = { open, wb, acc };
-      requestDelete(id);
-      out.kept = items.has(id) && !items.get(id).del;
-      bump(id, { text: 'Changed' });
-      out.changed = [items.get(id).v, agState(items.get(id)), items.get(id).acc];
-      requestDelete(typed);
-      requestDelete(draft);
-      out.deleted = !items.has(typed) && !items.has(draft);
-      return out;
-    }, agreed);
-    assert.deepEqual(got, { undo: 0, todo: 0, typed: ['b', {}, false], agreedHere: 'none',
-      accepted: { open: false, wb: null, acc: {} }, kept: true, changed: [2, 'chg', { a: 1, b: 1 }], deleted: true });
-    // Both see the change as something to answer, each on a device of their own.
-    await kaiB.waitForFunction(id => items.get(id).v === 2 && myTodo().some(it => it.id === id), {}, agreed);
-    await click(miraB, '[data-act="shared"]');
-    await click(miraB, '[data-act="sharedOn"][data-v=""]');
-    await miraB.waitForFunction(id => !shared && myTodo().some(it => it.id === id), {}, agreed);
-    await miraB.evaluate(id => cascadeDelete(id), agreed);
-    await click(kaiB, '[data-act="shared"]');
-    await click(kaiB, '[data-act="sharedRevoke"]');
-    await miraB.waitForFunction(() => !sharedAllowed());
-    assert.deepStrictEqual([...mira.errors, ...kai.errors], []);
+  await t.test('either editor can edit, reassign and delete an existing card with legacy metadata', async () => {
+    const id = await miraB.evaluate(() => {
+      const id = appendCard('Original');
+      patch(id, { acc: { a: 1, b: -1 }, del: { by: 'a', ts: 1 } });
+      return id;
+    });
+    await kaiB.waitForFunction(id => items.get(id)?.del, {}, id);
+    assert.deepEqual(await kaiB.evaluate(id => {
+      const before = items.get(id).by;
+      document.querySelector(`[data-act="speaker"][data-id="${id}"]`).click();
+      bump(id, { text: 'Corrected' });
+      return [before, items.get(id).by, items.get(id).text];
+    }, id), ['a', 'b', 'Corrected']);
+    await miraB.waitForFunction(id => items.get(id)?.text === 'Corrected', {}, id);
+    await kaiB.evaluate(id => deleteBoardItem(id), id);
+    await miraB.waitForFunction(id => !items.has(id), {}, id);
   });
 
   await t.test('a wrong code is sent by itself, turns red and is cleared; the icon grid can be dismissed', async () => {
@@ -532,8 +497,7 @@ test('browser', { skip }, async t => {
     for (const part of ['.ih .grip', '.ih [data-artopen] svg', '.ih [data-act="sourceAudio"]', '.ih [data-act="when"]',
       '.ih [data-act="del"]', '.ih [data-act="draftSplit"]', '.ih [data-act="draftAccept"]'])
       assert.ok(await proposal.$(part), 'a proposal has the header of a normal card: ' + part);
-    assert.equal(await proposal.$('.yy'), null, 'nobody can agree to a proposal yet');
-    assert.ok(await frame.evaluate(() => myTodo().every(it => !it.draft)));
+    assert.ok(await proposal.$('.card-speaker'));
     await frame.waitForFunction(() => items.get(tr.state.id)?.role === 'abschnitt' &&
       document.querySelector('#now-card').closest('.secw')?.dataset.sec === tr.state.id);
     assert.equal(await frame.$eval('#rail .tl.n', e => e.textContent), 'Jetzt');
@@ -613,7 +577,7 @@ test('browser', { skip }, async t => {
     await reopened.waitForFunction(() => draftCards().length === 1);
     assert.deepEqual(await texts(reopened), ['a:First Second Third']);
     await reopened.click('[data-act="draftAccept"]');
-    await reopened.waitForFunction(() => !draftCards().length && document.querySelector('.it.todo .yy'));
+    await reopened.waitForFunction(() => !draftCards().length && document.querySelector('.it:not(.draft) .card-speaker'));
     const [nextFile] = await Promise.all([
       page.waitForFileChooser(), reopened.click('#now-card [data-act="audiofile"]')
     ]);

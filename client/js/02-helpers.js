@@ -100,7 +100,6 @@ const ROLES = {
   zeitpunkt: 'Zeitpunkt',
   abschnitt: 'Zeitabschnitt'
 };
-const AGREEABLE = ['card', 'ref'];
 const DAY = 864e5;
 const pad2 = n => String(n).padStart(2, '0');
 const hm = d => pad2(d.getHours()) + ':' + pad2(d.getMinutes());
