@@ -180,7 +180,7 @@ function speakerButton(id, it) {
   const initial = speaker ? (/^Person [AB]$/.test(name) ? speaker.toUpperCase() : Array.from(name.trim())[0]?.toUpperCase() || speaker.toUpperCase()) : '?';
   const style = speaker ? pc(speaker) : 'var(--mute)';
   return me
-    ? `<button class="mini card-speaker" style="--speaker:${style}" data-act="speaker" data-id="${esc(id)}" aria-label="Sprecher wechseln, aktuell ${esc(name)}">${esc(initial)}</button>`
+    ? `<button class="mini card-speaker composer-speaker" style="--speaker:${style};--pc:${style}" data-act="speaker" data-id="${esc(id)}" aria-label="Sprecher wechseln, aktuell ${esc(name)}">${esc(initial)}</button>`
     : `<span class="mini card-speaker" style="--speaker:${style}" title="${esc(name)}">${esc(initial)}</span>`;
 }
 
@@ -458,7 +458,9 @@ const insHTML = (a, b, sec, close, extra = '') =>
 function renderFlow() {
   const previousInput = $('#now-card')?.getBoundingClientRect();
   const followInput = previousInput && previousInput.top >= 0 && previousInput.bottom <= window.innerHeight + 24 && !down && !drag;
-  const f = flowItems();
+  const all = flowItems();
+  const drafts = all.filter(it => it.draft);
+  const f = all.filter(it => !it.draft);
   let h = '',
     open = null;
   const handle = (sid, w) =>
@@ -532,6 +534,7 @@ function renderFlow() {
   const last = f.length ? num(f[f.length - 1].ord) : null;
   if (open) closeSec(last, null);
   else h += insHTML(last, null);
+  if (drafts.length) h += `<div class="draft-area" aria-label="Vorschläge">${drafts.map((it, i) => (i ? draftMergeButton(drafts[i - 1], it) : '') + cardHTML(it)).join('')}</div>`;
   h += nowCard;
   morph($('#flow'), h);
   syncTranscriptionCard();
