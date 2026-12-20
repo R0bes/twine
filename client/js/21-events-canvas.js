@@ -630,7 +630,9 @@ addEventListener('blur', () => {
 vp.addEventListener(
   'wheel',
   e => {
-    if (e.target.closest('textarea,.tc-content')) return;
+    // Only a text field with more text than fits keeps the wheel for itself.
+    const field = e.target.closest('textarea');
+    if (field && field.scrollHeight > field.clientHeight + 1) return;
     e.preventDefault();
     if (e.ctrlKey || e.metaKey || panMode)
       zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (Math.abs(e.deltaY) >= 40 ? 0.0025 : 0.01)));

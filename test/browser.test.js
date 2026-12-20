@@ -38,7 +38,7 @@ test('browser', { skip }, async t => {
   });
   await new Promise(resolve => model.listen(0, '127.0.0.1', resolve));
   const files = [];
-  let fileRequests = 0, fileSpeakers = [];
+  let fileRequests = 0, fileSpeakers = [], fileGate = null;
   const audiopsyHttp = http.createServer(async (req, res) => {
     assert.equal(req.method, 'POST');
     assert.equal(req.url, '/v1/audio/transcriptions');
@@ -58,6 +58,7 @@ test('browser', { skip }, async t => {
       return;
     }
     files.push(wav.subarray(44));
+    await fileGate;
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ words: [
       { word: 'First', start: 0, end: 0.1, probability: 1 },
@@ -504,9 +505,9 @@ test('browser', { skip }, async t => {
     const [chooser] = await Promise.all([page.waitForFileChooser(), frame.click('#now-card [data-act="audiofile"]')]);
     await chooser.accept([fixture]);
     await assertRawFinished(page, frame, index, 'file');
-    assert.equal(fileRequests, 2, 'only the failed file segment was retried');
+    assert.equal(fileRequests, 2, 'only the failed request was retried');
     assert.ok(await frame.evaluate(() => {
-      const expected = getComputedStyle(document.querySelector('.tc-source-icon')).color;
+      const expected = getComputedStyle(document.querySelector('.tc-content[data-tr-start]')).borderLeftColor;
       return ['accept', 'split'].every(action =>
         getComputedStyle(document.querySelector(`[data-tr-action="${action}"]`)).color === expected);
     }));
@@ -589,11 +590,27 @@ test('browser', { skip }, async t => {
   await t.test('detected speakers split the proposals and can be corrected', async () => {
     const { frame } = await rawBoard('Voices');
     fileSpeakers = [1, 0, 0];
+    let release;
+    fileGate = new Promise(resolve => { release = resolve; });
     await frame.evaluate(bytes => queueRawInput(new File([new Uint8Array(bytes)], 'speech.wav')), Array.from(wave));
+    await frame.waitForSelector('.tc-raw .tc-progress.working .tc-spinner', { visible: true });
+    assert.equal(await frame.$eval('.tc-header .tc-state', e => e.textContent), '');
+    release();
     const proposals = () => frame.evaluate(() => tr.state.statements.map(s => s.speaker + ':' + s.text));
     await frame.waitForFunction(() => !tr.capture && tr.state?.statements.length === 2, { timeout: 20000 });
     fileSpeakers = [];
     assert.deepEqual(await proposals(), ['a:First', 'b:Second Third']);
+    assert.equal(await frame.$eval('.tc-progress', e => e.hidden), true);
+    const look = () => frame.$$eval('.tc-content[data-tr-start]', cards =>
+      cards.map(card => getComputedStyle(card).borderLeftColor));
+    const [first, second] = await look();
+    assert.notEqual(first, second, 'proposals wear the colour of their speaker');
+    for (const selector of ['.tc-proposal-text', '.tc-raw', '#comp']) {
+      // The board claims the event, even where it cannot scroll any further.
+      const claimed = await frame.$eval(selector, el =>
+        !el.dispatchEvent(new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true })));
+      assert.ok(claimed, 'the wheel scrolls the board over ' + selector);
+    }
     await frame.click('[data-tr-action="swap"]');
     await frame.waitForFunction(() => tr.state.statements[0].speaker === 'b');
     assert.deepEqual(await proposals(), ['b:First', 'a:Second Third']);

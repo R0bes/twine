@@ -8,16 +8,20 @@
   display: block;
   opacity: 1;
   border: 0;
-  background: color-mix(in srgb, var(--acc) 15%, var(--sec));
-  padding: 8px;
+  border-left: 3px solid var(--acc);
+  background: var(--sec);
+  padding: 8px 8px 8px 5px;
   box-shadow: none;
 }
 .secw:has(> #now-card.transcribing) {
-  background: color-mix(in srgb, var(--acc) 15%, var(--sec));
+  border-left: 3px solid var(--acc);
+  background: var(--sec);
+  padding-left: 5px;
 }
 .secw > #now-card.transcribing {
   margin: 0;
   padding: 0;
+  border: 0;
   background: transparent;
 }
 #now-card.transcribing > :not(#transcription-card) { display: none !important; }
@@ -27,17 +31,24 @@
 .tc-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .tc-heading .tc-title { flex: 0 1 auto; }
 .tc-source-icon { display: inline-flex; align-self: center; color: var(--acc); }
-.tc-filename, .tc-state, .tc-notice { color: var(--mute); font-size: 12px; overflow-wrap: anywhere; }
+.tc-filename, .tc-state, .tc-progress, .tc-notice { color: var(--mute); font-size: 12px; overflow-wrap: anywhere; }
 .tc-input-controls { display: flex; align-items: flex-start; gap: 4px; }
 .tc-input-controls #comp { min-width: 0; }
 .tc-queue { color: var(--mute); font-size: 12px; padding: 0 4px 4px; }
 .tc-accept-all.mini, .tc-swap.mini { width: auto; padding: 0 7px; color: var(--acc); white-space: nowrap; }
 .tc-accept-all .i, .tc-swap .i { margin-right: 4px; }
-.tc-state.recording::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e03131; margin-right: 6px; }
+.tc-progress { display: flex; align-items: center; gap: 6px; padding: 4px 0; }
+/* While the server works, the rotating icon says enough; its text stays for screen readers. */
+.tc-progress.working .tc-progress-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tc-progress:not(.working) .tc-spinner { display: none; }
+.tc-spinner { display: inline-flex; color: var(--acc); }
+.tc-spinner .i { width: 20px; height: 20px; animation: tc-spin 0.9s linear infinite; }
+@keyframes tc-spin { to { transform: rotate(1turn); } }
+.tc-progress.live::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e03131; }
 .tc-stop { color: #e03131; width: 32px; height: 32px; }
 .tc-stop:hover { background: color-mix(in srgb, #e03131 11%, transparent); }
-.tc-content { --pc: var(--acc); background: color-mix(in srgb, var(--acc) 6%, var(--card)); margin: 6px 0 0; user-select: text; }
-.tc-card-header .tc-badge { --rk: var(--acc); }
+.tc-content { --pc: var(--acc); background: color-mix(in srgb, var(--pc) 7%, var(--card)); margin: 6px 0 0; user-select: text; }
+.tc-card-header .tc-badge { --rk: var(--pc); }
 .tc-card-header { flex-wrap: wrap; }
 .tc-time { white-space: nowrap; }
 .tc-speaker { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; }
@@ -46,7 +57,7 @@ button.tc-speaker:hover, button.tc-speaker:focus-visible { background: color-mix
 .tc-speaker i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--speaker-color); }
 .tc-card-header [data-tr-action="accept"],
 .tc-card-header [data-tr-action="split"],
-.tc-card-header [data-tr-action="apply-split"] { color: var(--acc); }
+.tc-card-header [data-tr-action="apply-split"] { color: var(--pc); }
 .tc-proposals { margin-top: 12px; }
 .tc-proposals > h3 { margin: 0 4px; color: var(--mute); font-size: 13px; font-weight: 600; }
 .tc-merge { margin-top: 6px; }

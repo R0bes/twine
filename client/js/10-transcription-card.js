@@ -125,6 +125,7 @@ function renderTranscriptionCard() {
     </section>
     <article class="tc-content tc-raw" tabindex="0" aria-label="Eingabe">
       ${transcriptCardHeader('Eingabe')}
+      <div class="tc-progress" role="status" hidden><span class="tc-spinner">${ic('spinner')}</span><span class="tc-progress-text"></span></div>
       <div class="tx tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div>
       <div class="tc-input-controls"><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
       <div class="tc-queue" role="status" hidden></div>
@@ -174,10 +175,17 @@ function renderTranscriptionCard() {
   host.querySelector('.tc-title').textContent = 'Input';
   host.querySelector('.tc-filename').textContent = c?.fileName || s?.fileName || '';
   const status = host.querySelector('.tc-state');
-  const statusText = c?.status || (recording ? 'Läuft …' : s?.source ? s.error ? 'Unterbrochen' : 'Abgeschlossen' : '');
-  const statusChanged = status.textContent !== statusText;
-  status.textContent = statusText;
-  status.classList.toggle('recording', recording);
+  status.textContent = !recording && s?.source ? s.error ? 'Unterbrochen' : 'Abgeschlossen' : '';
+  const progress = host.querySelector('.tc-progress');
+  // Another device sees only that a recording runs, not how far the upload is.
+  const working = c ? !!c.working : recording && !isLive;
+  const progressText = !recording ? '' : c?.status || (isLive ? 'Aufnahme läuft' : 'Wird transkribiert');
+  const progressLabel = progress.querySelector('.tc-progress-text');
+  const statusChanged = progress.hidden === recording || progressLabel.textContent !== progressText;
+  progress.hidden = !recording;
+  progress.classList.toggle('working', working);
+  progress.classList.toggle('live', recording && isLive && !working);
+  progressLabel.textContent = progressText;
   const stop = host.querySelector('.tc-stop');
   stop.hidden = !c;
   stop.disabled = !!c?.stopping;
@@ -206,7 +214,7 @@ function renderTranscriptionCard() {
         ? `<div class="ins tc-merge" data-tr-start="${start}">
             <button type="button" data-tr-action="merge" aria-label="Vorschläge zusammenführen" title="Vorschläge zusammenführen">${ic('merge')}</button>
           </div>` : '';
-      return `<article class="tc-content" tabindex="0" aria-label="Kartenvorschlag" data-tr-start="${start}">
+      return `<article class="tc-content" tabindex="0" aria-label="Kartenvorschlag" data-tr-start="${start}" style="--pc:${esc(pc(speaker))}">
         ${transcriptCardHeader('Vorschlag', time + actions, speaker, !!me && !recording && !splitting)}
         ${splitting ? '<div class="tx tc-split-editor"><span></span><button type="button" class="tc-split-marker" title="Trennstelle ziehen"></button><span></span></div>'
           : `<div class="tx tc-text tc-proposal-text">${esc(text)}</div>`}
@@ -216,7 +224,7 @@ function renderTranscriptionCard() {
     if (editor) installTranscriptSplit(editor, drafts.find(item => item.start === tr.splitStart));
   }
   const raw = host.querySelector('.tc-raw');
-  const showRaw = recording || !!text || !!partial;
+  const showRaw = (recording && isLive) || !!text || !!partial;
   const rawText = raw.querySelector('.tc-text');
   const rawVisibilityChanged = rawText.hidden === showRaw;
   rawText.hidden = !showRaw;
@@ -407,7 +415,8 @@ async function startRawTranscription(file = null) {
     endSent = true;
     stopped = true;
     capture.stopping = true;
-    capture.status = 'Transkription und Sprechererkennung laufen …';
+    capture.status = 'Transkription und Sprechererkennung laufen';
+    capture.working = true;
     update();
     clearTimeout(timer);
     void releaseAudio();
@@ -441,7 +450,7 @@ async function startRawTranscription(file = null) {
       if (stopped || cleaned) return;
       if (socket.readyState !== WebSocket.OPEN) throw new Error('Audioverbindung unterbrochen.');
       socket.send(filePcmChunk(decoded, offset, Math.min(offset + step, decoded.length)));
-      capture.status = 'Audiodatei wird übertragen … ' + Math.floor(offset / decoded.length * 100) + ' %';
+      capture.status = 'Datei wird übertragen … ' + Math.floor(offset / decoded.length * 100) + ' %';
       update();
     }
     sendEnd();

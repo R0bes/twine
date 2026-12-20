@@ -50,6 +50,7 @@ const P = {
   histo: 'M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5M3.5 4v4.5H8M12 7.5V12l3 2',
   audiofile: 'M5 3h10l4 4v14H5zM15 3v5h4M10 15v-4l5-1v6M10 15a1.7 1.7 0 1 0 0 .1M15 16a1.7 1.7 0 1 0 0 .1',
   transcript: 'M5 3h10l4 4v14H5zM15 3v5h4M8 11h8M8 14h8M8 17h5',
+  spinner: 'M12 3a9 9 0 109 9',
   swap: 'M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7',
   split: 'M5 4h14v5H5zM5 15h14v5H5zM3 12h18',
   merge: 'M5 4h14v16H5zM8 9l4 4 4-4M12 13v4',
