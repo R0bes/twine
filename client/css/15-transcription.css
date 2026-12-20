@@ -31,8 +31,8 @@
 .tc-input-controls { display: flex; align-items: flex-start; gap: 4px; }
 .tc-input-controls #comp { min-width: 0; }
 .tc-queue { color: var(--mute); font-size: 12px; padding: 0 4px 4px; }
-.tc-accept-all.mini { width: auto; padding: 0 7px; color: var(--acc); white-space: nowrap; }
-.tc-accept-all .i { margin-right: 4px; }
+.tc-accept-all.mini, .tc-swap.mini { width: auto; padding: 0 7px; color: var(--acc); white-space: nowrap; }
+.tc-accept-all .i, .tc-swap .i { margin-right: 4px; }
 .tc-state.recording::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e03131; margin-right: 6px; }
 .tc-stop { color: #e03131; width: 32px; height: 32px; }
 .tc-stop:hover { background: color-mix(in srgb, #e03131 11%, transparent); }
@@ -41,6 +41,8 @@
 .tc-card-header { flex-wrap: wrap; }
 .tc-time { white-space: nowrap; }
 .tc-speaker { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; }
+button.tc-speaker { padding: 1px 5px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; cursor: pointer; }
+button.tc-speaker:hover, button.tc-speaker:focus-visible { background: color-mix(in srgb, var(--acc) 14%, transparent); }
 .tc-speaker i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--speaker-color); }
 .tc-card-header [data-tr-action="accept"],
 .tc-card-header [data-tr-action="split"],

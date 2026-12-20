@@ -38,7 +38,7 @@ test('browser', { skip }, async t => {
   });
   await new Promise(resolve => model.listen(0, '127.0.0.1', resolve));
   const files = [];
-  let fileRequests = 0;
+  let fileRequests = 0, fileSpeakers = [];
   const audiopsyHttp = http.createServer(async (req, res) => {
     assert.equal(req.method, 'POST');
     assert.equal(req.url, '/v1/audio/transcriptions');
@@ -48,6 +48,8 @@ test('browser', { skip }, async t => {
     }).formData();
     assert.equal(form.get('response_format'), 'verbose_json');
     assert.equal(form.get('timestamp_granularities[]'), 'word');
+    assert.equal(form.get('diarize'), 'true');
+    assert.equal(form.get('num_speakers'), '2');
     const wav = Buffer.from(await form.get('file').arrayBuffer());
     assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
     assert.equal(wav.readUInt32LE(24), 16000);
@@ -61,7 +63,7 @@ test('browser', { skip }, async t => {
       { word: 'First', start: 0, end: 0.1, probability: 1 },
       { word: 'Second', start: 0.1, end: 0.2, probability: 1 },
       { word: 'Third', start: 0.2, end: 0.3, probability: 1 }
-    ] }));
+    ].map((word, i) => ({ ...word, speaker: fileSpeakers[i] ?? null })) }));
   });
   const audiopsy = new WebSocketServer({ server: audiopsyHttp, path: '/ws/stream' });
   await new Promise(resolve => audiopsyHttp.listen(0, '127.0.0.1', resolve));
@@ -584,6 +586,21 @@ test('browser', { skip }, async t => {
     }, Array.from(wave));
     await assertRawFinished(page, frame, index, 'file');
   });
+  await t.test('detected speakers split the proposals and can be corrected', async () => {
+    const { frame } = await rawBoard('Voices');
+    fileSpeakers = [1, 0, 0];
+    await frame.evaluate(bytes => queueRawInput(new File([new Uint8Array(bytes)], 'speech.wav')), Array.from(wave));
+    const proposals = () => frame.evaluate(() => tr.state.statements.map(s => s.speaker + ':' + s.text));
+    await frame.waitForFunction(() => !tr.capture && tr.state?.statements.length === 2, { timeout: 20000 });
+    fileSpeakers = [];
+    assert.deepEqual(await proposals(), ['a:First', 'b:Second Third']);
+    await frame.click('[data-tr-action="swap"]');
+    await frame.waitForFunction(() => tr.state.statements[0].speaker === 'b');
+    assert.deepEqual(await proposals(), ['b:First', 'a:Second Third']);
+    await frame.click('button.tc-speaker[data-tr-action="speaker"]');
+    await frame.waitForFunction(() => tr.state.statements[0].speaker === 'a');
+    assert.deepEqual(await proposals(), ['a:First', 'a:Second Third']);
+  });
   await t.test('microphone streams through the AudioWorklet and stops in the same Now Card', async () => {
     const { page, frame } = await rawBoard('Mic');
     const index = streams.length;
@@ -596,6 +613,12 @@ test('browser', { skip }, async t => {
     await frame.waitForFunction(() => tr.capture && [...document.querySelectorAll('#flow .it .tx')]
       .some(el => el.textContent === 'Getippt während der Aufnahme'));
     assert.equal(await frame.evaluate(() => document.activeElement?.id), 'comp');
+    // The typed card pushes the input down; a click during that move would miss the button.
+    await frame.waitForFunction(() => {
+      const { top } = document.querySelector('#now-card [data-tr-action="stop"]').getBoundingClientRect();
+      window.stopMoves = window.stopMoves?.top === top ? { top, still: window.stopMoves.still + 1 } : { top, still: 0 };
+      return window.stopMoves.still >= 10;
+    });
     await frame.click('#now-card [data-tr-action="stop"]');
     await assertRawFinished(page, frame, index, 'microphone');
     assert.ok(streams[index].chunks.length >= 2);

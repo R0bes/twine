@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { promoteContribution, transcriptionView } = require('../server/transcription-review');
-const { rawStatements, changeRawStatements } = require('../server/transcription-section');
+const { rawStatements, changeRawStatements, recoverInput } = require('../server/transcription-section');
 
 function store() {
   const docs = new Map();
@@ -98,4 +98,32 @@ test('only the open words appear as raw text across incoming batches', () => {
   view = transcriptionView(state).state;
   assert.deepEqual(view.statements.map(s => s.end), [12, 14]);
   assert.equal(view.unassignedText, '');
+});
+
+test('speaker corrections change only open proposals and keep alternating guesses in place', () => {
+  const words = ['Eins.', 'Zwei.', 'Drei.', 'Vier.'].map((text, i) => [i, text, i, i + 0.2, 1]);
+  const state = { words, mode: 'raw', recording: false, revision: 1, cuts: [1, 2, 3],
+    accepted: { 0: 'card' }, acceptedSpeakers: { 0: 'a' } };
+  const speakers = () => rawStatements(state).map(s => s.speaker).join('');
+  const change = body => changeRawStatements(state, { revision: state.revision, ...body }).status;
+  assert.equal(speakers(), 'abab');
+  assert.equal(change({ action: 'speaker-raw', start: 1 }), 200);
+  assert.equal(speakers(), 'aaab');
+  assert.equal(change({ action: 'swap-raw' }), 200);
+  assert.equal(speakers(), 'abba');
+  assert.equal(change({ action: 'speaker-raw', start: 0 }), 409);
+  assert.equal(change({ action: 'swap-raw', revision: 1 }), 409);
+  // Merging takes the first speaker; splitting again brings the second one back.
+  assert.equal(change({ action: 'merge-raw', cut: 3 }), 200);
+  assert.equal(speakers(), 'abb');
+  assert.equal(change({ action: 'split-raw', cut: 3 }), 200);
+  assert.equal(speakers(), 'abba');
+});
+
+test('an interrupted recording still offers proposals', () => {
+  const words = [[0, 'Eins.', 0, 0.2, 1], [1, 'Zwei.', 2, 2.2, 1]];
+  const state = recoverInput({ words, mode: 'raw', recording: true, revision: 1, cuts: [], inputStart: 0, awaitingSpeakers: true });
+  assert.equal(state.recording, false);
+  assert.match(state.error, /interrupted/);
+  assert.deepEqual(rawStatements(state).map(s => s.text), ['Eins.', 'Zwei.']);
 });

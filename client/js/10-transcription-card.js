@@ -1,5 +1,5 @@
 /* Raw transcription inside the Now Card. Twine forwards microphone audio as a
-   live stream and submits file segments as separate Audiopsy requests. */
+   live stream and submits a file as one Audiopsy request. */
 let tr = null;
 let trPoll = null;
 const trPath = v => 'boards/' + encodeURIComponent(v.board) + '/transcription';
@@ -40,11 +40,13 @@ async function refreshTranscription(v) {
 const transcriptAction = (action, symbol, label) =>
   `<button class="mini" type="button" data-tr-action="${action}" aria-label="${label}" title="${label}">${ic(symbol)}</button>`;
 
-function transcriptCardHeader(title, actions = '', speaker = '') {
+function transcriptCardHeader(title, actions = '', speaker = '', editable = false) {
   const name = pname(speaker);
-  const attribution = speaker ? `<span class="tc-speaker" title="Vorläufige Sprecherzuordnung">
+  const tag = editable ? 'button' : 'span';
+  const attribution = speaker ? `<${tag} class="tc-speaker" ${editable
+    ? 'type="button" data-tr-action="speaker" title="Andere Person zuordnen"' : 'title="Vorläufige Sprecherzuordnung"'}>
     <i aria-hidden="true" style="--speaker-color:${esc(pc(speaker))}"></i>
-    ${esc(name === '?' ? 'Person ' + speaker.toUpperCase() : name)}</span>` : '';
+    ${esc(name === '?' ? 'Person ' + speaker.toUpperCase() : name)}</${tag}>` : '';
   return conversationCardHeader({
     badge: `<span class="ab tc-badge" aria-hidden="true">${ic('transcript')}</span>`,
     title: `<span class="ttl">${title}</span>${attribution}`, controls: actions, className: 'tc-card-header'
@@ -115,7 +117,7 @@ function renderTranscriptionCard() {
   if (!host.firstElementChild) {
     host.innerHTML = `<header class="ih r-abschnitt tc-header">
     <div class="tz tc-heading"><span class="tc-source-icon"></span><b class="ttl tc-title"></b><span class="tc-filename"></span></div>
-    <div class="bd tc-controls"><span class="tc-state"></span><button class="mini tc-accept-all" data-tr-action="accept-all" hidden>${ic('check')} Alle annehmen</button></div>
+    <div class="bd tc-controls"><span class="tc-state"></span><button class="mini tc-swap" data-tr-action="swap" title="Beide Personen in allen offenen Vorschlägen tauschen" hidden>${ic('swap')} Sprecher tauschen</button><button class="mini tc-accept-all" data-tr-action="accept-all" hidden>${ic('check')} Alle annehmen</button></div>
     </header>
     <div class="tc-notice" role="status" hidden></div>
     <section class="tc-proposals" aria-label="Kartenvorschläge" hidden>
@@ -181,6 +183,7 @@ function renderTranscriptionCard() {
   stop.disabled = !!c?.stopping;
   const acceptAll = host.querySelector('.tc-accept-all');
   acceptAll.hidden = !me || !drafts.length;
+  host.querySelector('.tc-swap').hidden = !me || recording || !drafts.length;
   const queue = host.querySelector('.tc-queue');
   queue.hidden = !tr.queue.length;
   queue.textContent = tr.queue.length + (tr.queue.length === 1 ? ' Audioeingabe wartet.' : ' Audioeingaben warten.');
@@ -204,7 +207,7 @@ function renderTranscriptionCard() {
             <button type="button" data-tr-action="merge" aria-label="Vorschläge zusammenführen" title="Vorschläge zusammenführen">${ic('merge')}</button>
           </div>` : '';
       return `<article class="tc-content" tabindex="0" aria-label="Kartenvorschlag" data-tr-start="${start}">
-        ${transcriptCardHeader('Vorschlag', time + actions, speaker)}
+        ${transcriptCardHeader('Vorschlag', time + actions, speaker, !!me && !recording && !splitting)}
         ${splitting ? '<div class="tx tc-split-editor"><span></span><button type="button" class="tc-split-marker" title="Trennstelle ziehen"></button><span></span></div>'
           : `<div class="tx tc-text tc-proposal-text">${esc(text)}</div>`}
         </article>${merge}`;
@@ -288,7 +291,7 @@ async function editTranscriptionDraft(button) {
   const card = button.closest('[data-tr-start]');
   const start = Number(card?.dataset.trStart);
   const statement = state.statements.find(item => item.start === start);
-  if (!statement && action !== 'accept-all') return;
+  if (!statement && !['accept-all', 'swap'].includes(action)) return;
   if (action === 'split' || action === 'cancel-split') {
     v.splitStart = action === 'split' ? start : null;
     v.splitCut = null;
@@ -301,6 +304,8 @@ async function editTranscriptionDraft(button) {
   const request = accepting
     ? { action: 'accept-raw', ranges: (action === 'accept-all' ? state.statements : [statement])
       .map(({ start, end, speaker }) => ({ start, end, speaker })) }
+    : action === 'speaker' || action === 'swap'
+    ? { action: action + '-raw', start: statement?.start, revision: state.revision }
     : { action: action === 'merge' ? 'merge-raw' : 'split-raw',
       cut: action === 'apply-split' ? v.splitCut : statement.end, revision: state.revision };
   v.editing = true;
@@ -324,7 +329,7 @@ async function editTranscriptionDraft(button) {
   }
 }
 
-const FILE_SAMPLE_RATE = 16000, FILE_SEGMENT_SECONDS = 60, AUDIO_QUOTA = 512 * 1024 * 1024;
+const FILE_SAMPLE_RATE = 16000, AUDIO_QUOTA = 512 * 1024 * 1024;
 function queueRawInput(file = null) {
   syncTranscriptionCard();
   if (!tr || !me) return;
@@ -337,27 +342,6 @@ function queueRawInput(file = null) {
 }
 
 const trWait = ms => new Promise(resolve => setTimeout(resolve, ms));
-function fileSegmentEnd(decoded, start) {
-  const rate = decoded.sampleRate;
-  const limit = start + rate * FILE_SEGMENT_SECONDS;
-  if (limit >= decoded.length) return decoded.length;
-  const windowSize = Math.round(rate / 10);
-  const stride = Math.max(1, Math.round(rate / 1000));
-  const channels = Array.from({ length: decoded.numberOfChannels }, (_, i) => decoded.getChannelData(i));
-  // Look back up to five seconds for a quiet 100 ms window and cut in its middle.
-  for (let end = limit; end > limit - 5 * rate; end -= windowSize) {
-    let energy = 0, count = 0;
-    for (let i = end - windowSize; i < end; i += stride) {
-      for (const channel of channels) {
-        energy += channel[i] ** 2;
-        count++;
-      }
-    }
-    if (energy / count < 0.015 ** 2) return end - Math.floor(windowSize / 2);
-  }
-  return limit;
-}
-
 function filePcmChunk(decoded, start, end) {
   const chunk = new ArrayBuffer((end - start) * 2), view = new DataView(chunk);
   const channels = Array.from({ length: decoded.numberOfChannels }, (_, i) => decoded.getChannelData(i));
@@ -387,7 +371,6 @@ async function startRawTranscription(file = null) {
   v.notice = '';
   paintTranscription();
   let context, decoded, media, node, source, socket, wake, timer, stopped = false, cleaned = false, ready = false, endSent = false;
-  let fileOffset = 0;
   const update = () => { if (tr === v) paintTranscription(); };
   async function releaseAudio() {
     media?.getTracks().forEach(track => track.stop());
@@ -424,13 +407,15 @@ async function startRawTranscription(file = null) {
     endSent = true;
     stopped = true;
     capture.stopping = true;
-    capture.status = 'Transkription wird abgeschlossen …';
+    capture.status = 'Transkription und Sprechererkennung laufen …';
     update();
     clearTimeout(timer);
     void releaseAudio();
     if (ready && socket?.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify({ type: 'end' }));
-      timer = setTimeout(() => fail('Abschluss nicht bestätigt. Bitte Transkription prüfen.'), file ? 250000 : 240000);
+      // Both steps grow with the recording; the server itself gives up earlier.
+      const seconds = file ? decoded.duration * 2 : (Date.now() - capture.startedAt) / 1000;
+      timer = setTimeout(() => fail('Abschluss nicht bestätigt. Bitte Transkription prüfen.'), 300000 + seconds * 1000);
     } else fail('Verbindung unterbrochen.');
   }
   capture.stop = () => {
@@ -445,14 +430,9 @@ async function startRawTranscription(file = null) {
     node.port.postMessage('stop');
     timer = setTimeout(() => fail('Audioabschluss nicht bestätigt.'), 3000);
   };
-  async function uploadFileSegment() {
-    if (stopped || cleaned) return;
-    if (fileOffset === decoded.length) { sendEnd(); return; }
-    const segmentEnd = fileSegmentEnd(decoded, fileOffset);
+  async function uploadFile() {
     const step = 64 * 1024;
-    capture.status = 'Audioabschnitt wird übertragen …';
-    update();
-    while (fileOffset < segmentEnd) {
+    for (let offset = 0; offset < decoded.length; offset += step) {
       const deadline = Date.now() + 15000;
       while (socket.bufferedAmount > 128 * 1024 && !stopped && !cleaned) {
         if (Date.now() > deadline) throw new Error('Audioverbindung überlastet.');
@@ -460,14 +440,11 @@ async function startRawTranscription(file = null) {
       }
       if (stopped || cleaned) return;
       if (socket.readyState !== WebSocket.OPEN) throw new Error('Audioverbindung unterbrochen.');
-      const end = Math.min(fileOffset + step, segmentEnd);
-      socket.send(filePcmChunk(decoded, fileOffset, end));
-      fileOffset = end;
+      socket.send(filePcmChunk(decoded, offset, Math.min(offset + step, decoded.length)));
+      capture.status = 'Audiodatei wird übertragen … ' + Math.floor(offset / decoded.length * 100) + ' %';
+      update();
     }
-    socket.send(JSON.stringify({ type: 'segment' }));
-    capture.status = 'Transkribiere bis ' + Math.floor(fileOffset / decoded.length * 100) + ' % …';
-    update();
-    timer = setTimeout(() => fail('Audioabschnitt konnte nicht rechtzeitig transkribiert werden.'), 250000);
+    sendEnd();
   }
   try {
     if (file) {
@@ -503,10 +480,11 @@ async function startRawTranscription(file = null) {
       if (event.type === 'ready') {
         if (ready) return fail('Doppelte Aufnahmebestätigung.');
         ready = true;
+        capture.startedAt = Date.now();
         capture.count = event.wordOffset ?? capture.count;
         clearTimeout(timer);
         if (file) {
-          void uploadFileSegment().catch(error => fail(error.message));
+          void uploadFile().catch(error => fail(error.message));
         } else {
           source = context.createMediaStreamSource(media);
           node = new AudioWorkletNode(context, 'twine-pcm');
@@ -533,10 +511,6 @@ async function startRawTranscription(file = null) {
         }
         update();
         if (tr === v) void refreshTranscription(v);
-      } else if (event.type === 'segment' && file && !stopped) {
-        clearTimeout(timer);
-        void refreshTranscription(v);
-        void uploadFileSegment().catch(error => fail(error.message));
       } else if (event.type === 'partial') {
         capture.partial = event.text; update();
       } else if (event.type === 'final') {

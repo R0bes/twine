@@ -37,8 +37,14 @@ function fixture(t, reconstruct = async input => ({
   const config = { file, boardId: dir, authorized: () => true,
     participants: { a: 'A', b: 'B' }, connect: () => stream, connectFile: () => stream, reconstruct };
   return { dir, file, audio, ws, events, config,
-    start(extra = {}) { attachRecording(ws, config); ws.command('start', { sampleRate: 48000, ...extra }); events.emit('ready'); },
+    start(extra = {}) { attachRecording(this.ws, config); this.ws.command('start', { sampleRate: 48000, ...extra }); events.emit('ready'); },
     read() { return JSON.parse(fs.readFileSync(file, 'utf8')); } };
+}
+
+function fixtureDir(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twine-store-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
 }
 
 test('F02 rejects a second board while recording', async t => {
@@ -219,4 +225,34 @@ for (const source of ['microphone', 'file']) test(`raw ${source} transcription s
   assert.equal(requests, 0);
   assert.deepEqual(fs.readFileSync(f.audio), original);
   assert.deepEqual(f.ws.messages.at(-1), { type: 'end', error: null });
+});
+
+test('raw proposals follow the detected voices once the recording ends', async t => {
+  const { sessions } = require('../server/live-recording');
+  const store = new (require('../server/store').Store)(path.join(fixtureDir(t), 'board.json'));
+  const f = fixture(t);
+  const record = async (words, voices) => {
+    f.ws = new Browser();
+    f.start({ mode: 'raw', source: 'file', sampleRate: 16000 });
+    f.ws.emit('message', Buffer.alloc(32000), true);
+    f.events.emit('final', { type: 'final', words });
+    const live = sessions.get(f.dir).access(store, 'GET', {}).state;
+    if (voices) f.events.emit('speakers', voices);
+    const closed = once(f.ws, 'close');
+    f.events.emit('end');
+    await closed;
+    f.events.removeAllListeners();
+    return live;
+  };
+  const { rawStatements } = require('../server/transcription-section');
+  const proposals = () => rawStatements(f.read()).map(s => s.speaker + ':' + s.text);
+  const live = await record([[0, 'Ja.', 0, 0.2, 1], [1, 'Gut.', 2, 2.2, 1], [2, 'Nein', 2.3, 2.5, 1]], [4, 4, 2]);
+  assert.deepEqual(live.statements, []);
+  assert.equal(live.unassignedText, 'Ja. Gut. Nein');
+  assert.deepEqual(proposals(), ['a:Ja. Gut.', 'b:Nein'], 'a pause of the same speaker does not cut');
+  // A later input without usable voices falls back to the rule and keeps the earlier proposals.
+  const second = await record([[0, 'Eins.', 0, 0.2, 1], [1, 'Zwei.', 2, 2.2, 1]], [null, null]);
+  assert.equal(second.statements.length, 2);
+  assert.deepEqual(proposals(), ['a:Ja. Gut.', 'b:Nein', 'a:Eins.', 'b:Zwei.']);
+  assert.equal(f.read().awaitingSpeakers, undefined);
 });

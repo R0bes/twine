@@ -101,3 +101,11 @@ test('leaves recordings from before the option untouched', async t => {
   await createBoundaryReviewer({ model: 'test', ...model }).review(f.file);
   assert.equal(model.calls.length, 0);
 });
+
+test('never joins proposals that were split by voice', async t => {
+  const f = fixture(t, 3, { speakers: ['a', 'b', 'a'] });
+  const model = ollama(() => 'weiter');
+  await createBoundaryReviewer({ model: 'test', ...model }).review(f.file);
+  assert.equal(model.calls.length, 0);
+  assert.deepEqual(f.starts(), [0, 1, 2]);
+});

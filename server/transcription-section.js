@@ -55,7 +55,45 @@ function suggestedCuts(words, from = 0) {
 
 function statementCuts(state) {
   if (state.inputStart === undefined) return state.cuts ?? suggestedCuts(state.words);
+  // With speaker detection the new words stay raw text until the voices are known.
+  if (state.awaitingSpeakers) return state.cuts;
   return [...state.cuts, ...suggestedCuts(state.words, state.inputStart)];
+}
+
+// Takes one voice number per word of the current input. The first voice becomes a; people can swap them.
+function assignSpeakers(state, voices) {
+  const start = state.inputStart;
+  if (!Array.isArray(voices) || !voices.length || voices.length !== state.words.length - start ||
+      voices.every(voice => voice === null)) return;
+  const first = voices.find(voice => voice !== null);
+  const speakers = Array.from({ length: start }, (_, i) => state.speakers?.[i] ?? null);
+  let current = first;
+  for (const voice of voices) {
+    current = voice ?? current;
+    speakers.push(current === first ? 'a' : 'b');
+  }
+  state.speakers = speakers;
+}
+
+// Fixes the proposals of an input: one per speaker turn, or by the rule if the voices are unknown.
+function closeInput(state) {
+  if (state.inputStart === undefined) return;
+  const { words, speakers, inputStart } = state;
+  const added = speakers?.[inputStart]
+    ? words.map((_, i) => i).filter(i => i > inputStart && speakers[i] !== speakers[i - 1])
+    : suggestedCuts(words, inputStart);
+  state.cuts = [...state.cuts, ...added].filter(cut => cut < words.length);
+  delete state.inputStart;
+  delete state.awaitingSpeakers;
+}
+
+// After a crash the file still says it is recording. Only call this without a running session.
+function recoverInput(state) {
+  if (state?.mode !== 'raw' || !state.recording) return state;
+  closeInput(state);
+  state.recording = false;
+  state.error ||= 'Recording interrupted';
+  return state;
 }
 
 function rawStatements(state) {
@@ -65,7 +103,7 @@ function rawStatements(state) {
   let nextSpeaker = 'a';
   return bounds.slice(0, -1).map((start, i) => {
     const end = bounds[i + 1], offsets = [];
-    const speaker = state.acceptedSpeakers?.[start] ?? nextSpeaker;
+    const speaker = state.acceptedSpeakers?.[start] ?? state.speakers?.[start] ?? nextSpeaker;
     nextSpeaker = speaker === 'a' ? 'b' : 'a';
     const startTime = state.words[start][2];
     let text = '', endTime = startTime;
@@ -80,9 +118,29 @@ function rawStatements(state) {
   });
 }
 
+// Corrects the speaker of one open proposal, or swaps both people in all open proposals.
+function changeSpeakers(state, body) {
+  const statements = rawStatements(state);
+  const open = statements.filter(s => !state.accepted?.[s.start]);
+  const changed = body.action === 'swap-raw' ? open : open.filter(s => s.start === body.start);
+  if (!changed.length) return { status: 409, error: 'stale_review' };
+  const speakers = state.words.map((_, i) => state.speakers?.[i] ?? null);
+  // Write down speakers that were only guessed by alternation, so one correction does not shift the others.
+  for (const s of statements)
+    for (let i = s.start; i < s.end; i++) speakers[i] ??= s.speaker;
+  const other = speaker => speaker === 'a' ? 'b' : 'a';
+  for (const s of changed)
+    for (let i = s.start; i < s.end; i++)
+      speakers[i] = other(body.action === 'swap-raw' ? speakers[i] : s.speaker);
+  state.speakers = speakers;
+  state.revision++;
+  return { status: 200 };
+}
+
 function changeRawStatements(state, body) {
   if (state?.mode !== 'raw' || state.recording || body.revision !== state.revision)
     return { status: 409, error: 'stale_review' };
+  if (body.action === 'speaker-raw' || body.action === 'swap-raw') return changeSpeakers(state, body);
   const cut = body.cut;
   if (!Number.isSafeInteger(cut) || cut <= 0 || cut >= state.words.length)
     return { status: 400, error: 'invalid_review' };
@@ -153,4 +211,4 @@ function acceptRawStatements(state, store, boardId, actor, ranges) {
 }
 
 module.exports = { ensureTranscriptionSection, inputSectionId, statementCuts, rawStatements,
-  changeRawStatements, acceptRawStatements };
+  changeRawStatements, acceptRawStatements, assignSpeakers, closeInput, recoverInput };

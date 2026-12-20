@@ -7,7 +7,8 @@ const { createBuffer } = require('./transcription-buffer');
 const { active, client } = require('./transcription-api');
 const { reviewContributions, transcriptionView, REVIEW_ACTIONS } = require('./transcription-review');
 const { loadExperiment } = require('./experiment');
-const { ensureTranscriptionSection, inputSectionId, statementCuts, rawStatements, acceptRawStatements } = require('./transcription-section');
+const { ensureTranscriptionSection, inputSectionId, rawStatements, acceptRawStatements, assignSpeakers,
+  closeInput, recoverInput } = require('./transcription-section');
 const sessions = new Map();
 
 function attachRecording(ws, { file, boardId, authorized, participants, connect = openAudiopsy,
@@ -16,7 +17,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
   const send = data => { if (ws.readyState === 1) ws.send(JSON.stringify(data)); };
   const audio = file.replace(/\.json$/, '.pcm');
   let previous;
-  try { if (fs.existsSync(file)) previous = JSON.parse(fs.readFileSync(file, 'utf8')); }
+  try { if (fs.existsSync(file)) previous = recoverInput(JSON.parse(fs.readFileSync(file, 'utf8'))); }
   catch { ws.close(4009, 'recording exists'); return; }
   if (sessions.size || active.has(file) || (fs.existsSync(audio) && !previous) || (previous && previous.mode !== 'raw')) {
     ws.close(4009, 'recording exists'); return;
@@ -76,6 +77,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
     finished = true;
     clearTimeout(startTimer);
     clearTimeout(processTimer);
+    clearInterval(keepAlive);
     try {
       if (fd !== undefined) { fs.closeSync(fd); fd = undefined; }
       if (state) {
@@ -85,8 +87,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
           if (!state.error && state.words.length && state.cards.at(-1)?.wordEnd !== state.words.at(-1)[0])
             state.error = 'Unprocessed transcript words remain';
         } else if (state.inputStart !== undefined) {
-          state.cuts = statementCuts(state).filter(cut => cut < state.words.length);
-          delete state.inputStart;
+          closeInput(state);
         }
         state.recording = false;
         state.error = error || state.error;
@@ -97,6 +98,8 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
     finally { sessions.delete(boardId); ws.close(); }
   }
   const startTimer = setTimeout(() => { void finish('Start timeout'); }, 10000);
+  // Transcribing a file can take minutes without any message; proxies close silent connections.
+  const keepAlive = setInterval(() => ws.ping?.(), 25000).unref();
   ws.on('error', () => { if (stream) stream.abort(); else void finish('Browser error'); });
   ws.on('close', () => {
     if (stream && !ending && !finished) {
@@ -142,6 +145,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
           error: null, recording: true, sampleRate: msg.sampleRate, audioBytes,
           ...(rawOnly ? { mode: 'raw', source: msg.source, inputStart: wordOffset,
             cuts: rawStatements({ ...base, recording: false }).map(s => s.end),
+            awaitingSpeakers: process.env.AUDIOPSY_DIARIZATION !== '0' || undefined,
             // The boundary reviewer starts here and never joins separate recordings.
             reviewedTo: base.reviewedTo ?? wordOffset,
             fixedCuts: [...(base.fixedCuts || []), ...(wordOffset ? [wordOffset] : [])],
@@ -150,7 +154,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
         save();
         stream.events.on('ready', () => send({ type: 'ready', wordOffset }));
         stream.events.on('partial', text => send({ type: 'partial', text }));
-        stream.events.on('segment', () => send({ type: 'segment' }));
+        stream.events.on('speakers', voices => { if (rawOnly && !finished) assignSpeakers(state, voices); });
         stream.events.on('final', event => {
           if (finished) return;
           if (rawOnly) {
@@ -172,8 +176,6 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
         });
         stream.events.on('end', () => { void finish(); });
         stream.events.on('failure', error => { void finish(error); });
-      } else if (msg.type === 'segment' && stream?.segment && !ending) {
-        stream.segment();
       } else if (msg.type === 'end' && stream && !ending) {
         ending = true; stream.end();
       } else throw new Error('Invalid recording command');
