@@ -299,8 +299,19 @@ document.addEventListener('click', e => {
       render();
       break;
     }
+    case 'compsend': {
+      const c = $('#comp');
+      if (c && c.value.trim()) {
+        const value = c.value;
+        c.value = '';
+        if (!appendCard(value)) c.value = value;
+        render();
+        $('#comp')?.focus();
+      }
+      break;
+    }
     case 'spkt': {
-      spk = other(author());
+      spk = ['a', 'b'].includes(b.dataset.v) ? b.dataset.v : other(author());
       render();
       setTimeout(() => {
         const c = $('#comp');
