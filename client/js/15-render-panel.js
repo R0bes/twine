@@ -46,9 +46,9 @@ function diffPanel(id, it) {
         rows.push(`<del>${esc(base.label || '—')}</del> <ins>${esc(it.label || '—')}</ins>`);
       if (!rows.length && !txc) return '';
       const rv =
-        ab(it.eb) === me
+        ab(it.eb) === (shared ? '' : me)
           ? `<button class="mini" data-act="revert" data-v="${x}" data-tip="Änderung zurücknehmen" aria-label="Änderung zurücknehmen">${ic('revert')}</button>`
-          : p === me
+          : !shared && p === me
             ? `<button class="mini" data-act="acc" data-id="${esc(id)}" data-tip="Änderung zustimmen" aria-label="Änderung zustimmen">${ic('check')}</button>`
             : '';
       return `<div class="dfw" style="--pc:${pc(ab(it.eb))}"><div class="dfr">${rows.map(r => `<div class="df">${r}</div>`).join('')}</div>${rv}</div>`;

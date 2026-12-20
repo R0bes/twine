@@ -99,3 +99,10 @@
 #recorder .rec-stop { border-color: #ff4d4d; background: linear-gradient(#a32828, #a32828) 0 0 / 0 100% no-repeat #23262e; }
 #recorder .rec-stop.holding { background-size: 100% 100%; transition: background-size 1s linear; }
 .it.draft ~ #now-card .tc-header { margin-top: 10px; }
+
+/* shared mode */
+.shm { max-width: 270px; }
+.shm p { margin: 6px 10px; font-size: 12.5px; line-height: 1.4; }
+.shm button .pdot { margin-right: 7px; }
+.shm button:disabled { opacity: 1; }
+body.shared #now-card { outline: 2px solid var(--acc); outline-offset: 3px; border-radius: 12px; }

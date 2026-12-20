@@ -31,13 +31,13 @@ function newCard(place, role = '') {
     type: 'card',
     role,
     bid: cur,
-    by: me,
+    by: author(),
     ts: Date.now(),
     title: '',
     text: '',
     when: { d: '', tm: '', ca: false },
     v: 1,
-    acc: { [me]: 1 },
+    acc: ownAcc(1),
     ...place
   };
   if (place.mode === 'free') d.w = 280;
@@ -63,7 +63,7 @@ function create(role, place) {
 }
 const SESSION_GAP = 3 * 36e5;
 // writing down what the other person says: they are the speaker, I am the one who captured it
-const spkF = () => (spk && spk !== me ? { by: spk, wb: me, acc: { [me]: 1 } } : {});
+const spkF = () => (!shared && spk && spk !== me ? { by: spk, wb: me, acc: { [me]: 1 } } : {});
 function appendLive(text, role = '', opt = {}) {
   if (!needMe() || !cur) return null;
   const f = flowItems(),
@@ -180,7 +180,7 @@ function createRef(src, dst, kind = '') {
     type: 'ref',
     kind,
     bid: cur,
-    by: me,
+    by: author(),
     ts: Date.now(),
     src: { id: src },
     dst: { id: dst },
@@ -188,7 +188,7 @@ function createRef(src, dst, kind = '') {
     bi: false,
     c: 0,
     v: 1,
-    acc: { [me]: 1 }
+    acc: ownAcc(1)
   });
   if (merge && undoStack.length > 1) {
     const a = undoStack.pop(),
@@ -343,7 +343,7 @@ function makeHl(info, c) {
     if (v !== (host.text || '')) saveEdit(info.id, v);
   }
   const id = uid();
-  put(id, { type: 'hl', bid: cur, by: me, ts: Date.now(), on: info.id, s: info.s, e: info.e, quote: info.q, c });
+  put(id, { type: 'hl', bid: cur, by: author(), ts: Date.now(), on: info.id, s: info.s, e: info.e, quote: info.q, c });
   getSelection().removeAllRanges();
   $('#selbar').hidden = true;
   return id;

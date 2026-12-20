@@ -15,7 +15,7 @@ document.addEventListener(
       if (S && !S.isCollapsed && !e.target.closest('.ce,.tx,input,textarea,#selbar,[contenteditable]'))
         S.removeAllRanges();
     }
-    if (!e.target.closest('#pop,[data-act="focusm"],[data-act="refm"],[data-act="buddy"]')) $('#pop').hidden = true;
+    if (!e.target.closest('#pop,[data-act="shared"],[data-act="focusm"],[data-act="refm"],[data-act="buddy"]')) $('#pop').hidden = true;
   },
   true
 );
@@ -38,6 +38,7 @@ document.addEventListener('click', e => {
     it = sel ? items.get(sel) : null;
   if (confirmDel && a !== 'del') confirmDel = null;
   if (a.startsWith('draft')) return draftAction(a, b.dataset);
+  if (a.startsWith('shared')) return sharedAction(a, b.dataset);
   switch (a) {
     case 'sourceAudio':
       toggleSourceAudio(b.dataset.id);
@@ -261,7 +262,7 @@ document.addEventListener('click', e => {
     case 'accans': {
       const rid = b.dataset.id,
         r = items.get(rid);
-      if (r && me) {
+      if (r && me && !notPersonal()) {
         begin();
         if (!accepted(r, me)) patch(rid, { acc: { [me]: r.v || 1 } });
         const t = items.get(r.dst.id);
@@ -273,7 +274,7 @@ document.addEventListener('click', e => {
     }
     case 'revert': {
       if (!it || !me) break;
-      const x = num(b.dataset.v) || num(it.acc && it.acc[me]),
+      const x = num(b.dataset.v) || (shared ? 0 : num(it.acc && it.acc[me])),
         base = versionOf(it, x);
       if (base) {
         const f = {};
@@ -286,10 +287,10 @@ document.addEventListener('click', e => {
           if (base.by) f.by = base.by;
         }
         bump(sel, f);
-        // the other side had agreed to exactly this content: keep their agreement
-        const o = other(me),
-          nw = items.get(sel);
-        if (o && nw && num(it.acc && it.acc[o]) === x) patch(sel, { acc: { [o]: nw.v || 1 } });
+        // whoever else had agreed to exactly this content: keep their agreement
+        const nw = items.get(sel);
+        for (const o of shared ? ['a', 'b'] : [other(me)])
+          if (nw && num(it.acc && it.acc[o]) === x) patch(sel, { acc: { [o]: nw.v || 1 } });
         render();
       }
       break;
@@ -471,7 +472,7 @@ document.addEventListener('click', e => {
       break;
     case 'del': {
       const it2 = items.get(sel);
-      if (it2 && (it2.type === 'hl' ? ab(it2.by) === me : true)) {
+      if (it2 && (it2.type === 'hl' ? shared || ab(it2.by) === me : true)) {
         requestDelete(sel);
         render();
       }
@@ -479,7 +480,7 @@ document.addEventListener('click', e => {
     }
     case 'delok': {
       const id = b.dataset.id;
-      if (items.has(id)) {
+      if (items.has(id) && !notPersonal()) {
         cascadeDelete(id);
         render();
       }
@@ -487,7 +488,7 @@ document.addEventListener('click', e => {
     }
     case 'delno': {
       const id = b.dataset.id;
-      if (items.has(id)) {
+      if (items.has(id) && !notPersonal()) {
         patch(id, { del: null });
         render();
       }
@@ -514,7 +515,7 @@ document.addEventListener('click', e => {
       break;
     case 'cack': {
       const c = items.get(b.dataset.id);
-      if (c && me) {
+      if (c && me && !notPersonal()) {
         patch(b.dataset.id, { ack: { [me]: isObj(c.ack) && c.ack[me] ? 0 : Date.now() } });
         render();
       }
@@ -531,7 +532,7 @@ document.addEventListener('click', e => {
       break;
     case 'cdel': {
       const c = items.get(b.dataset.id);
-      if (c && ab(c.by) === me) {
+      if (c && !shared && ab(c.by) === me) {
         cascadeDelete(b.dataset.id);
         render();
       }
@@ -612,7 +613,7 @@ function openFocusMenu(r0) {
     focusF = old;
     return n;
   };
-  pop.innerHTML = `<div class="menu"><button data-act="focus" data-v="" aria-pressed="${!focusF.size}"><i class="chk">${focusF.size ? '' : ic('check')}</i>Alles zeigen</button><hr>${['todo', 'open', 'fragen', 'regeln', 'merken'].map(row).join('')}<hr>${['a', 'b'].map(row).join('')}</div>`;
+  pop.innerHTML = `<div class="menu"><button data-act="focus" data-v="" aria-pressed="${!focusF.size}"><i class="chk">${focusF.size ? '' : ic('check')}</i>Alles zeigen</button><hr>${[...(shared ? [] : ['todo']), 'open', 'fragen', 'regeln', 'merken'].map(row).join('')}<hr>${['a', 'b'].map(row).join('')}</div>`;
   pop.dataset.kind = 'focus';
   pop.hidden = false;
   placePop($('[data-act=\"focusm\"]'));
@@ -624,6 +625,6 @@ function sendComment() {
   if (!v) return;
   t.value = '';
   cmOpen = false;
-  put(uid(), { type: 'cmt', bid: cur, on: t.dataset.cm, by: me, text: v, ts: Date.now() });
+  put(uid(), { type: 'cmt', bid: cur, on: t.dataset.cm, by: author(), text: v, ts: Date.now() });
   render();
 }

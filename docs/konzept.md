@@ -46,6 +46,13 @@ Farben: nur Zeitpunkte und Zeiträume bekommen eine Hintergrundfarbe (zum Strukt
 - Löschen von etwas, an dem die andere Person beteiligt ist, wird zum **Löschantrag**.
 - Beidseitig zugestimmt: Yin-Yang leuchtet leicht in beiden Personenfarben. Abgelehnt: schwarzer Schimmer an Symbol und Karte.
 
+## Gemeinsam an einem Gerät
+
+- Ein Gerät (großer Bildschirm, Smartphone als Aufnahmegerät) kann auf **Gemeinsam** stehen. Es steht dann für keine der beiden Personen.
+- Beide geben das einmal je Board frei, auf dem eigenen oder direkt am gemeinsamen Gerät. Danach schaltet jedes Gerät für sich zwischen **Gemeinsam** und **Nur ich** um. Jede Person kann die Freigabe zurückziehen.
+- Ein Klick gilt dort für beide: Vorschläge annehmen, Karten anlegen, bearbeiten und löschen. Wem eine neue Karte gehört, bestimmt der Punkt links im Eingabefeld.
+- **Zustimmen** bleibt persönlich und geht dort nicht. Eine Änderung an einer Karte, der schon jemand zugestimmt hat, ist wie sonst eine neue Version, die beide noch bestätigen. Solche Karten lassen sich dort auch nicht löschen; Löschanträge, Board-Titel und „Gesehen“ bei Kommentaren bleiben ebenfalls persönlich.
+
 ## Gestaltung
 
 - Icon-first, wenig Text, keine Hilfstexte.

@@ -51,15 +51,15 @@ function bump(id, f) {
   patch(id, {
     ...f,
     v: nv,
-    eb: me,
-    acc: { [me]: nv },
+    eb: shared ? '' : me,
+    acc: ownAcc(nv),
     hist: [...(Array.isArray(it.hist) ? it.hist : []), h].slice(-40)
   });
 }
 // one click cycles: open -> agreed -> rejected -> open
 function toggleAccept(id) {
   const it = items.get(id);
-  if (!it || !me || it.draft) return;
+  if (!it || !me || it.draft || notPersonal()) return;
   const s0 = pState(it, me),
     v = it.v || 1;
   patch(id, { acc: { [me]: s0 === 2 ? -v : s0 === 3 ? 0 : v } });
@@ -143,7 +143,7 @@ function yyHTML(id, it, click = true) {
     g0 = agState(it),
     gc = g0 === 'rej' ? ' yrej' : g0 === 'ok' ? ' yok' : '';
   return me && click
-    ? `<button class="yy${gc}" style="--ga:${pc('a')};--gb:${pc('b')}" data-act="acc" data-id="${esc(id)}" data-yy="${esc(id)}" aria-label="${tip} – Klicken: ${pState(it, me) === 2 ? 'ablehnen' : pState(it, me) === 3 ? 'zurücksetzen' : 'zustimmen'}">${yySVG(it)}</button>`
+    ? `<button class="yy${gc}" style="--ga:${pc('a')};--gb:${pc('b')}" data-act="acc" data-id="${esc(id)}" data-yy="${esc(id)}" aria-label="${tip}${shared ? '' : ' – Klicken: '}${shared ? '' : pState(it, me) === 2 ? 'ablehnen' : pState(it, me) === 3 ? 'zurücksetzen' : 'zustimmen'}">${yySVG(it)}</button>`
     : `<span class="yy${gc}" style="--ga:${pc('a')};--gb:${pc('b')}" data-yy="${esc(id)}" aria-label="${tip}">${yySVG(it)}</span>`;
 }
 

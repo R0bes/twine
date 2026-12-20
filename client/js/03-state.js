@@ -5,6 +5,17 @@ let db = null,
   local = false;
 let me = '',
   seatInfo = null; // { seat, kind, seats, invites, joined }, pushed by the server
+// in shared mode this device stands for both people: `me` stays the seat, but nothing is done in its name
+let shared = false;
+const SHARED = 's';
+const actor = () => (shared ? SHARED : me);
+const author = () => (shared && spk) || me; // whose words are being added
+const actorOf = p => (p === SHARED ? p : ab(p));
+const ownAcc = v => (shared ? {} : { [me]: v });
+function notPersonal() {
+  if (shared) toast('Das geht nur, wenn das Gerät auf „Nur ich“ steht.', 4000);
+  return shared;
+}
 const DEFAULT_PEOPLE = { a: { n: 'Person A', c: PERSON_COLORS[5] }, b: { n: 'Person B', c: PERSON_COLORS[3] } };
 let people = clone(DEFAULT_PEOPLE);
 const claimed = x => !!(seatInfo && seatInfo.seats[x]);
@@ -106,7 +117,7 @@ const pc = p => {
     c = own(p);
   return me && p !== me && c === own(me) ? PERSON_COLORS[(PERSON_COLORS.indexOf(c) + 3) % 6] : c;
 };
-const pname = p => (p ? (people[p] && people[p].n) || '?' : '');
+const pname = p => p === SHARED ? 'Gemeinsames Gerät' : (p ? (people[p] && people[p].n) || '?' : '');
 const initials = n => {
   const w = String(n).trim().split(/\s+/).filter(Boolean);
   return ((w[0] || '?')[0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase();

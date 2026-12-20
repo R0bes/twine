@@ -90,12 +90,13 @@ Statische Dateien, kein Build-Schritt. Unter `/` liegt immer `start.html`: die S
 | `20…24-events-*` | Klicks, Zeichenfläche, Ziehen, Textauswahl, Eingaben |
 | `25-boards-and-data` | Board laden, Start |
 | `26-seats` | Einladen, Bestätigen, Platzwahl für Admins |
+| `28-shared` | gemeinsamer Modus: Freigabe durch beide, Umschalten des Geräts |
 
 CSS liegt in `client/css/` in Kaskadenreihenfolge (Basis → Leisten → Karten → Zustände).
 
 ## Zugang
 
-Jeder Browser bekommt ein langes Zufallstoken als `HttpOnly`-Cookie; der Server speichert nur Hashes. Ein Board hat zwei Plätze (`a` = hat es angelegt, `b`), ein Platz kann mehrere Browser haben. Neue Browser kommen über eine einmalige Icon-Einladung dazu: 5 Icons, je eines aus jeder Spalte eines 5×5-Rasters, 3 Minuten gültig, die einladende Person bestätigt. Das Prüfen eines Codes dauert serverseitig 2 Sekunden, Versuche laufen nacheinander. Entsperrte Admins sehen alle dauerhaften Boards und können dort einen Platz einnehmen.
+Jeder Browser bekommt ein langes Zufallstoken als `HttpOnly`-Cookie; der Server speichert nur Hashes. Ein Board hat zwei Plätze (`a` = hat es angelegt, `b`), ein Platz kann mehrere Browser haben. Neue Browser kommen über eine einmalige Icon-Einladung dazu: 5 Icons, je eines aus jeder Spalte eines 5×5-Rasters, 3 Minuten gültig, die einladende Person bestätigt. Das Prüfen eines Codes dauert serverseitig 2 Sekunden, Versuche laufen nacheinander. Die Freigabe für den gemeinsamen Modus und die Geräte, die gerade darauf stehen, liegen ebenfalls in der Zugangsdatei des Boards (`shared`). Entsperrte Admins sehen alle dauerhaften Boards und können dort einen Platz einnehmen.
 
 ## Nächste Schritte
 

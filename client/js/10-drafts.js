@@ -141,7 +141,7 @@ function acceptDrafts(ids) {
   begin();
   for (const id of ids) {
     const it = items.get(id);
-    if (it?.draft) patch(id, { draft: false, ...(ab(it.by) !== me ? { wb: me } : {}) });
+    if (it?.draft) patch(id, { draft: false, ...(!shared && ab(it.by) !== me ? { wb: me } : {}) });
   }
   commit();
   render();

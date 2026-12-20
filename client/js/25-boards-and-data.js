@@ -61,7 +61,7 @@ function presenceSoon(p) {
   if (presT) return;
   presT = requestAnimationFrame(() => {
     presT = 0;
-    room.presence({ x: Math.round(presP.x), y: Math.round(presP.y), b: cur, p: me || null }).catch(() => {});
+    room.presence({ x: Math.round(presP.x), y: Math.round(presP.y), b: cur, p: actor() || null }).catch(() => {});
   });
 }
 
@@ -94,9 +94,10 @@ function presenceSoon(p) {
     seatInfo = s;
     if (me !== s.seat) {
       me = s.seat;
-      net.room.presence({ p: me }).catch(() => {});
+      net.room.presence({ p: actor() }).catch(() => {});
       syncProfile();
     }
+    renderShared();
     renderSeat();
     safeRender();
   });
@@ -136,15 +137,15 @@ function presenceSoon(p) {
   if (!local) {
     room = net && net.room;
     if (room) {
-      room.presence({ p: me || null, b: cur, sel: sel || null }).catch(() => {});
+      room.presence({ p: actor() || null, b: cur, sel: sel || null }).catch(() => {});
       room.onPeers(
         ch => {
           peers = ch.peers;
           const o = { a: false, b: false },
             lk = new Map();
           peers.forEach(p => {
-            const x = p.presence && ab(p.presence.p);
-            if (x && !p.sameTab) o[x] = true;
+            const x = p.presence && actorOf(p.presence.p);
+            if (ab(x) && !p.sameTab) o[x] = true;
             if (x && !p.isMe && p.presence.b === cur && typeof p.presence.sel === 'string') lk.set(p.presence.sel, x);
           });
           online = o;
@@ -171,9 +172,9 @@ function renderTitle(b) {
     t = $('#bt'),
     p = $('#btp');
   if (document.activeElement !== t) t.value = mine ? str(prop.title) : str(b.title);
-  t.readOnly = !me || !!(prop && !mine);
+  t.readOnly = !me || shared || !!(prop && !mine);
   t.classList.toggle('pending', !!mine);
-  p.hidden = !prop || !me;
+  p.hidden = !prop || !me || shared;
   if (p.hidden) return;
   const btn = (act, label, sign) => `<button data-t="${act}" title="${label}" aria-label="${label}">${sign}</button>`;
   p.innerHTML = mine

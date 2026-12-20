@@ -35,7 +35,7 @@ function renderComments() {
       .sort((a, b) => a.r.y - b.r.y || num(a.c.ts) - num(b.c.ts));
     for (const { c, r } of ready) {
       const p = ab(c.by),
-        mine = p === me,
+        mine = p === actor(),
         isSel = sel === c.id,
         el = document.createElement('div'),
         o = other(p);
@@ -53,7 +53,7 @@ function renderComments() {
           : `<span class="ctx">${esc(c.text)}</span>`;
       let acts = '';
       if (isSel && me) {
-        if (!mine)
+        if (!mine && !shared)
           acts += `<button data-act="cack" data-id="${esc(c.id)}" class="${isObj(c.ack) && c.ack[me] ? 'on' : ''}" data-tip="Gesehen">${ic('check')}</button>`;
         acts += `<button data-act="creply" data-id="${esc(c.id)}" data-tip="Antworten">${ic('msg')}</button>`;
         if (typeof c.px === 'number')

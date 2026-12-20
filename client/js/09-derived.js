@@ -89,7 +89,7 @@ function matchF(it) {
 function match1(it, k) {
   switch (k) {
     case 'todo':
-      return AGREEABLE.includes(it.type) && !it.draft && !!me && (isObj(it.del) ? ab(it.del.by) !== me : !accepted(it, me));
+      return AGREEABLE.includes(it.type) && !it.draft && !!me && !shared && (isObj(it.del) ? ab(it.del.by) !== me : !accepted(it, me));
     case 'open':
       return AGREEABLE.includes(it.type) && !it.draft && agState(it) !== 'ok';
     case 'fragen':
@@ -107,7 +107,7 @@ function match1(it, k) {
 const filtDim = it => focusF.size > 0 && !matchF(it);
 const lockedBy = id => {
   const p = locks.get(id);
-  return p && p !== me ? p : '';
+  return p && p !== actor() ? p : '';
 };
 const agreeables = () => [...items].filter(([, v]) => AGREEABLE.includes(v.type) && !v.draft).map(([id, v]) => ({ id, ...v }));
-const myTodo = () => (me ? agreeables().filter(x => (isObj(x.del) ? ab(x.del.by) !== me : !accepted(x, me))) : []);
+const myTodo = () => (me && !shared ? agreeables().filter(x => (isObj(x.del) ? ab(x.del.by) !== me : !accepted(x, me))) : []);

@@ -300,7 +300,7 @@ document.addEventListener('keydown', e => {
   }
   if ((e.key === 'Delete' || e.key === 'Backspace') && sel) {
     const it = items.get(sel);
-    if (it && me && (it.type !== 'hl' || ab(it.by) === me)) {
+    if (it && me && (it.type !== 'hl' || shared || ab(it.by) === me)) {
       requestDelete(sel);
       render();
     }

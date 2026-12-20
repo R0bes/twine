@@ -13,7 +13,7 @@
      { t:'snap',  id, docs:[{id,data}] }       current result of a subscribed query
      { t:'snap',  id, changed:[{id,data}], removed:[id] }   what changed in it since
      { t:'ack',   id, ok, error? }             result of a write
-     { t:'seat',  seat, kind, seats, invites, joined }   own seat and invites (sent by boards.js)
+     { t:'seat',  seat, kind, seats, shared, invites, joined }   own seat and invites (sent by boards.js)
      { t:'peers', peers:[{id,presence}] }      everyone connected, sent on every presence change */
 const crypto = require('crypto');
 

@@ -28,7 +28,7 @@ document.addEventListener('selectionchange', () => {
       return;
     }
     lastSel = info;
-    const own0 = (items.get(info.id) || {}).by && ab(items.get(info.id).by) === me;
+    const own0 = shared || ((items.get(info.id) || {}).by && ab(items.get(info.id).by) === me);
     bar.innerHTML =
       (own0
         ? [

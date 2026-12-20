@@ -269,6 +269,59 @@ test('browser', { skip }, async t => {
       );
   });
 
+  await t.test('a shared device edits and accepts for both, but agrees for nobody', async () => {
+    const click = (frame, selector) => frame.$eval(selector, e => e.click());
+    await click(miraB, '[data-act="shared"]');
+    await click(miraB, '[data-act="sharedAllow"][data-v="a"]');
+    await miraB.waitForSelector('[data-act="sharedAllow"][data-v="a"][disabled]');
+    assert.equal(await miraB.$('[data-act="sharedOn"]'), null, 'one of two is not enough');
+    await kaiB.waitForSelector('[data-act="shared"] .badge');
+    await click(kaiB, '[data-act="shared"]');
+    await click(kaiB, '[data-act="sharedAllow"][data-v="b"]');
+    await miraB.waitForSelector('[data-act="sharedOn"][data-v="1"]');
+    const agreed = await miraB.evaluate(() => appendCard('Agreed'));
+    await kaiB.waitForFunction(id => items.has(id), {}, agreed);
+    await kaiB.evaluate(id => toggleAccept(id), agreed);
+    await miraB.waitForFunction(id => agState(items.get(id)) === 'ok', {}, agreed);
+    await click(miraB, '[data-act="sharedOn"][data-v="1"]');
+    await miraB.waitForFunction(() => shared && document.body.classList.contains('shared'));
+    assert.equal(await kaiB.evaluate(() => shared), false, 'only this device');
+    const got = await miraB.evaluate(id => {
+      const out = { undo: undoStack.length, todo: myTodo().length };
+      spk = 'b';
+      const typed = appendCard('Typed');
+      out.typed = [items.get(typed).by, items.get(typed).acc, 'wb' in items.get(typed)];
+      spk = null;
+      toggleAccept(typed);
+      out.agreedHere = agState(items.get(typed));
+      const draft = uid();
+      put(draft, { ...newCard({ mode: 'flow', ord: 900 }), by: 'b', text: 'Said', acc: {}, draft: true });
+      acceptDrafts([draft]);
+      const { draft: open, acc, wb = null } = items.get(draft);
+      out.accepted = { open, wb, acc };
+      requestDelete(id);
+      out.kept = items.has(id) && !items.get(id).del;
+      bump(id, { text: 'Changed' });
+      out.changed = [items.get(id).v, agState(items.get(id)), items.get(id).acc];
+      requestDelete(typed);
+      requestDelete(draft);
+      out.deleted = !items.has(typed) && !items.has(draft);
+      return out;
+    }, agreed);
+    assert.deepEqual(got, { undo: 0, todo: 0, typed: ['b', {}, false], agreedHere: 'none',
+      accepted: { open: false, wb: null, acc: {} }, kept: true, changed: [2, 'chg', { a: 1, b: 1 }], deleted: true });
+    // Both see the change as something to answer, each on a device of their own.
+    await kaiB.waitForFunction(id => items.get(id).v === 2 && myTodo().some(it => it.id === id), {}, agreed);
+    await click(miraB, '[data-act="shared"]');
+    await click(miraB, '[data-act="sharedOn"][data-v=""]');
+    await miraB.waitForFunction(id => !shared && myTodo().some(it => it.id === id), {}, agreed);
+    await miraB.evaluate(id => cascadeDelete(id), agreed);
+    await click(kaiB, '[data-act="shared"]');
+    await click(kaiB, '[data-act="sharedRevoke"]');
+    await miraB.waitForFunction(() => !sharedAllowed());
+    assert.deepStrictEqual([...mira.errors, ...kai.errors], []);
+  });
+
   await t.test('a wrong code is sent by itself, turns red and is cleared; the icon grid can be dismissed', async () => {
     const page = await person('Eve');
     await page.waitForSelector('#join', { visible: true });

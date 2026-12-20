@@ -31,7 +31,7 @@ Ollama ist lokale Rekonstruktionshilfe, nicht Buddy. Orange für native Twine-Fu
 - AP10 Mobile View: Kartenproportionen, Touch, Einfüge-Buttons.
 - AP11 Multi-Device Access: parallele Anmeldung, Gerätezuordnung, QR-Code, Check-in.
 - AP12 Recording Controller: reduzierte Smartphone-Ansicht, Display aktiv, Schutz vor versehentlichem Stoppen. **Umgesetzt**, mit echtem Smartphone noch zu erproben.
-- AP13 Shared Screen Mode: Gemeinsam/Ich, explizite Bestätigung durch beide, keine automatische inhaltliche Zustimmung.
+- AP13 Shared Screen Mode: Gemeinsam/Ich, explizite Bestätigung durch beide, keine automatische inhaltliche Zustimmung. **Umgesetzt**, im echten Gespräch noch zu erproben.
 - AP14 Presence & Waiting States: Beitritt, Wartezustand, Verlassen, Verbindungsabbruch.
 - AP15 Question Status: beantwortete und offene Fragen korrekt darstellen.
 

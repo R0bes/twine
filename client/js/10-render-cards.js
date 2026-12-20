@@ -174,6 +174,14 @@ const hasStake = it =>
 function requestDelete(id) {
   const it = items.get(id);
   if (!it || !me) return;
+  if (shared) {
+    // What somebody has agreed to is not removed without them.
+    const agreed = !it.draft && AGREEABLE.includes(it.type) && (num(it.acc?.a) > 0 || num(it.acc?.b) > 0);
+    if (it.type === 'cmt' || agreed || isObj(it.del)) return void notPersonal();
+    cascadeDelete(id);
+    if (sel === id) sel = null;
+    return;
+  }
   if ((it.type === 'cmt' || it.type === 'hl') && ab(it.by) !== me) return;
   if (isObj(it.del)) {
     if (it.del.by !== me) cascadeDelete(id);
@@ -186,7 +194,7 @@ function requestDelete(id) {
 function delRowHTML(id, it) {
   if (!isObj(it.del)) return '';
   const by = ab(it.del.by);
-  return `<div class="xrow delrow" style="--pc:${pc(by)}">${ic('trash')}<span class="x">${by === me ? 'Löschung beantragt' : esc(pname(by)) + ' möchte das löschen'}</span>${by === me ? btn('delno', 'revert', 'Löschantrag zurücknehmen', `data-id="${esc(id)}"`) : me ? btn('delok', 'check', 'Löschen bestätigen', `data-id="${esc(id)}"`) + btn('delno', 'x', 'Behalten', `data-id="${esc(id)}"`) : ''}</div>`;
+  return `<div class="xrow delrow" style="--pc:${pc(by)}">${ic('trash')}<span class="x">${by === me ? 'Löschung beantragt' : esc(pname(by)) + ' möchte das löschen'}</span>${shared ? '' : by === me ? btn('delno', 'revert', 'Löschantrag zurücknehmen', `data-id="${esc(id)}"`) : me ? btn('delok', 'check', 'Löschen bestätigen', `data-id="${esc(id)}"`) + btn('delno', 'x', 'Behalten', `data-id="${esc(id)}"`) : ''}</div>`;
 }
 function pickerHTML(it, mode) {
   if (mode === 'art') {
@@ -266,7 +274,7 @@ function cardHTML(it) {
   if (agState(it) === 'ok' && !it.del && !timeRole) cls.push('st-ok');
   if (agState(it) === 'rej' && !it.del) cls.push('st-rej');
   if (it.draft) cls.push('draft');
-  else if (me && !it.del && !accepted(it, me) && !fresh.has(id)) cls.push('todo');
+  else if (me && !shared && !it.del && !accepted(it, me) && !fresh.has(id)) cls.push('todo');
   if (isObj(it.del)) cls.push('delreq');
   if (!timeRole && flagsOf(it).length) cls.push('hasfl');
   if (filtDim(it)) cls.push('fdim');
