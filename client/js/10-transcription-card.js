@@ -92,10 +92,16 @@ function renderTranscriptionCard() {
   });
   const mic = host.querySelector('[data-act="mic"]');
   if (mic) {
-    const label = recording ? 'Mikrofonaufnahme vormerken' : 'Live-Transkription starten';
+    const label = recording && isLive ? 'Live-Aufnahme beenden' : 'Live-Transkription starten';
+    mic.classList.toggle('live-mic', recording && isLive);
+    mic.disabled = recording && isLive && (!c || !!c.stopping);
     mic.setAttribute('aria-label', label);
     mic.dataset.tip = label;
   }
+  const fileBusy = recording && !isLive;
+  host.querySelectorAll('.spkb, #comp, .comp-send, [data-act="mic"]').forEach(el => { el.hidden = fileBusy; });
+  const fileButton = host.querySelector('[data-act="audiofile"]');
+  if (fileButton) fileButton.hidden = recording;
   const icon = host.querySelector('.tc-source-icon');
   if (icon.dataset.source !== (source || '')) {
     icon.dataset.source = source || '';
@@ -104,19 +110,20 @@ function renderTranscriptionCard() {
   host.querySelector('.tc-title').textContent = 'Eingabe';
   host.querySelector('.tc-filename').textContent = c?.fileName || s?.fileName || '';
   const status = host.querySelector('.tc-state');
-  status.textContent = !recording && s?.source ? s.error ? 'Unterbrochen' : 'Abgeschlossen' : '';
+  status.textContent = recording ? (isLive ? 'Live' : 'Transcribing') : '';
   const progress = host.querySelector('.tc-progress');
   // Another device sees only that a recording runs, not how far the upload is.
   const working = c ? !!c.working : recording && !isLive;
   const progressText = !recording ? '' : c?.status || (isLive ? 'Aufnahme läuft' : 'Wird transkribiert');
   const progressLabel = progress.querySelector('.tc-progress-text');
   const statusChanged = progress.hidden === recording || progressLabel.textContent !== progressText;
-  progress.hidden = !recording;
-  progress.classList.toggle('working', working);
+  progress.hidden = !fileBusy;
+  host.querySelector('.tc-input-controls').append(progress);
+  progress.classList.toggle('working', fileBusy);
   progress.classList.toggle('live', recording && isLive && !working);
   progressLabel.textContent = progressText;
   const stop = host.querySelector('.tc-stop');
-  stop.hidden = !c;
+  stop.hidden = true;
   host.querySelector('.tc-recorder-open').hidden = !(c?.showBoard && !c.stopping && recorderScreen.matches);
   stop.disabled = !!c?.stopping;
   const acceptAll = host.querySelector('.tc-accept-all');
