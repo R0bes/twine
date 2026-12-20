@@ -13,6 +13,7 @@ const { WebSocketServer } = require('ws');
 const { Boards } = require('./boards');
 const { attachRecording, sessions } = require('./live-recording');
 const { transcription, active } = require('./transcription-api');
+const { voicesView, voiceSample } = require('./voices');
 const { createBoundaryReviewer } = require('./boundary-review');
 const { migrate } = require('./migrate');
 const { openClip, sendClip } = require('./audio-playback');
@@ -102,9 +103,13 @@ async function api(req, res, url, body) {
       const actor = boards.seat(id, token);
       // Open boards poll this endpoint, so an interrupted review resumes here.
       if (m === 'GET') void boundaryReviewer?.review(file.replace(/\.buddy\.json$/, '.transcription.json'));
-      return sessions.has(id) ? sessions.get(id).access(store, m, body, actor)
+      const result = sessions.has(id) ? sessions.get(id).access(store, m, body, actor)
         : transcription(file, store, id, m, body, undefined, actor);
+      return Promise.resolve(result).then(out => out.status === 200 ? { ...out, voices: voicesView(file) } : out);
     });
+  else if (what === 'boards' && sub === 'voices' && !iid && ['POST', 'DELETE'].includes(m))
+    out = await boards.buddy(id, token, file => sessions.has(id) ? { status: 409, error: 'recording_active' }
+      : voiceSample(file, m, body, { exists: () => !!boards.seat(id, token) || boards.adminOf(id, token) }));
   else if (what === 'boards' && sub === 'buddy' && !iid && m === 'GET')
     out = boards.buddy(id, token, (file, store, b) => b.status(file));
   else if (what === 'boards' && sub === 'buddy' && iid === 'export' && m === 'GET')
@@ -164,7 +169,7 @@ const server = http.createServer((req, res) => {
       res.writeHead(403);
       return res.end();
     }
-    const large = /^\/api\/(import|boards\/[a-f0-9]+\/(rounds|transcription|buddy\/import))$/.test(url.pathname),
+    const large = /^\/api\/(import|boards\/[a-f0-9]+\/(rounds|transcription|voices|buddy\/import))$/.test(url.pathname),
       max = large ? 20e6 : 4096,
       chunks = [];
     let size = 0;

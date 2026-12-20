@@ -256,6 +256,8 @@ class Boards {
   }
   drop(id) {
     const { kind } = this.access.get(id);
+    // Voice profiles never outlive their board, not even in the trash.
+    for (const ext of ['.voices.json', '.voices.json.tmp']) fs.rmSync(this.file(kind, id, ext), { force: true });
     for (const ext of ['.json', '.access.json', '.buddy.json', '.transcription.json', '.transcription.pcm', '.transcription.json.tmp']) {
       const f = this.file(kind, id, ext);
       if (!fs.existsSync(f)) continue;

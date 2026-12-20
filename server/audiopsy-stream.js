@@ -20,7 +20,7 @@ function openAudiopsy({ url = process.env.AUDIOPSY_URL || 'http://127.0.0.1:9500
   token = process.env.AUDIOPSY_API_TOKEN?.trim(),
   model = process.env.AUDIOPSY_MODEL,
   diarize = process.env.AUDIOPSY_DIARIZATION !== '0',
-  language = 'de', sampleRate = 48000, Socket = WebSocket } = {}) {
+  voices = [], language = 'de', sampleRate = 48000, Socket = WebSocket } = {}) {
   if (!token) throw new Error('Set AUDIOPSY_API_TOKEN in the Twine server environment');
   if (!Number.isInteger(sampleRate) || sampleRate < 8000 || sampleRate > 96000)
     throw new Error('Invalid sample rate');
@@ -36,7 +36,7 @@ function openAudiopsy({ url = process.env.AUDIOPSY_URL || 'http://127.0.0.1:9500
     headers: { Authorization: 'Bearer ' + token }, handshakeTimeout: 10000,
     maxPayload: 2 * 1024 * 1024
   });
-  let ready = false, ending = false, ended = false, index = 0, bytes = 0;
+  let ready = false, ending = false, ended = false, index = 0;
   let timer = setTimeout(() => fail('Audiopsy start timeout'), 30000);
   function fail(message) {
     if (ended) return;
@@ -46,7 +46,8 @@ function openAudiopsy({ url = process.env.AUDIOPSY_URL || 'http://127.0.0.1:9500
     events.emit('failure', message);
   }
   socket.on('open', () => socket.send(JSON.stringify({
-    type: 'start', language, model, sample_rate: sampleRate, ...(diarize ? DIARIZATION : {})
+    type: 'start', language, model, sample_rate: sampleRate,
+    ...(diarize ? { ...DIARIZATION, voices } : {})
   })));
   socket.on('message', (raw, binary) => {
     if (ended) return;
@@ -66,7 +67,7 @@ function openAudiopsy({ url = process.env.AUDIOPSY_URL || 'http://127.0.0.1:9500
         index += words.length;
         events.emit('final', { type: 'final', words });
       } else if (event.type === 'speakers') {
-        events.emit('speakers', event.words);
+        events.emit('speakers', { start: event.start ?? 0, words: event.words, voices: event.voices });
       } else if (event.type === 'session_ended') {
         ended = true;
         clearTimeout(timer);
@@ -86,14 +87,12 @@ function openAudiopsy({ url = process.env.AUDIOPSY_URL || 'http://127.0.0.1:9500
     if (!Buffer.isBuffer(pcm) || !pcm.length || pcm.length % 2 || pcm.length > 262144)
       throw new Error('Invalid PCM16 chunk');
     if (socket.bufferedAmount > 1048576) throw new Error('Audio backpressure limit');
-    bytes += pcm.length;
     socket.send(pcm, { binary: true }, error => { if (error) fail('Audio send failed'); });
   }
   return { events, sendAudio, end() {
     if (!ready || ending || ended) throw new Error('Stream cannot end');
     ending = true;
-    timer = setTimeout(() => fail('Audiopsy finalization timeout'),
-      120000 + bytes / (2 * sampleRate) * 500); // speaker detection grows with the recording
+    timer = setTimeout(() => fail('Audiopsy finalization timeout'), 120000);
     socket.send(JSON.stringify({ type: 'end' }));
   }, abort() { fail('Recording aborted'); } };
 }

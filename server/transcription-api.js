@@ -7,6 +7,7 @@ const { createReconstructor } = require('./reconstruction');
 const { reviewContributions, transcriptionView, REVIEW_ACTIONS } = require('./transcription-review');
 const { loadExperiment } = require('./experiment');
 const { ensureTranscriptionSection, changeRawStatements, acceptRawStatements, recoverInput } = require('./transcription-section');
+const { swapVoices } = require('./voices');
 const active = new Set();
 const client = createReconstructor();
 
@@ -33,6 +34,8 @@ function transcription(file, store, boardId, method, body, reconstruct = (input,
     const result = changeRawStatements(state, body);
     if (result.status !== 200) return result;
     save(state);
+    // Both people were mixed up, so the next recording must know their voices the other way round.
+    if (body.action === 'swap-raw' && state.detected) swapVoices(file);
     return response();
   }
   if (REVIEW_ACTIONS.has(body.action)) {

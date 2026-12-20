@@ -80,19 +80,20 @@ function openAudiopsyFile({ sampleRate, url = process.env.AUDIOPSY_URL || 'http:
       }
       if (!result) throw new Error('Audiopsy returned an invalid file response');
       if (!Array.isArray(result.words)) throw new Error('Audiopsy returned no word timestamps');
-      return result.words;
+      return result;
     }
   }
 
   async function finish() {
     try {
       if (bytes) {
-        const source = await transcribe();
+        const { words: source, voices } = await transcribe();
         if (ended) return;
         const words = audiopsyWords(source, 0);
         if (words.length) {
           events.emit('final', { type: 'final', words });
-          if (diarize) events.emit('speakers', source.map(word => word.speaker ?? null));
+          if (diarize) events.emit('speakers',
+            { start: 0, words: source.map(word => word.speaker ?? null), voices });
         }
       }
       ended = true;

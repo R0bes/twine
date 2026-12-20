@@ -76,3 +76,12 @@ button.tc-speaker:hover, button.tc-speaker:focus-visible { background: color-mix
 .tc-split-marker:hover, .tc-split-marker:focus-visible { background: color-mix(in srgb, var(--acc) 18%, transparent); }
 .tc-partial, .tc-placeholder { color: var(--mute); }
 .tc-notice { margin: 8px 6px 0; }
+.tc-voices { margin: 8px 4px 0; font-size: 13px; }
+.tc-voices h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.tc-voices p { margin: 4px 0 6px; color: var(--mute); }
+.tc-voice { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 4px 6px; border-left: 3px solid var(--pc); background: color-mix(in srgb, var(--pc) 7%, var(--card)); margin-top: 4px; }
+.tc-voice i { width: 7px; height: 7px; border-radius: 50%; background: var(--pc); }
+.tc-voice.recording i { background: #e03131; }
+.tc-voice span { flex: 1; color: var(--mute); }
+.tc-voice-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tc-voices .mini { width: auto; padding: 0 7px; color: var(--acc); white-space: nowrap; }

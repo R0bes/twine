@@ -53,38 +53,56 @@ function suggestedCuts(words, from = 0) {
   return cuts;
 }
 
+// Cuts between different detected speakers in words[from, to).
+function turnCuts({ speakers }, from, to) {
+  const cuts = [];
+  for (let i = from + 1; i < to; i++) if (speakers[i] !== speakers[i - 1]) cuts.push(i);
+  return cuts;
+}
+
 function statementCuts(state) {
   if (state.inputStart === undefined) return state.cuts ?? suggestedCuts(state.words);
-  // With speaker detection the new words stay raw text until the voices are known.
-  if (state.awaitingSpeakers) return state.cuts;
+  // With speaker detection a turn becomes a proposal once the other person has taken over.
+  if (state.awaitingSpeakers)
+    return [...state.cuts, ...turnCuts(state, state.inputStart, state.speakersTo ?? state.inputStart)];
   return [...state.cuts, ...suggestedCuts(state.words, state.inputStart)];
 }
 
-// Takes one voice number per word of the current input. The first voice becomes a; people can swap them.
-function assignSpeakers(state, voices) {
-  const start = state.inputStart;
-  if (!Array.isArray(voices) || !voices.length || voices.length !== state.words.length - start ||
-      voices.every(voice => voice === null)) return;
-  const first = voices.find(voice => voice !== null);
-  const speakers = Array.from({ length: start }, (_, i) => state.speakers?.[i] ?? null);
-  let current = first;
+// Takes the voice numbers of the next words of the current input; order[number] is the person.
+// Words keep their speaker, so published proposals stay as they are while recording.
+function assignSpeakers(state, { start, words: voices }, order) {
+  const from = state.speakersTo ?? state.inputStart;
+  if (!Array.isArray(voices) || !voices.length || state.inputStart + start !== from ||
+      from + voices.length > state.words.length) return false;
+  const known = voices.find(voice => voice !== null);
+  if (known === undefined) return false;
+  const speakers = Array.from({ length: from }, (_, i) => state.speakers?.[i] ?? null);
+  let current = order[known] ?? null;
   for (const voice of voices) {
-    current = voice ?? current;
-    speakers.push(current === first ? 'a' : 'b');
+    if (voice !== null) current = order[voice] ?? null;
+    speakers.push(current);
   }
   state.speakers = speakers;
+  state.speakersTo = speakers.length;
+  state.detected = true;
+  return true;
 }
 
-// Fixes the proposals of an input: one per speaker turn, or by the rule if the voices are unknown.
+// Fixes the proposals of an input: one per speaker turn, and by the rule where the voices are unknown.
 function closeInput(state) {
   if (state.inputStart === undefined) return;
-  const { words, speakers, inputStart } = state;
-  const added = speakers?.[inputStart]
-    ? words.map((_, i) => i).filter(i => i > inputStart && speakers[i] !== speakers[i - 1])
-    : suggestedCuts(words, inputStart);
+  const { words, inputStart } = state;
+  let known = state.speakersTo ?? inputStart;
+  // A few words without a voice belong to the turn before them.
+  if (known > inputStart && words.length - known < MIN_FORCED_WORDS)
+    while (known < words.length) state.speakers[known] = state.speakers[known++ - 1];
+  const added = known > inputStart ? turnCuts(state, inputStart, known) : [];
+  if (known > inputStart) added.push(known);
+  added.push(...suggestedCuts(words, known));
   state.cuts = [...state.cuts, ...added].filter(cut => cut < words.length);
   delete state.inputStart;
   delete state.awaitingSpeakers;
+  delete state.speakersTo;
 }
 
 // After a crash the file still says it is recording. Only call this without a running session.

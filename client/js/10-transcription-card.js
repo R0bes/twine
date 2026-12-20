@@ -8,9 +8,11 @@ function syncTranscriptionCard() {
   if (!cur || !me) return;
   if (tr?.board !== cur) {
     tr?.capture?.stop();
+    tr?.sampling?.cancel();
     if (trPoll) clearInterval(trPoll);
     const v = tr = { board: cur, state: null, capture: null, loaded: false, fetching: false,
-      notice: '', last: null, splitStart: null, splitCut: null, queue: [] };
+      notice: '', last: null, splitStart: null, splitCut: null, queue: [],
+      voices: null, voiceSetup: false, sampling: null };
     void refreshTranscription(v);
     trPoll = setInterval(() => {
       if (tr === v && cur === v.board) void refreshTranscription(v);
@@ -23,8 +25,9 @@ async function refreshTranscription(v) {
   if (!v || v.fetching || tr !== v || cur !== v.board) return;
   v.fetching = true;
   try {
-    const { state } = await api('GET', trPath(v));
+    const { state, voices } = await api('GET', trPath(v));
     if (tr !== v || cur !== v.board) return;
+    if (!v.sampling) v.voices = voices;
     if (!v.state || !state || state.id !== v.state.id || state.revision >= v.state.revision) v.state = state;
     v.loaded = true;
     if (state && v.capture)
@@ -117,9 +120,10 @@ function renderTranscriptionCard() {
   if (!host.firstElementChild) {
     host.innerHTML = `<header class="ih r-abschnitt tc-header">
     <div class="tz tc-heading"><span class="tc-source-icon"></span><b class="ttl tc-title"></b><span class="tc-filename"></span></div>
-    <div class="bd tc-controls"><span class="tc-state"></span><button class="mini tc-swap" data-tr-action="swap" title="Beide Personen in allen offenen Vorschlägen tauschen" hidden>${ic('swap')} Sprecher tauschen</button><button class="mini tc-accept-all" data-tr-action="accept-all" hidden>${ic('check')} Alle annehmen</button></div>
+    <div class="bd tc-controls"><span class="tc-state"></span><button class="mini tc-voices-open" data-tr-action="voices" aria-label="Stimmproben" title="Stimmproben: wer ist wer?" hidden>${ic('bez')}</button><button class="mini tc-swap" data-tr-action="swap" title="Beide Personen in allen offenen Vorschlägen tauschen" hidden>${ic('swap')} Sprecher tauschen</button><button class="mini tc-accept-all" data-tr-action="accept-all" hidden>${ic('check')} Alle annehmen</button></div>
     </header>
     <div class="tc-notice" role="status" hidden></div>
+    <section class="tc-voices" aria-label="Wer ist wer?" hidden></section>
     <section class="tc-proposals" aria-label="Kartenvorschläge" hidden>
       <h3>Kartenvorschläge</h3><div class="tc-statements"></div>
     </section>
@@ -140,6 +144,7 @@ function renderTranscriptionCard() {
       stopButton.setPointerCapture(event.pointerId);
     });
   }
+  const voicesChanged = renderVoiceSetup(host.querySelector('.tc-voices'));
   const source = c?.source || s?.source;
   const isLive = source === 'microphone';
   const recording = !!c || !!s?.recording || !!tr.state?.recording;
@@ -191,6 +196,7 @@ function renderTranscriptionCard() {
   stop.disabled = !!c?.stopping;
   const acceptAll = host.querySelector('.tc-accept-all');
   acceptAll.hidden = !me || !drafts.length;
+  host.querySelector('.tc-voices-open').hidden = !me || recording || !tr.voices || tr.voiceSetup;
   host.querySelector('.tc-swap').hidden = !me || recording || !drafts.length;
   const queue = host.querySelector('.tc-queue');
   queue.hidden = !tr.queue.length;
@@ -247,7 +253,108 @@ function renderTranscriptionCard() {
   const noticeChanged = notice.textContent !== noticeText;
   notice.textContent = noticeText;
   notice.hidden = !notice.textContent;
-  return changed || textChanged || statusChanged || noticeChanged || rawVisibilityChanged;
+  return changed || voicesChanged || textChanged || statusChanged || noticeChanged || rawVisibilityChanged;
+}
+
+// "Who is who": a short sample per person, so cards carry the right name from the first sentence on.
+const VOICE_SAMPLE_SECONDS = 6;
+const personLabel = p => pname(p) === '?' ? 'Person ' + p.toUpperCase() : pname(p);
+
+function renderVoiceSetup(panel) {
+  const { voices, voiceSetup, sampling } = tr;
+  const open = !!(voiceSetup && voices && me);
+  const known = ['a', 'b'].filter(p => voices?.[p]).length;
+  const key = open ? JSON.stringify([voices, voiceSetup, sampling?.person, sampling?.state,
+    ...['a', 'b'].map(p => personLabel(p) + pc(p))]) : '';
+  if (panel.dataset.view === key) return false;
+  panel.dataset.view = key;
+  panel.hidden = !open;
+  if (!open) { panel.innerHTML = ''; return true; }
+  const button = (action, label, extra = '') =>
+    `<button class="mini" type="button" data-tr-action="${action}" ${extra}>${label}</button>`;
+  const status = p => sampling?.person === p
+    ? sampling.state === 'recording' ? 'Bitte sprechen …' : sampling.state === 'checking' ? 'Wird geprüft …' : 'Mikrofon startet …'
+    : voices[p] ? 'Stimme bekannt' : 'Noch keine Stimme';
+  panel.innerHTML = `<h3>Wer ist wer?</h3>
+    <p>Jede Person spricht einmal etwa ${VOICE_SAMPLE_SECONDS} Sekunden allein, so wie später im Gespräch. Gespeichert wird nur ein Stimmprofil bei diesem Board, nicht die Aufnahme.</p>
+    ${['a', 'b'].map(p => `<div class="tc-voice${sampling?.person === p && sampling.state === 'recording' ? ' recording' : ''}" style="--pc:${esc(pc(p))}">
+      <i aria-hidden="true"></i><b>${esc(personLabel(p))}</b><span role="status">${status(p)}</span>
+      ${button('voice-sample', ic('mic') + (voices[p] ? ' Neu aufnehmen' : ' Aufnehmen'), `data-person="${p}" aria-label="Stimmprobe von ${esc(personLabel(p))} aufnehmen"${sampling ? ' disabled' : ''}`)}
+    </div>`).join('')}
+    <div class="tc-voice-actions">
+      ${voiceSetup === 'start' ? button('voices-start', known === 2 ? 'Aufnahme starten' : 'Ohne ' + (known ? 'zweite ' : '') + 'Stimmprobe starten', sampling ? 'disabled' : '') : ''}
+      ${known ? button('voices-delete', 'Stimmprofile löschen', sampling ? 'disabled' : '') : ''}
+      ${button('voices-close', voiceSetup === 'start' ? 'Abbrechen' : 'Schließen')}
+    </div>`;
+  return true;
+}
+
+async function recordVoiceSample(v, person) {
+  if (v.sampling || v.capture) return;
+  if (!window.AudioContext || !window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
+    return toast('Mikrofon benötigt HTTPS oder localhost.', 6000, true);
+  let context, media, cancelled = false, finish;
+  const chunks = [];
+  const sampling = v.sampling = { person, state: 'starting', cancel() { cancelled = true; finish?.(); } };
+  const show = state => { sampling.state = state; if (tr === v) paintTranscription(); };
+  const release = async () => {
+    media?.getTracks().forEach(track => track.stop());
+    if (context && context.state !== 'closed') await context.close().catch(() => {});
+  };
+  show('starting');
+  try {
+    context = new AudioContext({ sampleRate: FILE_SAMPLE_RATE });
+    await context.resume();
+    media = await navigator.mediaDevices.getUserMedia({ audio: MIC_AUDIO });
+    await context.audioWorklet.addModule('/pcm-worklet.js');
+    if (cancelled) return;
+    const node = new AudioWorkletNode(context, 'twine-pcm');
+    node.port.onmessage = ({ data }) => { if (data !== 'stopped') chunks.push(data); };
+    context.createMediaStreamSource(media).connect(node);
+    node.connect(context.destination);
+    show('recording');
+    await new Promise(resolve => {
+      finish = resolve;
+      setTimeout(resolve, VOICE_SAMPLE_SECONDS * 1000);
+    });
+    const sampleRate = context.sampleRate;
+    await release();
+    if (cancelled) return;
+    show('checking');
+    const audio = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(new Blob(chunks));
+    });
+    const result = await api('POST', 'boards/' + encodeURIComponent(v.board) + '/voices', { person, sampleRate, audio });
+    if (cancelled) return;
+    v.voices = result.voices;
+    if (result.same) toast('Das klingt nach derselben Person. Bitte die andere Stimme neu aufnehmen.', 6000, true);
+  } catch (error) {
+    if (!cancelled) toast(error === 'no_speech' ? 'Zu wenig Sprache erkannt. Bitte noch einmal.'
+      : error === 'voice_unavailable' ? 'Die Stimmerkennung ist gerade nicht erreichbar.'
+      : 'Stimmprobe fehlgeschlagen: ' + (error.message || error), 5000, true);
+  } finally {
+    await release();
+    v.sampling = null;
+    if (tr === v) paintTranscription();
+  }
+}
+
+async function voiceAction(button) {
+  const v = tr, action = button.dataset.trAction;
+  if (!v || !me) return;
+  if (action === 'voice-sample') return recordVoiceSample(v, button.dataset.person);
+  if (action === 'voices-delete') {
+    try { v.voices = (await api('DELETE', 'boards/' + encodeURIComponent(v.board) + '/voices')).voices; }
+    catch { toast('Stimmprofile konnten nicht gelöscht werden.', 3000, true); }
+  } else {
+    if (action === 'voices-close') v.sampling?.cancel();
+    v.voiceSetup = action === 'voices' ? 'manage' : false;
+    if (action === 'voices-start') void startRawTranscription();
+  }
+  if (tr === v) paintTranscription();
 }
 
 function paintTranscription() {
@@ -289,6 +396,7 @@ document.addEventListener('click', e => {
   const button = e.target.closest('[data-tr-action]');
   if (!button) return;
   if (button.dataset.trAction === 'stop') tr?.capture?.stop();
+  else if (button.dataset.trAction.startsWith('voice')) void voiceAction(button);
   else void editTranscriptionDraft(button);
 });
 
@@ -337,6 +445,7 @@ async function editTranscriptionDraft(button) {
   }
 }
 
+const MIC_AUDIO = { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 const FILE_SAMPLE_RATE = 16000, AUDIO_QUOTA = 512 * 1024 * 1024;
 function queueRawInput(file = null) {
   syncTranscriptionCard();
@@ -345,6 +454,9 @@ function queueRawInput(file = null) {
   if (file && (!file.size || file.size > AUDIO_QUOTA)) return toast('Audiodatei ist leer oder zu groß.', 4000, true);
   if (tr.capture || tr.state?.recording || tr.queue.length) {
     tr.queue.push(file);
+    paintTranscription();
+  } else if (!file && tr.voices && !(tr.voices.a && tr.voices.b)) {
+    tr.voiceSetup = 'start';
     paintTranscription();
   } else void startRawTranscription(file);
 }
@@ -364,7 +476,7 @@ function filePcmChunk(decoded, start, end) {
 
 async function startRawTranscription(file = null) {
   syncTranscriptionCard();
-  if (!tr || tr.capture || tr.state?.recording || !me) return;
+  if (!tr || tr.capture || tr.sampling || tr.state?.recording || !me) return;
   if (!tr.loaded) return toast('Bitte warten, bis das Board geladen ist.', 2000, true);
   if (!window.AudioContext) return toast('Audio wird von diesem Browser nicht unterstützt.', 4000, true);
   if (!file && (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia))
@@ -376,6 +488,7 @@ async function startRawTranscription(file = null) {
     status: file ? 'Audiodatei wird vorbereitet …' : 'Mikrofon wird vorbereitet …',
     partial: '', pending: [], count: v.state?.total ?? 0, stopping: false };
   v.capture = capture;
+  v.voiceSetup = false;
   v.notice = '';
   paintTranscription();
   let context, decoded, media, node, source, socket, wake, timer, stopped = false, cleaned = false, ready = false, endSent = false;
@@ -466,9 +579,7 @@ async function startRawTranscription(file = null) {
     } else {
       context = new AudioContext({ sampleRate: v.state?.sampleRate || FILE_SAMPLE_RATE });
       await context.resume();
-      media = await navigator.mediaDevices.getUserMedia({ audio: {
-        channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false
-      } });
+      media = await navigator.mediaDevices.getUserMedia({ audio: MIC_AUDIO });
       if (cleaned) { await releaseAudio(); return; }
       await context.audioWorklet.addModule('/pcm-worklet.js');
       if (cleaned) return;
@@ -528,6 +639,8 @@ async function startRawTranscription(file = null) {
         capture.count += words.length;
         capture.partial = '';
         update();
+      } else if (event.type === 'speakers') {
+        if (tr === v) void refreshTranscription(v);
       } else if (event.type === 'end') {
         void cleanup(event.error ? 'Transkription beendet: ' + event.error : '', !!event.error);
       } else if (event.type === 'error') fail(event.error || 'Aufnahmefehler.');

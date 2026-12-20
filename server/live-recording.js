@@ -9,6 +9,7 @@ const { reviewContributions, transcriptionView, REVIEW_ACTIONS } = require('./tr
 const { loadExperiment } = require('./experiment');
 const { ensureTranscriptionSection, inputSectionId, rawStatements, acceptRawStatements, assignSpeakers,
   closeInput, recoverInput } = require('./transcription-section');
+const { readVoices, speakerOrder, recognizeSpeakers, learnVoices } = require('./voices');
 const sessions = new Map();
 
 function attachRecording(ws, { file, boardId, authorized, participants, connect = openAudiopsy,
@@ -24,11 +25,25 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
   }
   let settings, buffer, rawOnly = false;
   let stream, fd, state, finished = false, processing = null, ending = false;
-  let timeOffset = 0, wordOffset = 0;
+  let timeOffset = 0, wordOffset = 0, knownVoices = {}, order;
   const save = () => {
     fs.writeFileSync(file + '.tmp', JSON.stringify(state), { mode: 0o600 });
     fs.renameSync(file + '.tmp', file);
   };
+  function speakersDetected(event) {
+    if (finished) return;
+    order ||= state.source === 'file' ? recognizeSpeakers(event.voices, knownVoices) : speakerOrder(knownVoices);
+    if (assignSpeakers(state, event, order)) {
+      state.revision++;
+      save();
+      send({ type: 'speakers' });
+    }
+    if (!event.voices) return;
+    const seconds = { a: 0, b: 0 };
+    for (let i = wordOffset; i < (state.speakersTo ?? wordOffset); i++)
+      seconds[state.speakers[i]] += state.words[i][3] - state.words[i][2];
+    learnVoices(file, event.voices, order, seconds);
+  }
   let processTimer;
   sessions.set(boardId, {
     access(store, method, body, actor) {
@@ -134,7 +149,9 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
         if (!rawOnly)
           buffer = createBuffer({ ...settings, participants, reconstruct: input => reconstruct(input, settings) });
         const connectSource = rawOnly && msg.source === 'file' ? connectFile : connect;
-        stream = connectSource({ sampleRate: msg.sampleRate });
+        knownVoices = rawOnly ? readVoices(file) : {};
+        stream = connectSource({ sampleRate: msg.sampleRate,
+          voices: speakerOrder(knownVoices).flatMap(person => knownVoices[person] ? [knownVoices[person]] : []) });
         fd = fs.openSync(audio, previous ? 'a' : 'wx', 0o600);
         const base = previous || { id: rawOnly ? inputSectionId(boardId) : crypto.randomUUID(),
           words: [], cards: [], revision: 0 };
@@ -145,6 +162,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
           error: null, recording: true, sampleRate: msg.sampleRate, audioBytes,
           ...(rawOnly ? { mode: 'raw', source: msg.source, inputStart: wordOffset,
             cuts: rawStatements({ ...base, recording: false }).map(s => s.end),
+            speakersTo: undefined,
             awaitingSpeakers: process.env.AUDIOPSY_DIARIZATION !== '0' || undefined,
             // The boundary reviewer starts here and never joins separate recordings.
             reviewedTo: base.reviewedTo ?? wordOffset,
@@ -154,7 +172,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
         save();
         stream.events.on('ready', () => send({ type: 'ready', wordOffset }));
         stream.events.on('partial', text => send({ type: 'partial', text }));
-        stream.events.on('speakers', voices => { if (rawOnly && !finished) assignSpeakers(state, voices); });
+        stream.events.on('speakers', event => { if (rawOnly) speakersDetected(event); });
         stream.events.on('final', event => {
           if (finished) return;
           if (rawOnly) {

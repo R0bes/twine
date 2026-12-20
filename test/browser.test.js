@@ -38,11 +38,18 @@ test('browser', { skip }, async t => {
   });
   await new Promise(resolve => model.listen(0, '127.0.0.1', resolve));
   const files = [];
-  let fileRequests = 0, fileSpeakers = [], fileGate = null;
+  let voiceSamples = 0, fileRequests = 0, fileSpeakers = [], fileGate = null;
   const audiopsyHttp = http.createServer(async (req, res) => {
     assert.equal(req.method, 'POST');
-    assert.equal(req.url, '/v1/audio/transcriptions');
     assert.equal(req.headers.authorization, 'Bearer test-token');
+    if (req.url === '/v1/audio/voices') {
+      req.resume();
+      const voice = Array(192).fill(0);
+      voice[voiceSamples++] = 1;
+      res.setHeader('content-type', 'application/json');
+      return res.end(JSON.stringify({ voice }));
+    }
+    assert.equal(req.url, '/v1/audio/transcriptions');
     const form = await new Request('http://localhost', {
       method: 'POST', headers: req.headers, body: req, duplex: 'half'
     }).formData();
@@ -81,6 +88,10 @@ test('browser', { skip }, async t => {
         if (stream.chunks.length === 1) send({ type: 'partial', text: 'Provisional' });
         if (stream.chunks.length === 2) {
           final('First', 0, 0.1);
+          if (stream.start.voices.length) {
+            final('Reply', 0.1, 0.2);
+            send({ type: 'speakers', start: 0, words: [1, 0], voices: null });
+          }
           send({ type: 'partial', text: 'Next draft' });
         }
       } else {
@@ -589,7 +600,7 @@ test('browser', { skip }, async t => {
   });
   await t.test('detected speakers split the proposals and can be corrected', async () => {
     const { frame } = await rawBoard('Voices');
-    fileSpeakers = [1, 0, 0];
+    fileSpeakers = [0, 1, 1];
     let release;
     fileGate = new Promise(resolve => { release = resolve; });
     await frame.evaluate(bytes => queueRawInput(new File([new Uint8Array(bytes)], 'speech.wav')), Array.from(wave));
@@ -623,6 +634,10 @@ test('browser', { skip }, async t => {
     const index = streams.length;
     page.once('dialog', dialog => dialog.accept());
     await frame.click('#now-card [data-act="mic"]');
+    // Voice samples are offered first and can be skipped.
+    await frame.waitForSelector('.tc-voices [data-tr-action="voices-start"]', { visible: true });
+    assert.equal(streams.length, index);
+    await frame.click('.tc-voices [data-tr-action="voices-start"]');
     await frame.waitForFunction(() => document.querySelector('.tc-raw .tc-final')?.textContent === 'First', { timeout: 20000 });
     assert.equal(await frame.$eval('#now-card .tc-title', e => e.textContent), 'Input');
     await frame.type('#comp', 'Getippt während der Aufnahme');
@@ -639,5 +654,26 @@ test('browser', { skip }, async t => {
     await frame.click('#now-card [data-tr-action="stop"]');
     await assertRawFinished(page, frame, index, 'microphone');
     assert.ok(streams[index].chunks.length >= 2);
+  });
+  await t.test('voice samples name the speakers, and cards appear while recording', { timeout: 60000 }, async () => {
+    const { page, frame } = await rawBoard('Samples');
+    const index = streams.length;
+    await frame.click('#now-card [data-act="mic"]');
+    for (const person of ['a', 'b']) {
+      await frame.waitForSelector(`[data-tr-action="voice-sample"][data-person="${person}"]:not([disabled])`, { visible: true });
+      await frame.click(`[data-tr-action="voice-sample"][data-person="${person}"]`);
+      await frame.waitForFunction(p => !tr.sampling && tr.voices[p], { timeout: 20000 }, person);
+    }
+    page.once('dialog', dialog => dialog.accept());
+    await frame.click('.tc-voices [data-tr-action="voices-start"]');
+    await frame.waitForFunction(() => tr.capture && tr.state?.statements?.length === 1, { timeout: 20000 });
+    assert.equal(streams[index].start.voices.length, 2);
+    // Speaker number 1 spoke first: the sample decides, not the order of speaking.
+    assert.deepEqual(await frame.evaluate(() => tr.state.statements.map(s => s.speaker + ':' + s.text)), ['b:First']);
+    assert.equal(await frame.$eval('.tc-raw .tc-final', e => e.textContent), 'Reply');
+    assert.equal(await frame.$eval('.tc-voices', e => e.hidden), true);
+    await frame.evaluate(() => tr.capture.stop());
+    await frame.waitForFunction(() => !tr.capture && tr.state?.recording === false, { timeout: 20000 });
+    assert.deepEqual(page.errors || [], []);
   });
 });

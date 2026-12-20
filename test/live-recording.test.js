@@ -237,7 +237,7 @@ test('raw proposals follow the detected voices once the recording ends', async t
     f.ws.emit('message', Buffer.alloc(32000), true);
     f.events.emit('final', { type: 'final', words });
     const live = sessions.get(f.dir).access(store, 'GET', {}).state;
-    if (voices) f.events.emit('speakers', voices);
+    if (voices) f.events.emit('speakers', { start: 0, words: voices });
     const closed = once(f.ws, 'close');
     f.events.emit('end');
     await closed;
@@ -246,7 +246,7 @@ test('raw proposals follow the detected voices once the recording ends', async t
   };
   const { rawStatements } = require('../server/transcription-section');
   const proposals = () => rawStatements(f.read()).map(s => s.speaker + ':' + s.text);
-  const live = await record([[0, 'Ja.', 0, 0.2, 1], [1, 'Gut.', 2, 2.2, 1], [2, 'Nein', 2.3, 2.5, 1]], [4, 4, 2]);
+  const live = await record([[0, 'Ja.', 0, 0.2, 1], [1, 'Gut.', 2, 2.2, 1], [2, 'Nein', 2.3, 2.5, 1]], [0, 0, 1]);
   assert.deepEqual(live.statements, []);
   assert.equal(live.unassignedText, 'Ja. Gut. Nein');
   assert.deepEqual(proposals(), ['a:Ja. Gut.', 'b:Nein'], 'a pause of the same speaker does not cut');
@@ -255,4 +255,87 @@ test('raw proposals follow the detected voices once the recording ends', async t
   assert.equal(second.statements.length, 2);
   assert.deepEqual(proposals(), ['a:Ja. Gut.', 'b:Nein', 'a:Eins.', 'b:Zwei.']);
   assert.equal(f.read().awaitingSpeakers, undefined);
+});
+
+const voice = direction => Array.from({ length: 192 }, (_, i) => i === direction ? 1 : 0);
+const spoken = (count, from = 0, seconds = 1) => Array.from({ length: count }, (_, i) =>
+  [from + i, 'w' + (from + i), (from + i) * seconds, (from + i + 0.9) * seconds, 1]);
+
+test('a turn becomes a proposal as soon as the other person takes over', async t => {
+  const { sessions } = require('../server/live-recording');
+  const store = new (require('../server/store').Store)(path.join(fixtureDir(t), 'board.json'));
+  const f = fixture(t);
+  f.config.boardId = 'b1';
+  f.start({ mode: 'raw', source: 'microphone', sampleRate: 16000 });
+  const view = (method = 'GET', body = {}) => sessions.get('b1').access(store, method, body, 'a').state;
+  const proposals = () => view().statements.map(s => s.speaker + ':' + s.text);
+  f.events.emit('final', { type: 'final', words: spoken(5) });
+  f.events.emit('speakers', { start: 0, words: [0, 0] });
+  assert.deepEqual(proposals(), []);
+  assert.equal(view().unassignedText, 'w0 w1 w2 w3 w4');
+  const { revision } = view();
+  f.events.emit('speakers', { start: 2, words: [1, 1] });
+  assert.ok(view().revision > revision);
+  assert.equal(f.ws.messages.at(-1).type, 'speakers');
+  assert.deepEqual(proposals(), ['a:w0 w1']);
+  assert.equal(view().unassignedText, 'w2 w3 w4');
+  // Finished proposals can be taken over during the recording.
+  assert.deepEqual(view('POST', { action: 'accept-raw', ranges: [{ start: 0, end: 2, speaker: 'a' }] }).statements, []);
+  // Repeated or skipped words must not move anything.
+  f.events.emit('speakers', { start: 0, words: [1, 1] });
+  f.events.emit('speakers', { start: 9, words: [0] });
+  f.events.emit('final', { type: 'final', words: spoken(2, 5) });
+  f.events.emit('speakers', { start: 4, words: [0, 0] });
+  assert.deepEqual(proposals(), ['b:w2 w3']);
+  const closed = once(f.ws, 'close');
+  f.events.emit('end');
+  await closed;
+  const { rawStatements } = require('../server/transcription-section');
+  assert.deepEqual(rawStatements(f.read()).map(s => s.speaker + ':' + s.text), ['a:w0 w1', 'b:w2 w3', 'a:w4 w5 w6']);
+});
+
+test('detection that fails midway leaves the rest to the rule', async t => {
+  const f = fixture(t);
+  f.start({ mode: 'raw', source: 'microphone', sampleRate: 16000 });
+  const words = spoken(30).map(w => [w[0], w[0] === 19 ? 'Ende.' : w[1], w[2] + (w[0] > 19 ? 2 : 0), w[3] + (w[0] > 19 ? 2 : 0), 1]);
+  f.events.emit('final', { type: 'final', words });
+  f.events.emit('speakers', { start: 0, words: [0, 0, 1, 1] });
+  f.events.emit('speakers', { start: 4, words: Array(26).fill(null) });
+  const closed = once(f.ws, 'close');
+  f.events.emit('end');
+  await closed;
+  const { rawStatements } = require('../server/transcription-section');
+  assert.deepEqual(rawStatements(f.read()).map(s => [s.start, s.end]), [[0, 2], [2, 4], [4, 20], [20, 30]]);
+});
+
+test('voices are remembered, so later recordings keep the assignment', async t => {
+  const { readVoices, swapVoices } = require('../server/voices');
+  const { rawStatements } = require('../server/transcription-section');
+  const f = fixture(t);
+  const offered = [];
+  const connect = f.config.connect;
+  f.config.connect = f.config.connectFile = options => { offered.push(options.voices); return connect(); };
+  const record = async (source, voices, words) => {
+    f.ws = new Browser();
+    f.start({ mode: 'raw', source, sampleRate: 16000 });
+    f.ws.emit('message', Buffer.alloc(32000), true);
+    f.events.emit('final', { type: 'final', words: spoken(words.length) });
+    f.events.emit('speakers', { start: 0, words, voices });
+    const closed = once(f.ws, 'close');
+    f.events.emit('end');
+    await closed;
+    f.events.removeAllListeners();
+    return rawStatements(f.read()).slice(-2).map(s => s.speaker).join('');
+  };
+  const many = speaker => Array(20).fill(speaker);
+  // A voice that was hardly heard could be a noise and is not remembered.
+  assert.equal(await record('microphone', [voice(7), voice(9)], [...many(0), 1]), 'ab');
+  assert.deepEqual(readVoices(f.file), { a: voice(7) });
+  assert.equal(await record('microphone', [voice(7), voice(3)], [...many(1), ...many(0)]), 'ba');
+  assert.deepEqual(readVoices(f.file), { a: voice(7), b: voice(3) });
+  assert.equal(await record('file', [voice(3), voice(7)], [...many(0), ...many(1)]), 'ba');
+  swapVoices(f.file);
+  assert.equal(await record('file', [voice(3), voice(7)], [...many(0), ...many(1)]), 'ab');
+  assert.deepEqual(offered, [[], [voice(7)], [voice(7), voice(3)], [voice(3), voice(7)]]);
+  assert.equal(JSON.stringify(f.read()).includes('voices'), false, 'profiles stay out of the transcript');
 });
