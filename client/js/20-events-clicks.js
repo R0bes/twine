@@ -267,7 +267,7 @@ document.addEventListener('click', e => {
       const id = b.dataset.id;
       const card = items.get(id);
       if (me && card?.type === 'card') {
-        bump(id, { by: ab(card.by) === 'a' ? 'b' : 'a' });
+        bump(id, { by: ['a', 'b'].includes(b.dataset.v) ? b.dataset.v : ab(card.by) === 'a' ? 'b' : 'a' });
         render();
       }
       break;
