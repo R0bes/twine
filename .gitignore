@@ -10,5 +10,9 @@ Thumbs.db
 .idea/
 !.env.example
 
+# the OpenAI tunnel: credentials and a downloaded program
+openai_tunnel/*
+!openai_tunnel/.env.example
+
 # real conversations: never commit (public repository)
 examples/private/

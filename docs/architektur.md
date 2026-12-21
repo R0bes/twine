@@ -19,7 +19,7 @@ Browser B ─┘   HTTP: client/*, /api/*         └─ data/boards/<kind>/<id>
 | `buddy-answers.js` | offene Antworten von Buddy: annehmen, entscheiden |
 | `merge.js` | Karten verlustfrei zusammenführen |
 | `statistics.js` | Wörter und Redezeiten zählen |
-| `local-buddy.js` | Zugang für `make buddy` auf diesem Rechner (`scripts/buddy.js`) |
+| `local-buddy.js` | Zugang für `make buddy` und den [OpenAI-Tunnel](chatgpt-tunnel.md) auf diesem Rechner (`scripts/buddy.js`, `scripts/tunnel.js`) |
 | `mcp.js`, `oauth.js` | direkte Verbindung für KI-Clients, siehe [buddy-connection.md](buddy-connection.md) |
 | `buddy-settings.js` | Definition der Buddy-Einstellungen für Menü und Prompt |
 | `buddy.js`, `buddy-prompt.md` | Buddy-Austausch und der Initialprompt (einzige Quelle), siehe [buddy-exchange.md](buddy-exchange.md) |

@@ -339,6 +339,11 @@ function shutdown() {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
+server.on('error', e => {
+  if (e.code !== 'EADDRINUSE') throw e;
+  console.error(`Port ${PORT} ist belegt. Läuft Twine schon? (make tunnel-status zeigt eines, das mit dem Tunnel gestartet wurde)`);
+  process.exit(1);
+});
 server.listen(PORT, HOST, () => {
   const host = ['0.0.0.0', '::', ''].includes(HOST) ? '127.0.0.1' : HOST.includes(':') ? `[${HOST}]` : HOST;
   try { local.announce(`http://${host}:${PORT}`); } catch (e) { console.error('make buddy ist nicht möglich:', e.code); }

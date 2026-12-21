@@ -268,30 +268,38 @@ class Boards {
   openBoards() {
     return [...this.live].filter(([id, s]) => s.hub.clients.size && this.access.has(id)).map(([id]) => ({ id, title: this.titleOf(id) }));
   }
-  openLocal(id, ttl) {
+  // `ttl`: for a chat, which ends. Without it the access is for the tunnel: it stays until it is given back, and only
+  // one per name, so that a tunnel that was killed leaves nothing behind once the next one starts. `token`: one that
+  // opens other boards already
+  openLocal(id, { ttl = 0, name = 'Konsole', token = '' } = {}) {
     if (!this.access.has(id)) return [404, { error: 'not_found' }];
-    const link = this.linkOf(id), grants = link.grants.filter(g => g.kind !== 'local' || g.exp > Date.now());
+    const old = this.grantsOf(token), link = this.linkOf(id), kind = ttl ? 'local' : 'tunnel';
+    if (token && !old.some(f => f.grant.kind === kind)) return [404, { error: 'not_found' }];
+    const over = g => (g.kind === 'local' && g.exp <= Date.now()) || (kind === 'tunnel' && g.kind === kind && g.name === name);
+    const grants = link.grants.filter(g => !over(g));
     if (grants.length >= MAX_GRANTS) return [409, { error: 'too_many' }];
-    const token = 'twb_' + crypto.randomBytes(32).toString('base64url');
-    // a connection that is off is on for as long as the console needs it; older grants must not come back to life
-    const wasOff = !link.on && !grants.length;
+    // older accesses must not come back to life because the console needs the connection
     if (!link.on && grants.length) return [409, { error: 'link_off' }];
-    this.access.get(id).buddy = { ...link, on: true, grants: [...grants, { id: rnd(), name: 'Konsole', kind: 'local', hash: sha(token), write: true, made: Date.now(), used: 0, exp: Date.now() + ttl, ...(wasOff ? { wasOff } : {}) }] };
+    const secret = token || 'twb_' + crypto.randomBytes(32).toString('base64url');
+    const wasOff = !link.on || link.grants.some(g => over(g) && g.wasOff);
+    this.access.get(id).buddy = { ...link, on: true, grants: [...grants, { id: rnd(), name, kind, hash: sha(secret), write: true, made: Date.now(), used: 0, ...(ttl ? { exp: Date.now() + ttl } : {}), ...(wasOff ? { wasOff } : {}) }] };
     this.save(id);
     this.tell(id, { t: 'buddy', link: true });
-    return [200, { id, title: this.titleOf(id), mode: link.mode, token }];
+    return [200, { id, title: this.titleOf(id), mode: link.mode, token: secret }];
+  }
+  // what an access of the console opens, for its status
+  localBoards(token) {
+    return this.grantsOf(token).filter(f => ['local', 'tunnel'].includes(f.grant.kind)).map(({ id, mode, grant }) => ({ id, title: this.titleOf(id), mode, used: grant.used }));
   }
   closeLocal(token) {
-    let closed = 0;
-    for (const { id, grant } of this.grantsOf(token)) {
-      if (grant.kind !== 'local') continue;
+    const found = this.grantsOf(token).filter(f => ['local', 'tunnel'].includes(f.grant.kind));
+    for (const { id, grant } of found) {
       const link = this.linkOf(id), grants = link.grants.filter(g => g.id !== grant.id);
       this.access.get(id).buddy = { ...link, on: link.on && !(grant.wasOff && !grants.length), grants };
       this.save(id);
       this.tell(id, { t: 'buddy', link: true });
-      closed++;
     }
-    return closed;
+    return found.length;
   }
   changeGrants(found, change) {
     for (const { id, grant } of found) {

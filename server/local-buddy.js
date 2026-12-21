@@ -1,9 +1,9 @@
 'use strict';
-/* `make buddy`: a chat in the console of this machine gets access to one open board, without anybody copying a key.
+/* `make buddy` and `make tunnel-start`: the console of this machine gets access to a board, without anybody copying a key.
 
    The server leaves its address and a random key for this run in <data>/local.json, readable only by its own user:
    whoever can read that file can read the boards as well. Requests that came through a proxy or from a web page are
-   refused in any case. The access ends with the chat. */
+   refused in any case. The access ends with the chat or the tunnel. */
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -33,7 +33,8 @@ function createLocal({ boards, dataDir }) {
       if (req.method !== 'POST' || !allowed(req)) return send(404, { error: 'not_found' });
       const body = JSON.parse((await readBody(4096)) || '{}');
       if (url.pathname === '/local/boards') return send(200, { boards: boards.openBoards() });
-      if (url.pathname === '/local/open') return send(...boards.openLocal(String(body.board || ''), HOURS * 3600e3));
+      if (url.pathname === '/local/open') return send(...boards.openLocal(String(body.board || ''), body.tunnel ? { name: String(body.tunnel).slice(0, 60), token: String(body.token || '') } : { ttl: HOURS * 3600e3 }));
+      if (url.pathname === '/local/status') return send(200, { boards: boards.localBoards(String(body.token || '')) });
       if (url.pathname === '/local/close') return send(200, { closed: boards.closeLocal(String(body.token || '')) });
       return send(404, { error: 'not_found' });
     }

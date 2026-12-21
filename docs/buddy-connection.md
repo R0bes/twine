@@ -63,7 +63,7 @@ Ohne Schlüssel meldet `codex mcp login twine` sich über den Browser an.
 
 **Claude (Web, Desktop, Mobil):** Einstellungen → Connectors → eigenen Connector mit der öffentlichen Adresse hinzufügen, dann im Browser zustimmen. Die Anfragen kommen von Anthropics Servern, deshalb braucht es eine öffentliche HTTPS-Adresse. In der kostenlosen Fassung ist ein eigener Connector möglich, in Team und Enterprise legt ihn eine verantwortliche Person an.
 
-**ChatGPT:** Eigene MCP-Server gibt es laut [OpenAI](https://help.openai.com/en/articles/12584461) nur in Business, Enterprise und Edu, nur im Web und nicht auf Mobilgeräten. Feste Schlüssel nimmt ChatGPT nicht an, es braucht die Anmeldung über OAuth und eine öffentliche HTTPS-Adresse. Twine bietet den nötigen Ablauf (Registrierung, PKCE, Erneuerung), **mit ChatGPT selbst ist er nicht geprüft**. Mit Plus oder Pro bleibt der Weg über die Zwischenablage. Eine Automatisierung des Browsers ist bewusst kein Ersatz.
+**ChatGPT:** Eigene MCP-Server gibt es laut [OpenAI](https://help.openai.com/en/articles/12584461) nur in Business, Enterprise und Edu, nur im Web und nicht auf Mobilgeräten. Feste Schlüssel nimmt ChatGPT nicht an, es braucht die Anmeldung über OAuth und eine öffentliche HTTPS-Adresse. Twine bietet den nötigen Ablauf (Registrierung, PKCE, Erneuerung), **mit ChatGPT selbst ist er nicht geprüft**. Ohne öffentliche Adresse geht es über den [OpenAI-Tunnel](chatgpt-tunnel.md) mit `make tunnel-start`. Eine Automatisierung des Browsers ist bewusst kein Ersatz.
 
 **Andere Clients:** Streamable HTTP, Protokoll `2026-07-28` (zustandslos) und die älteren Versionen mit `initialize`. Nur `POST`, Antworten als JSON.
 

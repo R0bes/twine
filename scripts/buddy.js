@@ -3,61 +3,12 @@
    Uses the running Twine or starts one for as long as the chat lasts.
    Env: BOARD (id or address, otherwise the open board), AGENT (claude or codex), PORT, HOST, TWINE_DATA */
 const fs = require('fs'), os = require('os'), path = require('path');
-const readline = require('readline/promises');
 const { spawn } = require('child_process');
+const { twine, connect, chooseBoard, sleep, stop, MODES, REFUSED } = require('./local-twine');
 
-const ROOT = path.join(__dirname, '..');
-require('dotenv').config({ path: path.join(ROOT, '.env'), quiet: true });
-const { FILE } = require('../server/local-buddy');
-const DATA = path.resolve(process.env.TWINE_DATA || path.join(ROOT, 'data'));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const stop = text => { throw Object.assign(new Error(text), { plain: true }); };
 const onPath = name => (process.env.PATH || '').split(path.delimiter).some(d => { try { fs.accessSync(path.join(d, name), fs.constants.X_OK); return fs.statSync(path.join(d, name)).isFile(); } catch (e) { return false; } });
-const healthy = url => fetch(url + '/health', { signal: AbortSignal.timeout(2000) }).then(async r => (await r.text()) === 'ok', () => false);
 
-let server = null, chat = null, token = '', tmp = '', local = null, ending = false;
-const ask = async (what, body = {}) => {
-  const r = await fetch(`${local.url}/local/${what}`, { method: 'POST', headers: { 'x-twine-local': local.key }, body: JSON.stringify(body), signal: AbortSignal.timeout(10e3) });
-  return { status: r.status, ...(await r.json().catch(() => ({}))) };
-};
-const announced = async () => {
-  try { local = JSON.parse(fs.readFileSync(path.join(DATA, FILE), 'utf8')); } catch (e) { return false; }
-  return (await healthy(local.url)) && (await ask('boards').catch(() => ({}))).status === 200;
-};
-
-async function connectServer() {
-  if (await announced()) return;
-  const url = `http://127.0.0.1:${Number(process.env.PORT) || 8787}`;
-  if (await healthy(url)) stop(`Auf ${url} läuft schon ein Twine, das diesen Weg nicht kennt oder andere Daten benutzt. Starte es neu und versuche es noch einmal.`);
-  const log = fs.openSync(path.join(tmp, 'server.log'), 'w', 0o600);
-  // a session of its own: Ctrl+C belongs to the chat
-  server = spawn(process.execPath, [path.join(ROOT, 'server/index.js')], { cwd: process.cwd(), detached: true, stdio: ['ignore', log, log] });
-  for (let i = 0; i < 100 && server.exitCode === null; i++) {
-    if (await announced()) return console.log('Twine gestartet. Es läuft, solange dieser Chat offen ist.');
-    await sleep(100);
-  }
-  stop('Twine ist nicht gestartet:\n' + fs.readFileSync(path.join(tmp, 'server.log'), 'utf8').slice(-2000));
-}
-
-async function chooseBoard() {
-  const wanted = process.env.BOARD?.trim();
-  if (wanted) return (/[?&]b=([a-f0-9]+)/.exec(wanted) || [])[1] || wanted;
-  let { boards } = await ask('boards');
-  if (!boards.length) {
-    console.log(`Öffne das Board im Browser: ${local.url}\nIch warte darauf ... (Strg+C bricht ab)`);
-    while (!boards.length) { await sleep(700); ({ boards } = await ask('boards')); }
-  }
-  if (boards.length === 1) return boards[0].id;
-  console.log('Mehrere Boards sind offen:\n' + boards.map((b, i) => `  ${i + 1}  ${b.title}`).join('\n'));
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  rl.on('SIGINT', () => { rl.close(); end(130); });
-  try {
-    for (;;) {
-      const pick = boards[Number(await rl.question('Mit welchem verbinden? ')) - 1];
-      if (pick) return pick.id;
-    }
-  } finally { rl.close(); }
-}
+let server = null, chat = null, token = '', tmp = '', ending = false;
 
 const ROLE = (title, url) => `Du bist Twine Buddy und sprichst in einer Konsole mit einer Person, die das Board ${JSON.stringify(title)} im Browser offen hat (${url}).
 Du erreichst nur dieses Board, über die Werkzeuge von "twine". Hole vor der ersten inhaltlichen Antwort get_buddy_settings mit guide: true und halte dich daran; die Abschnitte über die Chat-Oberfläche und das Kopieren gelten hier nicht, denn du schreibst einfachen, kurzen Text.
@@ -71,7 +22,7 @@ function agent(board) {
   if (!name) stop('Weder claude noch codex ist installiert.');
   if (!['claude', 'codex'].includes(name)) stop('AGENT kann claude oder codex sein.');
   if (!onPath(name)) stop(`${name} ist nicht installiert.`);
-  const url = local.url + '/mcp', role = ROLE(board.title, `${local.url}/?b=${board.id}`);
+  const url = twine.url + '/mcp', role = ROLE(board.title, `${twine.url}/?b=${board.id}`);
   // only the name of the variable is written down, never the key
   const env = { ...process.env, TWINE_BUDDY_TOKEN: token };
   // a client started from within another one would take over its settings
@@ -87,7 +38,7 @@ function agent(board) {
 async function end(code) {
   if (ending) return;
   ending = true;
-  if (token) await ask('close', { token }).catch(() => {});
+  if (token) await twine.ask('close', { token }).catch(() => {});
   if (server && server.exitCode === null) {
     const gone = new Promise(r => server.once('exit', r));
     server.kill('SIGTERM'); // the server saves before it exits
@@ -101,13 +52,14 @@ for (const s of ['SIGTERM', 'SIGHUP']) process.on(s, () => { chat?.kill(s); end(
 
 (async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'twine-buddy-'));
-  await connectServer();
-  const board = await ask('open', { board: await chooseBoard() });
-  if (board.status !== 200) stop(board.error === 'link_off' ? 'Die direkte Verbindung dieses Boards ist ausgeschaltet, hat aber noch alte Zugänge. Schalte sie im Buddy-Bereich ein oder widerrufe die Zugänge.' : board.error === 'too_many' ? 'Dieses Board hat schon zu viele Zugänge. Widerrufe einen im Buddy-Bereich.' : 'Dieses Board gibt es hier nicht.');
+  server = await connect(path.join(tmp, 'server.log'));
+  if (server) console.log('Twine gestartet. Es läuft, solange dieser Chat offen ist.');
+  const board = await twine.ask('open', { board: await chooseBoard({ onAbort: () => end(130) }) });
+  if (board.status !== 200) stop(REFUSED[board.error] || REFUSED.not_found);
   token = board.token;
   if (ending) return;
   const { name, args, env } = agent(board);
-  console.log(`Buddy (${name}) ist mit „${board.title}“ verbunden: ${{ read: 'nur lesen', propose: 'schlägt vor, ihr entscheidet auf dem Board', direct: 'darf direkt eintragen' }[board.mode]}.`);
+  console.log(`Buddy (${name}) ist mit „${board.title}“ verbunden: ${MODES[board.mode]}.`);
   chat = spawn(name, args, { stdio: 'inherit', env });
   chat.on('error', e => { console.error(e.message); end(1); });
   chat.on('exit', code => end(code ?? 1));

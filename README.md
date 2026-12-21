@@ -11,6 +11,7 @@ Voraussetzung: Node.js ≥ 18.
 ```sh
 make start      # http://127.0.0.1:8787/, beenden mit Strg+C
 make buddy      # Chat mit Claude oder Codex in der Konsole, verbunden mit dem offenen Board
+make tunnel-start  # Twine und der OpenAI-Tunnel, damit ChatGPT das offene Board erreicht
 make share      # dasselbe, öffentlich über einen Cloudflare-Tunnel (braucht cloudflared)
 ```
 
@@ -48,7 +49,7 @@ Karten, Referenzen, Metaobjekte, Analysen und Gesprächsthemen tragen dauerhafte
 
 ### Twine Buddy
 
-Buddy ist eine externe KI-Konversation; Twine sendet nichts von selbst. Wer das Kopieren sparen will, verbindet einen KI-Client wie Claude oder Codex [direkt](docs/buddy-connection.md), auf dem eigenen Rechner mit `make buddy`; das ist ab Werk aus. Offene Vorschläge stehen grün umrandet schon so auf dem Board, wie sie wären, mit Haken und Kreuz direkt daran. Das grüne Dock im Board hilft beim Austausch über die Zwischenablage:
+Buddy ist eine externe KI-Konversation; Twine sendet nichts von selbst. Wer das Kopieren sparen will, verbindet einen KI-Client wie Claude oder Codex [direkt](docs/buddy-connection.md), auf dem eigenen Rechner mit `make buddy`, ChatGPT über den [OpenAI-Tunnel](docs/chatgpt-tunnel.md); das ist ab Werk aus. Offene Vorschläge stehen grün umrandet schon so auf dem Board, wie sie wären, mit Haken und Kreuz direkt daran. Das grüne Dock im Board hilft beim Austausch über die Zwischenablage:
 
 1. **Initialprompt kopieren** und einmal in den Chat einfügen. Buddy zeigt dort eine Oberfläche für Level, Funktionen, Umfang und Ausgabe.
 2. **Board kopieren** und in das Feld dieser Oberfläche einfügen. Die **Buddy-Einstellungen** sind in Twine und im Chat dieselben: Sie reisen mit jedem Export mit und kommen mit Buddys Antwort zurück.
