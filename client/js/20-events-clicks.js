@@ -15,7 +15,7 @@ document.addEventListener(
       if (S && !S.isCollapsed && !e.target.closest('.ce,.tx,input,textarea,#selbar,[contenteditable]'))
         S.removeAllRanges();
     }
-    if (!e.target.closest('#pop,[data-act="focusm"],[data-act="refm"],[data-act="metam"],#buddy-dock,[data-act="participants"]')) $('#pop').hidden = true;
+    if (!e.target.closest('#pop,[data-act="focusm"],[data-act="refm"],[data-act="cards"],[data-act="ctx"],#buddy-dock,[data-act="participants"]')) $('#pop').hidden = true;
   },
   true
 );
@@ -92,22 +92,18 @@ document.addEventListener('click', e => {
       break;
     }
     case 'copyCardLink': {
-      const id = b.dataset.id;
-      if (!items.has(id)) break;
+      const card = b.dataset.id;
+      if (!items.has(card)) break;
+      const id = noLabel(items.get(card)) || card; // the number stays valid, also after cards were joined
       const url = new URL('/', location.origin);
       url.searchParams.set('b', cur);
       url.searchParams.set('c', id);
       copyText(url.href, 'Direktlink kopiert');
       break;
     }
-    case 'metam':
-      if (!$('#pop').hidden && $('#pop').dataset.kind === 'meta') $('#pop').hidden = true;
-      else openMetaMenu();
-      break;
     case 'copyNo': case 'metaView': case 'metaReset': case 'metaArrange': case 'metaGroup': case 'metaPane':
-    case 'metaKind': case 'metaPrio': case 'metaTag': case 'metaUnref': case 'metaLink':
+    case 'metaKind': case 'metaPrio': case 'metaStatus': case 'metaTag': case 'metaUnref': case 'metaLink':
       metaAction(b.dataset.act, b);
-      if (b.closest('.metamenu')) openMetaMenu();
       break;
     case 'cmopen':
       if (b.dataset.id && sel !== b.dataset.id) {
@@ -466,11 +462,11 @@ document.addEventListener('click', e => {
       break;
     case 'go': {
       const id = b.dataset.id;
-      if (id && items.has(id)) {
-        sel = id;
-        render();
-        center(id);
-      }
+      if (id) goTo([id]);
+      break;
+    }
+    case 'goAll': {
+      goTo(b.dataset.ids.split(' '));
       break;
     }
     case 'csend':
@@ -567,7 +563,10 @@ function openFocusMenu(r0) {
     focusF = old;
     return n;
   };
-  pop.innerHTML = `<div class="menu"><button data-act="focus" data-v="" aria-pressed="${!focusF.size}"><i class="chk">${focusF.size ? '' : ic('check')}</i>Alles zeigen</button><hr>${['draft', 'fragen', 'regeln', ...Object.keys(FLAGS)].filter(k => !FLAGS[k] || focusF.has(k) || cnt(k)).map(row).join('')}<hr>${['a', 'b'].map(row).join('')}</div>`;
+  pop.innerHTML = `<div class="menu"><button data-act="focus" data-v="" aria-pressed="${!focusF.size}"><i class="chk">${focusF.size ? '' : ic('check')}</i>Alles zeigen</button><hr>${['draft', 'fragen', 'regeln', ...Object.keys(FLAGS)].filter(k => !FLAGS[k] || focusF.has(k) || cnt(k)).map(row).join('')}<hr>${['a', 'b'].map(row).join('')}${(() => {
+    const kinds = Object.keys(SECTS).map(k => 's:' + k), used = kinds.filter(k => focusF.has(k) || cnt(k));
+    return used.length > 1 ? '<hr>' + used.map(row).join('') : '';
+  })()}</div>`;
   pop.dataset.kind = 'focus';
   pop.hidden = false;
   placePop($('[data-act=\"focusm\"]'));

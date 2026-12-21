@@ -165,7 +165,7 @@ function run(ctx, name, args, access) {
 
 function info({ boards, origin }, found) {
   return { boards: found.map(({ id, mode }) => boards.buddyFor(id, (file, store) => {
-    const items = store.query('items').map(x => x.data), n = f => items.filter(f).length, talk = it => it.type === 'card' && !it.draft && it.transcription !== true && it.role !== 'abschnitt';
+    const items = store.query('items').map(x => x.data), n = f => items.filter(f).length, talk = it => it.type === 'card' && !it.draft && it.transcription !== true && !['abschnitt', 'zeitpunkt'].includes(it.role);
     return { id, title: store.get('boards/' + id)?.title || '', mode, link: `${origin}/?b=${id}&c={ref}`,
       counts: { cards: n(talk), hidden: n(it => talk(it) && it.hidden), sections: n(it => it.role === 'abschnitt' && it.transcription !== true), notes: n(it => it.type === 'meta'), analyses: n(it => it.type === 'group'), topics: n(it => it.type === 'topic') } };
   })) };

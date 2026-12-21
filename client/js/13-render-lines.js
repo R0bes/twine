@@ -26,6 +26,9 @@ function anchorRect(id, stack) {
     }
   }
   else el = world.querySelector(`.it[data-id="${CSS.escape(id)}"]`);
+  // hidden: the line that stands for it
+  const card = it.type === 'hl' ? it.on : id;
+  if (!el && runOf.has(card)) el = world.querySelector(`.hidrun[data-run="${CSS.escape(runOf.get(card))}"]`);
   return el ? wrect(el) : null;
 }
 function side(a, b) {
@@ -467,6 +470,8 @@ function renderLines(tmp) {
   pillRect = new Map();
   endSlots = slotMap();
   const vis = [];
+  // what leads to a hidden card would only point to a closed line
+  const folded = new Set([...runOf.keys()].filter(id => !world.querySelector(`#flow .it[data-id="${CSS.escape(id)}"]`)));
   // the full-strength part of each line, on the layer under the cards
   let under = '';
   for (const r of byType('ref')) {
@@ -477,6 +482,7 @@ function renderLines(tmp) {
         ok = refShow['f' + k(r.src && r.src.id)] && refShow['t' + k(r.dst && r.dst.id)];
       if (!isSel && (!ok || (refShow.sel && !touch))) continue;
     }
+    if (!isSel && folded.size && [r.src?.id, r.dst?.id].some(x => folded.has(cardOf(x)))) continue;
     vis.push({ r, isSel, touch });
   }
   // pass 1: everything not ending at another reference; pass 2: those, now aiming at the pills

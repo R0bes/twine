@@ -146,7 +146,7 @@ document.addEventListener(
 
 function publishEditorProfile() {
   const profile = getProfile();
-  room?.presence({ name: profile?.n || 'Dieses Gerät', color: profile?.c }).catch(() => {});
+  room?.presence({ name: profile?.n || 'Dieses Gerät', color: profile?.c, followBuddy: followBuddy() }).catch(() => {});
 }
 
 function participantAvatar(p) { return `<span class="participant-avatar" style="--person:${esc(pc(p))}">${esc(speakerInitial(p))}</span>`; }

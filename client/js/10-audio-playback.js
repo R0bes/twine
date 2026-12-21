@@ -3,8 +3,11 @@ let sourcePlayback = null;
 
 const playTime = seconds => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
 // seconds of speech behind a card; unknown until the server has seen its current word range
-const speechSeconds = ({ source } = {}) => source && source.recordingId === tr?.state?.id
-  ? tr.durations[source.wordStart + '-' + source.wordEnd] : undefined;
+// a joined card may consist of several parts of the recording
+function speechSeconds({ source } = {}) {
+  if (!source || source.recordingId !== tr?.state?.id) return undefined;
+  return [source, ...(source.more || [])].reduce((n, s) => n + tr.durations[s.wordStart + '-' + s.wordEnd], 0) || undefined;
+}
 function playProgress() {
   const { currentTime, duration } = sourcePlayback.audio;
   return duration > 0 && Number.isFinite(duration) ? Math.min(1, currentTime / duration) : 0;

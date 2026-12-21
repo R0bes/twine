@@ -141,7 +141,7 @@ test('browser: buddy', { skip }, async t => {
     assert.deepEqual(next.analyses, [{ id: 'A1', title: 'Offene Fragen' }]);
     await again.evaluate(() => document.querySelector('[data-buddy="find"]').click());
     await again.type('#buddy-find', 'Siehe k4, M2 und K6.');
-    assert.equal(await again.$$eval('#buddy-found button', l => l.length), 2);
+    assert.equal(await again.$$eval('#buddy-found [data-act="go"]', l => l.length), 2);
     assert.match(await again.$eval('#buddy-found', el => el.textContent), /K6 nicht auf diesem Board/);
     await page.keyboard.press('Enter');
     await again.waitForFunction(() => sel === 'c3');

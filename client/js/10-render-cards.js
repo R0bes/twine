@@ -267,6 +267,8 @@ function cardHTML(it) {
   if (it.draft) cls.push('draft');
   if (!timeRole && flagsOf(it).length) cls.push('hasfl');
   if (filtDim(it)) cls.push('fdim');
+  if (it.hidden) cls.push('hid');
+  if (picked.has(id)) cls.push('picked');
   if (typeof proposalFor === 'function' && proposalFor(id)) cls.push('bprop');
   const lk = lockedBy(id);
   if (lk) cls.push('locked');
@@ -305,7 +307,7 @@ function cardHTML(it) {
   icon = own && me ? '' : badge(` data-artopen="${esc(id)}"`);
   if (own && me)
     icon = `<button class="mini typebtn" data-act="roles" data-m="art" aria-label="Art ändern, aktuell ${esc(artName(it))}" aria-expanded="${roleOpen === 'art'}" style="--rk:${AK[kd]}">${badge()}<span class="tbl">${esc(artName(it))}</span></button>`;
-  let cat = '',
+  let cat = role === 'abschnitt' && sectOf(it) !== 'conversation' ? `<span class="sectb" title="${SECTS[sectOf(it)][0]}">${ic(SECTS[sectOf(it)][1])}</span>` : '',
     sym = '';
   const when = '';
   const tc = times.get(id);
@@ -365,6 +367,7 @@ function cardHTML(it) {
   if (!it.draft && (me || notes.length)) badges += `<button class="mini card-comment-button" data-act="cmopen" data-id="${esc(id)}" title="Kommentieren" aria-label="Kommentieren${notes.length ? ', ' + notes.length + ' vorhanden' : ''}">${ic('msg')}${notes.length ? `<b class="cnt">${notes.length}</b>` : ''}</button>`;
   if (own && noLabel(it)) badges += `<button class="mini no" data-act="copyNo" data-id="${esc(id)}" title="Nummer kopieren">${noLabel(it)}</button>`;
   if (!it.draft) badges += `<button class="mini card-link-button" data-act="copyCardLink" data-id="${esc(id)}" title="${noLabel(it) ? noLabel(it) + ' · ' : ''}Direktlink kopieren" aria-label="Direktlink kopieren">${ic('link')}</button>`;
+  if (own && me && !it.draft) badges += `<button class="mini" data-act="ctx" data-id="${esc(id)}" title="Mehr" aria-label="Mehr">${ic('l:ellipsis')}</button>`;
   badges += speaker;
   const ttl =
     own && me
@@ -463,6 +466,62 @@ function cardHTML(it) {
   const header = conversationCardHeader({ badge: icon, title: sym + ttl, between: when, controls: cat + badges });
   return `<div class="${cls.join(' ')}" data-id="${esc(id)}" data-ord="${num(it.ord)}" style="${style}">${lkb}${tabs ? `<span class="ftabs">${tabs}</span>` : ''}${header}${side}${x}${body}${after}${it.draft ? `<div class="draft-footer">${draftAcceptHTML(id)}</div>` : ''}</div>`;
 }
+/* ---- hidden cards ---- */
+/* They stay in their place in the flow as one narrow line per run of cards with the same reason. Opening a line shows
+   the cards here and now (`peeked`), it does not lift the hiding for anybody. */
+const HIDE_REASONS = {
+  meta_conversation: 'Metagespräch',
+  transcription_review: 'Transkriptionsreview',
+  technical: 'Technische Störung',
+  invalid_transcription: 'Fehlerhafte Transkription',
+  off_topic: 'Nicht relevant',
+  other: 'Ausgeblendet'
+};
+const reasonOf = it => (HIDE_REASONS[it.hidden] ? it.hidden : 'other');
+const peeked = new Set();
+let showHidden = false; // all of them, on this device, until it is turned off
+let runOf = new Map(); // hidden card -> first card of its run, as drawn
+let picked = new Set(); // several cards chosen at once
+function hiddenRuns(flow) {
+  const out = new Map();
+  runOf = new Map();
+  let run = null;
+  for (const it of flow) {
+    if (!it.hidden || it.transcription) { run = null; continue; }
+    if (!run || run.reason !== reasonOf(it)) run = { reason: reasonOf(it), ids: [], open: showHidden, last: 0, talk: 0 };
+    run.ids.push(it.id);
+    run.last = num(it.ord);
+    if (isTalk(it)) run.talk++;
+    if (peeked.has(it.id)) run.open = true;
+    out.set(it.id, run);
+    runOf.set(it.id, run.ids[0]);
+  }
+  return out;
+}
+function hiddenRunHTML({ ids, reason, open, last, talk }) {
+  const n = talk || ids.length;
+  return `<div class="hidrun${open ? ' open' : ''}" data-run="${esc(ids[0])}" data-ord="${num(items.get(ids[0]).ord)}" data-last="${last}"><button data-act="hidrun" data-id="${esc(ids[0])}" aria-expanded="${open}" title="${open ? 'Einklappen' : 'Vorübergehend anzeigen'}">${ic('eyeoff')}<span>${HIDE_REASONS[reason]} · ${n} ausgeblendete ${n === 1 ? 'Karte' : 'Karten'}</span>${ic('cd')}</button>${
+    me ? `<button class="mini" data-act="unhiderun" data-id="${esc(ids[0])}" title="Für alle wieder einblenden" aria-label="Für alle wieder einblenden">${ic('eye')}</button>` : ''}</div>`;
+}
+const runCards = first => [...runOf].filter(([, f]) => f === first).map(([id]) => id);
+// hides or shows for everybody; a section brings its cards along
+function hideCards(ids, reason) {
+  const all = new Set();
+  for (const id of ids) {
+    all.add(id);
+    if (items.get(id)?.role === 'abschnitt') sectionCards(id).forEach(x => all.add(x));
+  }
+  begin();
+  for (const id of all) {
+    const it = items.get(id);
+    if (it?.type === 'card' && !it.draft && !it.transcription && (it.hidden || '') !== reason) patch(id, { hidden: reason });
+    peeked.delete(id);
+  }
+  commit();
+  if (reason && all.has(sel)) sel = null;
+  picked.clear();
+  render();
+}
 /* sections: a Zeitabschnitt holds the cards after it up to endOrd; without endOrd it is empty */
 function renderFlow() {
   const all = flowItems();
@@ -496,11 +555,14 @@ function renderFlow() {
     }
     return o;
   })();
+  const runs = hiddenRuns(f);
   f.forEach(it => {
-    const o = num(it.ord);
+    const o = num(it.ord), run = runs.get(it.id);
     if (open && (it.role === 'abschnitt' || o > num(open.endOrd ?? open.ord))) {
       closeSec();
     }
+    if (run && run.ids[0] === it.id) h += hiddenRunHTML(run);
+    if (run && !run.open) return;
     // longer pauses get a little air, growing slowly and capped
     const tt = times.get(it.id);
     if (Number.isFinite(tt?.ts) && !tt.conflict) {

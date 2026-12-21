@@ -92,7 +92,7 @@ test('browser: meta objects', { skip }, async t => {
     await frame.evaluate(() => doUndo());
     assert.deepEqual(await pos(), before, 'one step back');
     await frame.evaluate(() => doRedo());
-    await press('[data-act="metam"]');
+    await frame.evaluate(() => openSpace('groups'));
     await shot(page, 'meta-menu');
     await press('.mgroups [data-op="arrange"][data-id="g2"]');
     assert.deepEqual(await frame.evaluate(() => items.get('m4').px), null);
@@ -100,6 +100,8 @@ test('browser: meta objects', { skip }, async t => {
     assert.deepEqual(await frame.evaluate(() => ['g1', 'm1', 'm3', 'm4'].map(id => !!document.querySelector(`#cmts .cb[data-cmt="${id}"]`))), [true, false, false, true]);
     await press('.mgroups [data-op="fold"][data-id="g1"]');
     await press('.mgroups [data-op="hide"][data-id="g2"]');
+    await press('[data-space="tab"][data-v="notes"]');
+    await press('[data-space="more"]');
     await press('.fchip[data-f="tag"][data-v="Bedürfnisse"]');
     assert.deepEqual(await frame.$$eval('#cmts .mnote', l => l.map(el => el.dataset.cmt)), ['m2']);
     // kept for this board on this device

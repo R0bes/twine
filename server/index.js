@@ -187,6 +187,8 @@ async function api(req, res, url, body) {
     out = boards.buddy(id, token, (file, store, b) => b.changeRound(file, store, iid, body));
   else if (what === 'boards' && sub === 'rounds' && iid && m === 'DELETE')
     out = boards.buddy(id, token, (file, store, b) => b.removeRound(file, iid));
+  // steps and proposals look different now, also for everybody else
+  if (what === 'boards' && out?.status === 200 && m === 'POST' && (sub === 'merge' || (sub === 'buddy' && ['history', 'undo'].includes(iid)))) boards.tell(id, { t: 'buddy', proposals: true });
   const { status, ...json } = out;
   res.writeHead(status, {
     'content-type': 'application/json',

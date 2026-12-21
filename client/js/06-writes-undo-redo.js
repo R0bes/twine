@@ -167,7 +167,7 @@ function cascadeDelete(id) {
     del(k);
   });
   // a note that is also about something else stays and only loses what is gone
-  for (const [k, v] of [...items]) if (v.type === 'meta' && refsOf(v).some(x => gone.has(x))) patch(k, { refs: refsOf(v).filter(x => !gone.has(x)) });
+  for (const [k, v] of [...items]) if (['meta', 'topic'].includes(v.type) && refsOf(v).some(x => gone.has(x))) patch(k, { refs: refsOf(v).filter(x => !gone.has(x)) });
   for (const t of undo) {
     const tg = items.get(t);
     if (tg && AUTOK.includes(tg.role) && !byType('ref').some(x => x.kind === 'ans' && x.dst && x.dst.id === t))

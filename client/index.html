@@ -26,6 +26,7 @@ if (top === self) { const q = new URLSearchParams(location.search); q.delete('fr
 <link rel="stylesheet" href="css/14-header.css">
 <link rel="stylesheet" href="css/15-transcription.css">
 <link rel="stylesheet" href="css/16-meta-objects.css">
+<link rel="stylesheet" href="css/17-workspace.css">
 </head>
 <body>
 
@@ -45,6 +46,7 @@ if (top === self) { const q = new URLSearchParams(location.search); q.delete('fr
 <div id="sbridge" aria-hidden="true" hidden></div>
 <nav id="sbar" aria-label="Board-Übersicht"><canvas id="minic"></canvas><div id="sthumb"></div></nav>
 <div id="zoom">
+  <button data-act="navback" id="navback" title="Zurück zur vorigen Stelle" aria-label="Zurück zur vorigen Stelle" hidden><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
   <button data-act="zout" title="Verkleinern" aria-label="Verkleinern"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
   <button id="zl" data-act="z100" title="100 %">100%</button>
   <button data-act="zin" title="Vergrößern" aria-label="Vergrößern"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -61,6 +63,10 @@ if (top === self) { const q = new URLSearchParams(location.search); q.delete('fr
 
 <aside id="buddy-dock" class="fl" aria-label="Twine Buddy" hidden></aside>
 <aside id="buddy-review" class="fl" aria-label="Vorschläge von Buddy" hidden></aside>
+<aside id="buddy-space" class="fl" aria-label="Buddy-Bereich" hidden></aside>
+<div id="buddy-hint" class="fl" role="status" hidden></div>
+<section id="compare" class="fl" aria-label="Vergleich" hidden></section>
+<div id="pickbar" class="fl" role="toolbar" aria-label="Ausgewählte Karten" hidden></div>
 <aside id="panel" class="fl" hidden></aside>
 <div id="selbar" class="fl" hidden></div>
 <div id="pop" class="fl" hidden></div>
@@ -92,6 +98,7 @@ if (top === self) { const q = new URLSearchParams(location.search); q.delete('fr
 <script src="js/16-render-all.js"></script>
 <script src="js/17-view.js"></script>
 <script src="js/18-actions.js"></script>
+<script src="js/19-navigate.js"></script>
 <script src="js/20-events-clicks.js"></script>
 <script src="js/21-events-canvas.js"></script>
 <script src="js/22-drag.js"></script>
@@ -100,6 +107,7 @@ if (top === self) { const q = new URLSearchParams(location.search); q.delete('fr
 <script src="js/25-boards-and-data.js"></script>
 <script src="js/26-seats.js"></script>
 <script src="js/27-buddy.js"></script>
+<script src="js/28-buddy-space.js"></script>
 </body>
 </html>
 

@@ -450,6 +450,9 @@ function renderNow() {
   renderLines(linkFrom && lastPt ? { from: linkFrom, ...lastPt } : null);
   renderComments();
   if (cmtRefs()) renderLines(linkFrom && lastPt ? { from: linkFrom, ...lastPt } : null);
+  drawHits();
+  renderPicked();
+  renderSpace();
   renderCursors();
   drawMini();
   placeHlDot();
@@ -571,6 +574,7 @@ function relayout() {
   renderLines(linkFrom && lastPt ? { from: linkFrom, ...lastPt } : null);
   if (!cmtBusy()) renderComments();
   if (cmtRefs()) renderLines(linkFrom && lastPt ? { from: linkFrom, ...lastPt } : null);
+  drawHits();
   drawMini();
   const rp = $('#rpop .refpop'),
     g = sel && geo.get(sel);

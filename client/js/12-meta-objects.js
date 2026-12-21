@@ -3,13 +3,22 @@
    server/meta-objects.js. Unless somebody has placed a note by hand (px/py), its position is worked out here from
    the cards it refers to, on every render and without being stored. */
 const META_KINDS = {
-  kommentar: ['Kommentar', 'msg'],
-  beobachtung: ['Beobachtung', 'eye'],
-  hypothese: ['Hypothese', 'flask'],
-  klaerung: ['Klärungsfrage', 'frage'],
-  erkenntnis: ['Erkenntnis', 'i_gedanke'],
-  vorschlag: ['Handlungsvorschlag', 'signpost']
+  kommentar: ['Kommentar', 'l:message-square'],
+  beobachtung: ['Beobachtung', 'l:eye'],
+  hypothese: ['Hypothese', 'l:brain'],
+  klaerung: ['Klärungsfrage', 'l:circle-help'],
+  erkenntnis: ['Erkenntnis', 'l:lightbulb'],
+  vorschlag: ['Handlungsvorschlag', 'l:route']
 };
+// Where something stands in the talk between the two people; "Besprochen" does not mean that they agree.
+const STATUSES = {
+  open: ['Offen', 'l:circle'],
+  discussing: ['In Besprechung', 'l:messages-square'],
+  discussed: ['Besprochen', 'l:circle-check'],
+  archived: ['Archiviert', 'l:archive']
+};
+const statusOf = it => (STATUSES[it?.status] ? it.status : 'open');
+const statusIcon = s => `<span class="stat s-${s}" title="${STATUSES[s][0]}">${ic(STATUSES[s][1])}</span>`;
 const META_PRIOS = { hoch: ['Hoch', 3], mittel: ['Mittel', 2], niedrig: ['Niedrig', 1] };
 // Suggestions only: a tag is any short text.
 const META_TAGS = ['Kommunikation', 'Bedürfnisse', 'Emotionen', 'Konfliktdynamik', 'Missverständnisse', 'Gemeinsamkeiten',
@@ -26,22 +35,25 @@ const byAge = (a, b) => num(a.ts) - num(b.ts) || num(a.no) - num(b.no);
 const parentOf = n => (refsOf(n).length === 1 && items.get(n.refs[0])?.type === 'meta' ? n.refs[0] : '');
 const prioIcon = p => `<span class="prio p${META_PRIOS[p][1]}" title="Priorität: ${META_PRIOS[p][0]}"><i></i><i></i><i></i></span>`;
 
-/* ---- permanent numbers: K12 card, R3 reference, M7 note, A2 analysis ---- */
-const NO_PREFIX = { card: 'K', ref: 'R', meta: 'M', group: 'A' };
+/* ---- permanent numbers: K12 card, R3 reference, M7 note, A2 analysis, T4 topic ---- */
+const NO_PREFIX = { card: 'K', ref: 'R', meta: 'M', group: 'A', topic: 'T' };
 const noLabel = it => (it && NO_PREFIX[it.type] && it.no ? NO_PREFIX[it.type] + it.no : '');
 function findByNo(text) {
-  const m = /^\s*([KRMA])(\d{1,7})\s*$/i.exec(text || '');
+  const m = /^\s*([KRMAT])(\d{1,7})\s*$/i.exec(text || '');
   if (!m) return null;
   const type = Object.keys(NO_PREFIX).find(k => NO_PREFIX[k] === m[1].toUpperCase());
-  return [...items].find(([, it]) => it.type === type && it.no === Number(m[2]))?.[0] || null;
+  const no = Number(m[2]);
+  return [...items].find(([, it]) => it.type === type && it.no === no)?.[0] ||
+    // a card that was joined with another one is found there
+    (type === 'card' && [...items].find(([, it]) => Array.isArray(it.merged) && it.merged.some(x => x.no === no))?.[0]) || null;
 }
-const withRefLinks = html => html.replace(/(^|[^\w&#;/])([KMRA]\d{1,6})(?![\w;])/g, (all, before, no) => {
+const withRefLinks = html => html.replace(/(^|[^\w&#;/])([KMRAT]\d{1,6})(?![\w;])/g, (all, before, no) => {
   const id = findByNo(no);
   return id ? `${before}<button class="nolink" data-act="go" data-id="${esc(id)}" title="${esc(excerpt(id))}">${no}</button>` : all;
 });
 
 /* ---- what is shown: kept per board and device, never part of the board ---- */
-const META_VIEW = { off: false, dim: false, lines: 'all', origin: [], kind: [], prio: [], tag: [], hide: [], fold: [] };
+const META_VIEW = { off: false, dim: false, lines: 'all', size: 'auto', origin: [], kind: [], prio: [], tag: [], status: [], group: [], sect: [], hide: [], fold: [] };
 let metaViewOf = null, metaViewNow = null;
 function metaView() {
   if (metaViewOf !== cur || !metaViewNow) {
@@ -61,8 +73,22 @@ const META_FACETS = {
   origin: n => [isBuddy(n) ? 'buddy' : 'human'],
   kind: n => [metaKind(n)],
   prio: n => [META_PRIOS[n.prio] ? n.prio : 'none'],
-  tag: tagsOf
+  tag: tagsOf,
+  status: n => [statusOf(n)],
+  group: n => [groupOf(n) || 'none'],
+  sect: n => [...new Set(refsOf(n).map(id => sectionIdOf(cardOf(id))).filter(Boolean))]
 };
+// the card something hangs on
+function cardOf(id, depth = 0) {
+  const it = items.get(id);
+  if (!it || depth > 5) return '';
+  if (it.type === 'card') return id;
+  if (it.type === 'hl') return it.on;
+  if (it.type === 'ref') return cardOf(it.src?.id, depth + 1);
+  return refsOf(it).map(x => cardOf(x, depth + 1)).find(Boolean) || '';
+}
+// Many notes are easier to survey when only the one that is being read is shown in full.
+const metaCompact = () => metaView().size === 'compact' || (metaView().size === 'auto' && byType('meta').length > 30);
 const metaFiltered = v => Object.keys(META_FACETS).some(f => v[f].length);
 const metaMatches = (n, v) => Object.entries(META_FACETS).every(([f, of]) => !v[f].length || of(n).some(x => v[f].includes(x)));
 
@@ -85,9 +111,9 @@ function visibleThreads() {
   }
   const out = [];
   for (const { root, list } of threads.values()) {
-    const all = [root, ...list], chosen = all.some(n => n.id === sel);
+    const all = [root, ...list], chosen = all.some(n => n.id === sel || navShown.has(n.id));
     const matches = all.some(n => metaMatches(n, v)), group = groupOf(root);
-    const away = v.off || (group && (v.hide.includes(group) || v.fold.includes(group))) || (!matches && !v.dim);
+    const away = v.off || (!v.status.includes('archived') && all.every(n => statusOf(n) === 'archived')) || (group && (v.hide.includes(group) || v.fold.includes(group))) || (!matches && !v.dim);
     if (away && !chosen) continue;
     // replies in the order of the conversation: each directly after what it answers
     const ordered = [], add = (id, seen) => list.filter(n => parentOf(n) === id && !seen.has(n.id)).forEach(n => {
@@ -106,35 +132,44 @@ const metaShown = () => !metaView().off && byType('meta').length > 0;
 /* Puts blocks beside the board: { id, h, ideal (wished top edge), fixed?: {x, y} }. Columns alternate between the right
    and the left side; one further away costs as much as standing that much higher or lower than wished. Blocks are
    placed one after the other, so a later one takes what is free and never moves an earlier one. `memory` holds the
-   column of every block, so that small changes in height do not make notes jump from side to side. */
+   column of every block and how far from its wished height it stood: what was there before keeps its place, whatever
+   a filter takes away or brings back in between. */
 function layoutNotes(blocks, { left, right, width = NOTE_W, indent = 24, gap = 10, top = 0, memory = new Map() }) {
   const step = width + indent + 16, columns = [];
   for (let i = 0; i < 8; i++) {
     const far = Math.floor(i / 2);
     columns.push({ x: i % 2 ? left - width - indent - far * step : right + far * step, cost: far * 420 + (i % 2 ? 320 : 0), taken: [] });
   }
-  const at = new Map();
+  const at = new Map(), yields = new Set(); // yields: only out of the way of something placed by hand, goes back later
   for (const b of blocks) if (b.fixed) {
     at.set(b.id, { x: b.fixed.x, y: b.fixed.y });
     for (const c of columns)
-      if (b.fixed.x < c.x + width + indent && c.x < b.fixed.x + width + indent) c.taken.push([b.fixed.y, b.fixed.y + b.h]);
+      if (b.fixed.x < c.x + width + indent && c.x < b.fixed.x + width + indent) c.taken.push([b.fixed.y, b.fixed.y + b.h, true]);
   }
   const nearest = (taken, ideal, h) => {
     const free = y => y >= top && taken.every(([a, z]) => y >= z + gap || y + h + gap <= a);
     const options = [Math.max(top, ideal), ...taken.flatMap(([a, z]) => [z + gap, a - gap - h])].filter(free);
     return options.sort((a, b) => Math.abs(a - ideal) - Math.abs(b - ideal) || b - a)[0];
   };
-  for (const b of blocks) if (!b.fixed) {
+  const put = (b, i, y) => {
+    if (!yields.has(b.id)) memory.set(b.id, { i, off: y - b.ideal });
+    columns[i].taken.push([y, y + b.h]);
+    at.set(b.id, { x: Math.round(columns[i].x), y: Math.round(y) });
+  };
+  for (const b of blocks) if (!b.fixed && memory.has(b.id)) {
+    const { i, off } = memory.get(b.id), y = Math.max(top, b.ideal + off);
+    const clash = columns[i].taken.find(([a, z]) => y < z + gap && y + b.h + gap > a);
+    if (!clash) put(b, i, y);
+    else if (clash[2]) yields.add(b.id);
+  }
+  for (const b of blocks) if (!b.fixed && !at.has(b.id)) {
     let best = null;
     columns.forEach((c, i) => {
       const y = nearest(c.taken, b.ideal, b.h);
-      const cost = Math.abs(y - b.ideal) + c.cost - (memory.get(b.id) === i ? 160 : 0);
+      const cost = Math.abs(y - b.ideal) + c.cost - (memory.get(b.id)?.i === i ? 160 : 0);
       if (!best || cost < best.cost) best = { i, y, cost };
     });
-    const c = columns[best.i];
-    memory.set(b.id, best.i);
-    c.taken.push([best.y, best.y + b.h]);
-    at.set(b.id, { x: Math.round(c.x), y: Math.round(best.y) });
+    put(b, best.i, best.y);
   }
   return at;
 }
@@ -151,10 +186,11 @@ function tetherD(r, x, y) {
 let metaPane = ''; // what is open in the selected note: 'kind' or 'tags'
 function noteHTML(n) {
   const own = sel === n.id, kind = metaKind(n), [name, icon] = META_KINDS[kind], edit = own && me;
-  const who = isBuddy(n) ? `${ic('bot')}<b>${name}</b>`
-    : `${ic(icon)}<b>${esc(pname(ab(n.by)))}</b>${kind === 'kommentar' ? '' : `<span class="mk">${name}</span>`}`;
+  const chip = `<span class="mi mk-${kind}" title="${name}">${ic(icon)}</span>`;
+  const who = isBuddy(n) ? `${chip}<b>${name}</b><span class="from" title="Von Buddy">${ic('bot')}</span>`
+    : `${chip}<b>${esc(pname(ab(n.by)))}</b>${kind === 'kommentar' ? '' : `<span class="mk">${name}</span>`}`;
   const act = (a, i, t, x = '') => `<button data-act="${a}" data-id="${esc(n.id)}" title="${t}" aria-label="${t}" ${x}>${ic(i)}</button>`;
-  let h = `<div class="mh">${who}${isBuddy(n) && kind !== 'kommentar' ? `<span class="mi">${ic(icon)}</span>` : ''}<span class="sp"></span>${
+  let h = `<div class="mh">${who}<span class="sp"></span>${statusOf(n) === 'open' ? '' : statusIcon(statusOf(n))}${
     META_PRIOS[n.prio] ? prioIcon(n.prio) : ''}${noLabel(n) ? `<button class="no" data-act="copyNo" data-id="${esc(n.id)}" title="Nummer kopieren">${noLabel(n)}</button>` : ''}</div>`;
   h += edit
     ? `<div class="ctx" data-cedit="${esc(n.id)}" data-key="cedit:${esc(n.id)}" contenteditable="${CE}" role="textbox" aria-multiline="true" aria-label="Text">${esc(n.text)}</div>`
@@ -172,16 +208,17 @@ function noteHTML(n) {
   if (!me) return h;
   if (metaPane === 'kind')
     h += `<div class="mp">${Object.entries(META_KINDS).map(([k, [t, i]]) => act('metaKind', i, t, `data-v="${k}" aria-pressed="${k === kind}"`)).join('')}</div>` +
-      `<div class="mp">${Object.keys(META_PRIOS).map(p => `<button data-act="metaPrio" data-id="${esc(n.id)}" data-v="${p}" aria-pressed="${n.prio === p}" aria-label="Priorität ${META_PRIOS[p][0]}">${prioIcon(p)}</button>`).join('')}</div>`;
+      `<div class="mp">${Object.keys(META_PRIOS).map(p => `<button data-act="metaPrio" data-id="${esc(n.id)}" data-v="${p}" aria-pressed="${n.prio === p}" aria-label="Priorität ${META_PRIOS[p][0]}">${prioIcon(p)}</button>`).join('')}</div>` +
+      `<div class="mp">${Object.entries(STATUSES).map(([k, [t, i]]) => act('metaStatus', i, t, `data-v="${k}" aria-pressed="${k === statusOf(n)}"`)).join('')}</div>`;
   if (metaPane === 'tags') {
     const known = [...new Set([...META_TAGS, ...byType('meta').flatMap(tagsOf)])].filter(t => !tags.includes(t));
     h += `<div class="tags add">${known.map(t => `<button class="tag" data-act="metaTag" data-id="${esc(n.id)}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>` +
       `<input class="tagin" data-key="mtag" data-tagin="${esc(n.id)}" maxlength="40" placeholder="Eigener Tag …" aria-label="Eigener Tag">`;
   }
-  h += `<div class="cacts">${act('metaPane', 'pen', 'Art und Priorität', `data-v="kind" aria-expanded="${metaPane === 'kind'}"`)}${
+  h += `<div class="cacts">${act('metaPane', 'pen', 'Art, Priorität und Stand', `data-v="kind" aria-expanded="${metaPane === 'kind'}"`)}${
     act('metaPane', 'tag', 'Tags', `data-v="tags" aria-expanded="${metaPane === 'tags'}"`)}${
     act('metaLink', 'bez', 'Bezug hinzufügen')}${act('creply', 'msg', 'Antworten')}${
-    act('copyCardLink', 'link', 'Direktlink kopieren')}${
+    act('ctx', 'l:ellipsis', 'Mehr')}${
     Number.isFinite(n.px) ? act('cback', 'revert', 'Wieder automatisch anordnen') : ''}<span class="sp"></span>${act('cdel', 'trash', 'Löschen')}</div>`;
   if (cmOpen === 'reply')
     h += `<textarea data-key="cm" data-cm="${esc(n.id)}" rows="1" placeholder="Antwort …" aria-label="Antwort"></textarea>`;
@@ -209,7 +246,8 @@ function renderComments() {
   const v = metaView(), threads = visibleThreads();
   const members = new Map();
   for (const n of byType('meta')) if (groupOf(n)) members.set(groupOf(n), (members.get(groupOf(n)) || 0) + 1);
-  const groups = v.off ? [] : byType('group').filter(g => members.has(g.id) && !v.hide.includes(g.id)).sort(byAge);
+  const groups = byType('group').filter(g => members.has(g.id) && ((!v.off && !v.hide.includes(g.id)) || navShown.has(g.id))).sort(byAge);
+  box.classList.toggle('compact', metaCompact());
   if (!threads.length && !groups.length) return finish();
 
   // A line starts at the card itself; of several references the middle one decides where the note stands.
@@ -220,7 +258,10 @@ function renderComments() {
     const tops = refsOf(n).map(id => {
       const it = items.get(id);
       return it?.type === 'meta' ? anchorOf({ id, ...it }, seen) : it ? anchorRect(id, new Set())?.y : null;
-    }).filter(Number.isFinite).sort((a, b) => a - b);
+    }).filter(Number.isFinite);
+    // the most important reference comes first; it decides where the others are too far apart for one place
+    if (tops.length && Math.max(...tops) - Math.min(...tops) > 900) return tops[0];
+    tops.sort((a, b) => a - b);
     return tops.length ? tops[(tops.length - 1) >> 1] : null;
   };
   const placed = n => Number.isFinite(n.px) && Number.isFinite(n.py) ? { x: n.px, y: n.py } : null;
@@ -258,8 +299,8 @@ function renderComments() {
   };
   const heads = new Map();
   for (const g of groups) {
-    const own = threads.filter(t => groupOf(t.root) === g.id);
-    const tops = own.map(t => anchorOf(t.root)).filter(Number.isFinite);
+    // all of its notes count, so that the title stays where it is whatever a filter shows
+    const tops = groupMembers(g.id).map(id => anchorOf({ id, ...items.get(id) })).filter(Number.isFinite);
     const b = block(g.id, num(g.ts), tops.length ? Math.min(...tops) - 44 : FY, placed(g));
     add(b, g.id, element(g.id, 'mgroup meta-note', groupHTML(g, members.get(g.id), v.fold.includes(g.id)), 'var(--buddy-green)'));
     heads.set(g.id, b);
@@ -359,43 +400,16 @@ function metaAction(act, b) {
     if (op === 'hide' || op === 'fold') setMetaView({ [op]: toggle(view[op], id) });
     else if (op === 'show') {
       setMetaView({ off: false, hide: view.hide.filter(x => x !== id) });
-      render();
-      return center(id);
+      return goTo([id]);
     } else if (op === 'arrange') return arrangeNotes([id, ...groupMembers(id)]);
     else if (op === 'del' && me) cascadeDelete(id);
   } else if (!me || n?.type !== 'meta') return;
   else if (act === 'metaPane') metaPane = metaPane === v ? '' : v;
   else if (act === 'metaKind') patch(id, { kind: v });
   else if (act === 'metaPrio') patch(id, { prio: n.prio === v ? '' : v });
+  else if (act === 'metaStatus') patch(id, { status: v });
   else if (act === 'metaTag') patch(id, { tags: toggle(tagsOf(n), v).slice(0, 12) });
   else if (act === 'metaUnref') patch(id, { refs: refsOf(n).filter(x => x !== v) });
   else if (act === 'metaLink') return startLink(id);
   render();
-}
-
-/* ---- the menu ---- */
-function openMetaMenu() {
-  const pop = $('#pop'), v = metaView(), notes = byType('meta');
-  const count = (f, x) => notes.filter(n => META_FACETS[f](n).includes(x)).length;
-  const chip = (f, x, html) => {
-    const c = count(f, x);
-    return c || v[f].includes(x) ? `<button class="fchip" data-act="metaView" data-f="${f}" data-v="${esc(x)}" aria-pressed="${v[f].includes(x)}">${html}<span class="fc">${c}</span></button>` : '';
-  };
-  const row = list => { const h = list.join(''); return h && `<div class="fchips">${h}</div>`; };
-  const check = (f, on, t) => `<button data-act="metaView" data-f="${f}" aria-pressed="${on}"><i class="chk">${on ? ic('check') : ''}</i>${t}</button>`;
-  const op = (g, o, i, t) => `<button data-act="metaGroup" data-op="${o}" data-id="${esc(g.id)}" title="${t}" aria-label="${t}">${ic(i)}</button>`;
-  const groups = byType('group').filter(g => notes.some(n => n.group === g.id)).sort(byAge);
-  pop.innerHTML = `<div class="menu metamenu">${check('off', !v.off, 'Metaobjekte anzeigen')}` +
-    (notes.length ? '<hr>' + row([chip('origin', 'human', ic('msg') + 'Menschen'), chip('origin', 'buddy', ic('bot') + 'Buddy')]) +
-      row(Object.entries(META_KINDS).map(([k, [t, i]]) => chip('kind', k, ic(i) + t))) +
-      row([...Object.keys(META_PRIOS).map(p => chip('prio', p, prioIcon(p) + META_PRIOS[p][0])), v.prio.length || notes.some(n => n.prio) ? chip('prio', 'none', 'Ohne Priorität') : '']) +
-      row([...new Set([...META_TAGS, ...notes.flatMap(tagsOf)])].map(t => chip('tag', t, esc(t)))) : '') +
-    (groups.length ? `<hr><ul class="mgroups">${groups.map(g => `<li class="${v.hide.includes(g.id) ? 'off' : ''}">${op(g, 'hide', v.hide.includes(g.id) ? 'eyeoff' : 'eye', v.hide.includes(g.id) ? 'Einblenden' : 'Ausblenden')}<button class="x" data-act="metaGroup" data-op="show" data-id="${esc(g.id)}" title="Hingehen"><b>${esc(noLabel(g))}</b> ${esc(g.title || 'Analyse')}</button>${
-      op(g, 'fold', v.fold.includes(g.id) ? 'cr' : 'cd', v.fold.includes(g.id) ? 'Aufklappen' : 'Einklappen')}${me ? op(g, 'arrange', 'layout', 'Neu anordnen') + op(g, 'del', 'trash', 'Analyse löschen') : ''}</li>`).join('')}</ul>` : '') +
-    `<hr>${check('dim', v.dim, 'Unpassende nur abschwächen')}${check('lines', v.lines === 'sel', 'Linien nur bei Auswahl')}` +
-    (me && notes.length ? `<button data-act="metaArrange"><i class="chk">${ic('layout')}</i>Sichtbare neu anordnen</button>` : '') +
-    (metaFiltered(v) || v.hide.length || v.fold.length ? `<button data-act="metaReset"><i class="chk">${ic('revert')}</i>Filter zurücksetzen</button>` : '') + '</div>';
-  pop.dataset.kind = 'meta';
-  pop.hidden = false;
-  placePop($('[data-act="metam"]'));
 }

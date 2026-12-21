@@ -40,14 +40,14 @@ function pickBoard() {
               if (isObj(x)) m.set(d.id, norm(x));
             });
             applySnapshot(m);
+            boardMoved();
             if (sourcePlayback && !items.has(sourcePlayback.cardId)) stopSourceAudio();
-            if (targetCard && !items.has(targetCard)) targetCard = findByNo(targetCard) || targetCard;
-            if (targetCard && items.has(targetCard)) {
-              const id = targetCard;
+            if (targetCard && items.size) {
+              const { ids, missing } = resolveTarget(targetCard);
               targetCard = null;
-              sel = id;
-              render();
-              requestAnimationFrame(() => { if (cur === boardId && sel === id) center(id); });
+              safeRender();
+              // the first picture of a large board takes a moment
+              requestAnimationFrame(() => { if (cur === boardId) goTo(ids, { missing, back: false }); });
             } else safeRender();
           },
           e =>
@@ -96,6 +96,7 @@ function presenceSoon(p) {
     renderSeat();
     safeRender();
   });
+  net.onBuddy(buddyNews);
   db.doc('meta/people').onSnapshot(
     s => {
       const d = (s.exists && s.data()) || {};

@@ -23,6 +23,7 @@
         myId = null,
         presence = {},
         peersCb = null,
+        buddyCb = null,
         seatCb = null,
         seatMsg = null,
         retry = 500;
@@ -55,7 +56,7 @@
             if (!ready) {
               ready = true;
               resolve(api);
-            }
+            } else buddyCb?.({ proposals: true, link: true }); // whatever was missed while the connection was gone
             return;
           }
           if (m.t === 'snap') {
@@ -83,6 +84,7 @@
             if (seatCb) seatCb(m);
             return;
           }
+          if (m.t === 'buddy') return void buddyCb?.(m);
           if (m.t === 'peers' && peersCb)
             peersCb({
               peers: m.peers.map(p => ({
@@ -151,6 +153,10 @@
       const api = {
         db,
         room,
+        // what concerns Buddy: proposals, actions, settings, the connection
+        onBuddy: cb => {
+          buddyCb = cb;
+        },
         close: () => {
           ws.onclose = null;
           ws.close();

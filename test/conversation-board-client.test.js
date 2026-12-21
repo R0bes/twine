@@ -38,7 +38,7 @@ function renderer() {
     people = { a: {n: 'Robin', c: '#a7207b'}, b: {n: 'Koa', c: '#254bb2'} };
     let spk = null, hvKeep = null, refFocus = null, roleOpen = false, histOpen = null, cmOpen = false, whenOpen = {};
     const LIST = /^not a list$/;
-    const proposalFor = () => null;
+    const proposalFor = () => null, navShown = new Set();
     const sourceAudioButton = () => '<button data-act="sourceAudio">audio</button>';
     function syncTranscriptionCard() {}
     function apply() {}
@@ -114,7 +114,7 @@ test('fixed source times are read-only and history appears only in the selected 
 test('notes about cards, about notes and about the whole conversation are drawn beside the board', () => {
   const { run } = renderer();
   run(`
-    const mockBox = {children: [], prepend(el) { this.children.unshift(el); }, querySelector() { return this.children[0]; },
+    const mockBox = {children: [], classList: {toggle() {}}, prepend(el) { this.children.unshift(el); }, querySelector() { return this.children[0]; },
       insertBefore(el, at) {
         this.children = this.children.filter(x => x !== el);
         this.children.splice(at ? this.children.indexOf(at) : this.children.length, 0, el);

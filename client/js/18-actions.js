@@ -15,14 +15,14 @@ function ordBetween(a, b) {
   return 1;
 }
 function ordAtY(y, skip) {
-  const els = [...$('#flow').querySelectorAll('.it')].filter(
+  const els = [...$('#flow').querySelectorAll('.it,.hidrun:not(.open)')].filter(
     el => el.dataset.id !== skip && !el.classList.contains('ghost') && el.offsetParent
   );
   let prev = null;
   for (const el of els) {
     const r = wrect(el);
     if (y < r.y + r.h / 2) return { ord: ordBetween(prev, el.dataset.ord), el, before: true };
-    prev = el.dataset.ord;
+    prev = el.dataset.last ?? el.dataset.ord;
   }
   return { ord: ordBetween(prev, null), el: els[els.length - 1] || null, before: false };
 }
@@ -132,8 +132,6 @@ new MutationObserver(() => {
   if (f) f.classList.toggle('open', !P.hidden && P.dataset.kind === 'focus');
   const rm = $('[data-act="refm"]');
   if (rm) rm.classList.toggle('open', !P.hidden && P.dataset.kind === 'refs');
-  const mm = $('[data-act="metam"]');
-  if (mm) mm.classList.toggle('open', !P.hidden && P.dataset.kind === 'meta');
 }).observe($('#pop'), { attributes: true, attributeFilter: ['hidden'] });
 document.addEventListener('pointerover', e => {
   const bt = e.target.closest && e.target.closest('.ins button[data-act="ins"]');

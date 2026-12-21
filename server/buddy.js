@@ -43,7 +43,11 @@ const stable = v =>
       : (JSON.stringify(v) ?? 'null');
 // Legacy agreement votes and automatically inferred recording times are excluded from conflict detection.
 // Numbers and the place of a note on the board say nothing about its content.
-const fullHash = ({ acc, when, no, px, py, ...item }) => sha(stable(free(when) ? item : { ...item, when })).slice(0, 16);
+const fullHash = ({ acc, when, no, px, py, ...item }) => {
+  // set and taken back again is the same as never set
+  for (const k of ['hidden', 'status', 'sect']) if (!item[k]) delete item[k];
+  return sha(stable(free(when) ? item : { ...item, when })).slice(0, 16);
+};
 // Whether something is hidden, talked about or moved within the agenda is no change of content either; it is compared
 // on its own (looseOf), so that hiding a card never stands in the way of an analysis of its words.
 const hashOf = ({ hidden, status, ...item }) => {
@@ -1234,6 +1238,11 @@ function historyStep(file, store, id, action) {
     if (exchange.loose) for (const op of changed) if (op[dest] && op.path.slice(6) in exchange.loose) exchange.loose[op.path.slice(6)] = looseOf(op[dest]);
     const ids = new Set(changed.filter(o => !o.before && entry.added.includes(o.path.slice(6))).map(o => o.path.slice(6)));
     exchange.added = reversing ? exchange.added.filter(i => !ids.has(i)) : [...new Set([...exchange.added, ...ids])];
+  }
+  // proposals of an answer that is still open are open again, or decided again
+  for (const a of d.answers) if (!a.closed && a.steps?.[id]) for (const [k, no] of Object.entries(a.steps[id])) {
+    if (reversing) delete a.applied[k];
+    else a.applied[k] = no;
   }
   if (d.undo?.historyId === id) d.undo = null;
   try { store.batch(restore); }

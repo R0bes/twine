@@ -422,6 +422,11 @@ function endPointer(e) {
   pts.delete(e.pointerId);
   if (pts.size < 2) pinch = null;
   const wasZoom = !!zoomDrag;
+  // a press of the right button that moved nothing asks for the menu
+  if (zoomDrag && !moved && e.button === 2 && Math.hypot(e.clientX - zoomDrag.cx, e.clientY - zoomDrag.cy) < 5) {
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    if (under) ctxAt(under, e.clientX, e.clientY);
+  }
   zoomDrag = null;
   if (bzDrag) {
     const bd = bzDrag,

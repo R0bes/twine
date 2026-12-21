@@ -51,7 +51,7 @@ function submit(file, store, id, changes, { from = 'paste', name = '' } = {}) {
   const digest = digestOf(changes), d = buddy.load(file);
   const same = d.answers.findLast(a => a.digest === digest && (!a.closed || from !== 'paste'));
   if (same) return { status: 200, repeated: true, proposal: view(file, store, id, same), actions: check.actions, rejectedActions: check.rejectedActions };
-  const base = { id: rnd(), from, name: String(name).slice(0, 80), at: Date.now(), digest, applied: {}, rejected: {}, numbers: {}, history: [] };
+  const base = { id: rnd(), from, name: String(name).slice(0, 80), at: Date.now(), digest, applied: {}, rejected: {}, numbers: {}, steps: {} };
   const empty = !check.entries.length && !check.rounds && !check.stateChanged;
   if (empty) {
     // nothing to decide: remembered only if something was left out, never as an open proposal
@@ -100,7 +100,7 @@ function decide(file, store, id, pid, { accept = [], reject = [], close = false,
   for (const k of result.keys || []) a.applied[k] = nameOf(k);
   for (const k of no) a.rejected[k] = nameOf(k);
   Object.assign(a.numbers, result.numbers);
-  if (result.historyId) a.history.push(result.historyId);
+  if (result.historyId) (a.steps ||= {})[result.historyId] = Object.fromEntries((result.keys || []).map(k => [k, nameOf(k)]));
   const open = now.entries.filter(e => !Object.hasOwn(a.applied, e.key) && !Object.hasOwn(a.rejected, e.key));
   // accepted, but nothing came of it: somebody was faster
   const lost = open.filter(e => yes.includes(e.key));
