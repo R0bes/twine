@@ -197,12 +197,11 @@ function cardNotes(id, notes) {
     (me && cmOpen ? `<div class="card-comment-input"><textarea data-key="cm" data-cm="${esc(id)}" rows="2" placeholder="Kommentar …" aria-label="Kommentar"></textarea>${btn('csend', 'check', 'Kommentar hinzufügen')}</div>` : '');
 }
 
+const flagIcon = (k, size = 13) => (k === 'wichtig' ? BANG : icN(FLAGS[k][1], size, 2.4));
 function pickerHTML(it, mode) {
   if (mode === 'art') {
     const ro = kindOf(it),
-      fl = flagsOf(it),
-      tr = ro === 'zeitpunkt' || ro === 'abschnitt',
-      sp = ab(it.by) || 'a';
+      tr = ro === 'zeitpunkt' || ro === 'abschnitt';
     const chip = (act, attrs, on, lab, icn, k) =>
       `<button class="achip" data-act="${act}" ${attrs} aria-pressed="${on}" style="--ak:${k}">${icN(icn, 15, 2)}<span>${lab}</span></button>`;
     return (
@@ -219,22 +218,15 @@ function pickerHTML(it, mode) {
           )
         )
         .join('')}</div>` +
-      (tr
-        ? ''
-        : `<div class="pg">${Object.entries(FLAGS)
-            .map(([k, [n, i, c]]) =>
-              chip('flag', `data-v="${k}"`, fl.includes(k), n, i, c).replace(
-                k === 'wichtig' ? /<svg[\s\S]*?<\/svg>/ : /$^/,
-                k === 'wichtig' ? BANG : ''
-              )
-            )
-            .join('')}</div>`) +
-      (tr
-        ? ''
-        : `<div class="pg spk">${['a', 'b'].map(x => `<button class="achip" data-act="spk" data-v="${x}" aria-pressed="${sp === x}" style="--ak:${pc(x)}"><i class="pdot" style="--pc:${pc(x)}"></i><span>${esc(pname(x))}</span></button>`).join('')}</div>`) +
       (tr ? pickerHTML(it, 'color').replace('<div class="picker">', '').slice(0, -6) : '') +
       `</div>`
     );
+  }
+  // several can be on at once; what is on also shows as a tab on the closed card
+  if (mode === 'mark') {
+    const on = flagsOf(it);
+    return `<div class="picker marks" role="group" aria-label="Markierungen">${Object.entries(FLAGS).map(([k, [name, , c]]) =>
+      `<button data-act="flag" data-v="${k}" aria-pressed="${on.includes(k)}" aria-label="${name}" title="${name}" style="--fk:${c}">${flagIcon(k, 17)}</button>`).join('')}</div>`;
   }
   if (mode === 'color') {
     const own = ab(it.by) || 'a',
@@ -322,7 +314,7 @@ function cardHTML(it) {
     : flagsOf(it)
         .map(
           k =>
-            `<span class="ftab" data-f="${k}" data-tip="${FLAGS[k][0]}" data-tipc="${FLAGS[k][2]}" style="--fk:${FLAGS[k][2]}">${k === 'wichtig' ? BANG : icN(FLAGS[k][1], 13, 2.4)}</span>`
+            `<span class="ftab" data-f="${k}" data-tip="${FLAGS[k][0]}" data-tipc="${FLAGS[k][2]}" style="--fk:${FLAGS[k][2]}">${flagIcon(k)}</span>`
         )
         .join('');
   let badges =
@@ -339,7 +331,8 @@ function cardHTML(it) {
       : nOut
         ? `<span class="rio" data-rio="${esc(id)}" data-dir="out" title="${nOut} ausgehende Referenz${nOut > 1 ? 'en' : ''}">${ic('rout')}<b class="cnt">${nOut > 99 ? ':D' : nOut}</b></span>`
         : '');
-  const speaker = speakerButton(id, it);
+  // points in time and sections are not said by anybody
+  const speaker = timeRole ? '' : speakerButton(id, it);
   // header buttons (date, time, history); answer + reference anchors sit right in the middle, delete bottom right.
   // Expanded: always visible. Collapsed: they fade in after a longer hover. Same buttons, same tooltips in both.
   let side = '';
@@ -353,6 +346,8 @@ function cardHTML(it) {
     if (!fixedConversationTime(it) && !timeRole && !w0.tm && !(own && whenOpen.t))
       hb += `<button class="mini" data-act="when" data-f="t" title="Uhrzeit" aria-label="Uhrzeit angeben">${ic('hist')}</button>`;
 
+    if (!timeRole)
+      hb += `<button class="mini markb${flagsOf(it).length ? ' has' : ''}" data-act="roles" data-m="mark" title="Markierungen" aria-label="Markierungen" aria-expanded="${own && roleOpen === 'mark'}">${ic('merken')}</button>`;
     if (OPENERS.includes(role)) {
       const a0 = answersOf(id)[0];
       mid += a0

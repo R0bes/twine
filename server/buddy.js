@@ -58,7 +58,7 @@ const FIELDS = {
     ord: finite,
     endOrd: finite,
     color,
-    flags: v => Array.isArray(v) && v.every(f => ['wichtig', 'schluessel', 'merken'].includes(f))
+    flags: v => Array.isArray(v) && v.every(f => ['wichtig', 'schluessel', 'merken', 'klaeren'].includes(f))
   },
   ref: {
     ...COMMON,

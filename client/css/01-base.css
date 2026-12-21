@@ -620,13 +620,6 @@ button:disabled {
 #flow .it .bd .rh.hb.on .i {
   display: block;
 }
-.picker.art .spk .pdot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--pc);
-  display: inline-block;
-}
 .it.st-rej {
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--ink) 35%, transparent),

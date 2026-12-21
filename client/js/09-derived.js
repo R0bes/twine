@@ -73,11 +73,11 @@ const FILTERS = () => ({
   draft: 'Transkriptvorschläge',
   fragen: 'Offene Fragen und Bitten',
   regeln: 'Vereinbarungen',
-  merken: 'Gemerkt',
+  ...Object.fromEntries(Object.entries(FLAGS).map(([k, [name]]) => [k, name])),
   a: pname('a'),
   b: pname('b')
 });
-const FGROUP = { draft: 's', fragen: 's', regeln: 's', merken: 's', a: 'p', b: 'p' };
+const FGROUP = { draft: 's', fragen: 's', regeln: 's', ...Object.fromEntries(Object.keys(FLAGS).map(k => [k, 's'])), a: 'p', b: 'p' };
 function matchF(it) {
   const groups = {};
   focusF.forEach(k => {
@@ -86,6 +86,7 @@ function matchF(it) {
   return Object.values(groups).every(ks => ks.some(k => match1(it, k)));
 }
 function match1(it, k) {
+  if (FLAGS[k]) return it.type === 'card' && flagsOf(it).includes(k);
   switch (k) {
     case 'draft':
       return !!it.draft;
@@ -93,8 +94,6 @@ function match1(it, k) {
       return OPENERS.includes(it.role) && qState(it.id) === 'open';
     case 'regeln':
       return it.role === 'regel';
-    case 'merken':
-      return it.type === 'card' && flagsOf(it).includes('merken');
     case 'a':
     case 'b':
       return ab(it.by) === k;

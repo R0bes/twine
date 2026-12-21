@@ -83,7 +83,8 @@ const OPENERS = ['frage', 'wunsch'];
 const FLAGS = {
   wichtig: ['Wichtig', 'i_wichtig', '#e03131'],
   schluessel: ['Schlüsselmoment', 'i_schluessel', '#f59f00'],
-  merken: ['Merken', 'merken', '#7048e8']
+  merken: ['Merken', 'merken', '#7048e8'],
+  klaeren: ['Noch klären', 'klaeren', '#0c8599']
 };
 const flagsOf = it => (Array.isArray(it.flags) ? it.flags.filter(x => FLAGS[x]) : []);
 const artName = it => KINDS[kindOf(it)][0];

@@ -261,3 +261,19 @@ body.shared #now-card { outline: 2px solid var(--acc); outline-offset: 3px; bord
 .revision-footer .mini { min-width: 24px; min-height: 24px; color: var(--mute); opacity: .8; }
 .revision-footer .mini .i { width: 14px; height: 14px; }
 .revision-footer .mini:hover, .revision-footer .mini.on { opacity: 1; }
+
+/* Markings: a row of icons, filled in their own colour while they are on. */
+.picker.marks { left: auto; right: 90px; display: flex; gap: 4px; width: max-content; padding: 4px; }
+.picker.marks button { display: grid; place-items: center; width: 32px; height: 32px; min-width: 32px; min-height: 32px; border-radius: 9px; color: var(--fk); }
+.picker.marks button:hover { background: color-mix(in srgb, var(--fk) 14%, transparent); }
+.picker.marks button[aria-pressed='true'] { background: var(--fk); color: #fff; }
+.it .markb.has { color: var(--ink); }
+/* A narrow card gives its buttons a line of their own instead of letting them stick out. */
+#flow.narrow .it .ih { flex-wrap: wrap; }
+/* overrides the general width of titles, which is marked important as well */
+#flow.narrow .it .ih .tz { flex: 1 1 0 !important; min-width: 0; }
+#flow.narrow .it .ih .bd { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; margin-left: auto; }
+#flow.narrow .it .ftabs { right: auto; left: 40px; }
+#flow.narrow .picker.marks { right: 8px; }
+#flow.narrow .it:not(.exp) .hbx.hv { display: none; }
+@media (pointer: coarse) { .picker.marks button { width: 42px; height: 42px; } }

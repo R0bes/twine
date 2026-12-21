@@ -57,7 +57,7 @@ Metaobjekt ("notes"): {"id","kind","text","refs":["<id>"],"tags":[],"priority":"
 - priority: "hoch" | "mittel" | "niedrig" | "". Sie sagt, wie wichtig der Punkt für das Gespräch ist, nicht wie sicher du bist. Unsicherheit gehört in den Text.
 - Neue Metaobjekte landen in der Analyse aus "analysis". Um eine frühere fortzusetzen, gib deren Nummer an: "analysis":{"id":"A2"}.
 
-Karte ("cards"): {"id","by":"a"|"b","role":""|"frage"|"antwort"|"wunsch"|"reaktion"|"regel"|"zeitpunkt"|"abschnitt","title","text","ord":Zahl (Reihenfolge),"flags":["wichtig"|"schluessel"|"merken"]}
+Karte ("cards"): {"id","by":"a"|"b","role":""|"frage"|"antwort"|"wunsch"|"reaktion"|"regel"|"zeitpunkt"|"abschnitt","title","text","ord":Zahl (Reihenfolge),"flags":["wichtig"|"schluessel"|"merken"|"klaeren"]}
 - Zeitabschnitt (role "abschnitt"): zusätzlich "endOrd" (ord der letzten enthaltenen Karte) und "color" (#rrggbb).
 - Neue Karten nur für neue, noch nicht eingearbeitete Rohtranskript-Runden. Reihenfolge, Zeiten und Aussagen bestehender Karten bleiben unverändert, außer bei einer eindeutigen Transkriptkorrektur.
 

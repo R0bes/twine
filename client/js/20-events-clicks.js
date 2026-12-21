@@ -294,17 +294,6 @@ document.addEventListener('click', e => {
       }
       break;
     }
-    case 'spk': {
-      if (!(it && me)) break;
-      const v = b.dataset.v;
-      if (ab(it.by) === v) {
-        render();
-        break;
-      }
-      bump(sel, { by: v });
-      render();
-      break;
-    }
     case 'flag': {
       if (!(it && me)) break;
       const k = b.dataset.v,
@@ -578,7 +567,7 @@ function openFocusMenu(r0) {
     focusF = old;
     return n;
   };
-  pop.innerHTML = `<div class="menu"><button data-act="focus" data-v="" aria-pressed="${!focusF.size}"><i class="chk">${focusF.size ? '' : ic('check')}</i>Alles zeigen</button><hr>${['draft', 'fragen', 'regeln', 'merken'].map(row).join('')}<hr>${['a', 'b'].map(row).join('')}</div>`;
+  pop.innerHTML = `<div class="menu"><button data-act="focus" data-v="" aria-pressed="${!focusF.size}"><i class="chk">${focusF.size ? '' : ic('check')}</i>Alles zeigen</button><hr>${['draft', 'fragen', 'regeln', ...Object.keys(FLAGS)].filter(k => !FLAGS[k] || focusF.has(k) || cnt(k)).map(row).join('')}<hr>${['a', 'b'].map(row).join('')}</div>`;
   pop.dataset.kind = 'focus';
   pop.hidden = false;
   placePop($('[data-act=\"focusm\"]'));

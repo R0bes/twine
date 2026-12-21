@@ -32,11 +32,12 @@ vp.addEventListener('pointerdown', e => {
     if (hb && me && e.button === 0) {
       const id = hb.closest('.it').dataset.id,
         act = hb.dataset.act,
-        f = hb.dataset.f;
+        f = hb.dataset.f,
+        m = hb.dataset.m;
       sel = id;
       render();
       const nb = world.querySelector(
-        `.it[data-id="${CSS.escape(id)}"] [data-act="${act}"]${f ? `[data-f="${f}"]` : ''}`
+        `.it[data-id="${CSS.escape(id)}"] [data-act="${act}"]${f ? `[data-f="${f}"]` : ''}${m ? `[data-m="${m}"]` : ''}`
       );
       if (nb) nb.click();
       e.preventDefault();

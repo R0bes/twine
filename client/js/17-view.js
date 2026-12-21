@@ -13,6 +13,7 @@ function sizeBoard() {
   // Keep the side used by references and notes available at the normal zoom.
   FW = clamp(vp.clientWidth - inset - FX - referenceGutter() - 16, 160, 1440);
   $('#flow').style.setProperty('--flow-width', FW + 'px');
+  $('#flow').classList.toggle('narrow', FW < 430);
   view.x += inset - miniInset;
   miniInset = inset;
 }

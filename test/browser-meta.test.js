@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { setup, skip } = require('./browser-harness');
+const { setup, skip, sleep } = require('./browser-harness');
 
 const shot = (page, name) => process.env.TWINE_SHOTS && page.screenshot({ path: `${process.env.TWINE_SHOTS}/${name}.png` });
 
@@ -111,11 +111,34 @@ test('browser: meta objects', { skip }, async t => {
     assert.deepEqual(page.errors, []);
   });
 
+  await t.test('markings have a menu of their own, and time cards have no speaker', async () => {
+    await frame.evaluate(() => { $('#pop').hidden = true; put('time', { ...newCard({ mode: 'flow', ord: 1.5 }, 'zeitpunkt') }); sel = 'c1'; render(); roleOpen = 'art'; render(); center('c1'); });
+    await frame.waitForSelector('.it[data-id="c1"] .picker.art');
+    assert.equal(await frame.$('.picker [data-act="flag"], .picker .pdot'), null, 'the kind menu only holds kinds');
+    await press('.it[data-id="c1"] .markb');
+    for (const flag of ['schluessel', 'klaeren']) await press(`.picker.marks [data-v="${flag}"]`);
+    assert.deepEqual(await frame.$$eval('.picker.marks button', l => l.map(b => b.getAttribute('aria-pressed'))), ['false', 'true', 'false', 'true']);
+    await shot(page, 'marks');
+    await press('.picker.marks [data-v="schluessel"]');
+    assert.deepEqual(await frame.evaluate(() => items.get('c1').flags), ['klaeren']);
+    assert.equal(await frame.$('.it[data-id="time"] .card-speaker, .it[data-id="time"] .markb'), null);
+    assert.ok(await frame.$('.it[data-id="c1"] .card-speaker'));
+    // the closed card opens the same menu with one press
+    await frame.evaluate(() => { sel = null; render(); center('c2'); });
+    const b = await (await frame.$('.it[data-id="c2"] .markb')).boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await sleep(900); // the buttons of a closed card fade in while the pointer rests on it
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    await frame.waitForSelector('.it.sel[data-id="c2"] .picker.marks');
+    await frame.evaluate(() => { cascadeDelete('time'); sel = null; render(); });
+  });
+
   await t.test('on a phone the card leads to its notes', async () => {
     await page.setViewport({ width: 390, height: 780 });
     await frame.evaluate(() => { $('#pop').hidden = true; sel = 'c0'; render(); center('c0'); });
     await frame.waitForSelector('.it[data-id="c0"] .card-notes button');
     await shot(page, 'meta-phone');
+    assert.deepEqual(await frame.$$eval('#flow .it', l => l.filter(el => [...el.querySelectorAll('.ih button')].some(b => b.offsetWidth && b.getBoundingClientRect().right > el.getBoundingClientRect().right + 1)).map(el => el.dataset.id)), []);
     await frame.click('.it[data-id="c0"] .card-notes button');
     await frame.waitForFunction(() => {
       const r = document.querySelector('#cmts .cb.csel')?.getBoundingClientRect();

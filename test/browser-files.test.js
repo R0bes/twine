@@ -151,7 +151,8 @@ test('browser: files', { skip }, async t => {
     // Kind, person and text are changed exactly as on every other card, without a version nobody has agreed to.
     await frame.click('.it.draft .tx');
     await frame.click('.it.sel [data-act="roles"]');
-    await frame.$eval('.picker [data-act="spk"][data-v="a"]', button => button.click());
+    assert.equal(await frame.$('.picker .pdot'), null, 'who speaks is changed at the initial, not here as well');
+    await frame.$eval('.it.sel [data-act="speaker"]', button => button.click());
     await frame.waitForFunction(() => items.get(sel).by === 'a');
     if (!await frame.$('.picker')) await frame.click('.it.sel [data-act="roles"]');
     await frame.$eval('.picker [data-act="art"][data-r="frage"]', button => button.click());
