@@ -100,8 +100,8 @@ test('buddy exchange', async t => {
     ex = await api('GET', base + 'buddy/export');
     assert.strictEqual(ex.format, 'twine-buddy-exchange');
     assert.strictEqual(ex.people.a.n, 'Ada');
-    assert.deepStrictEqual(ex.cards[1], { id: 'k2', by: 'b', text: 'zwei', ord: 2 });
-    assert.deepStrictEqual(ex.cards[2], { id: 'k3', by: 'a', text: '⟨1:drei⟩', ord: 3 });
+    assert.deepStrictEqual(ex.cards[1], { id: 'K2', by: 'b', text: 'zwei', ord: 2 });
+    assert.deepStrictEqual(ex.cards[2], { id: 'K3', by: 'a', text: '⟨1:drei⟩', ord: 3 });
     assert.deepStrictEqual(ex.rounds[0].words[0], ['hallo', 0, 0.5, 0.9]);
   });
 

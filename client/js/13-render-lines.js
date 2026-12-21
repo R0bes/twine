@@ -13,11 +13,16 @@ function anchorRect(id, stack) {
   if (it.type === 'hl') {
     el = world.querySelector(`.hl[data-hl~="${CSS.escape(id)}"]`);
     if (!el) el = world.querySelector(`.it[data-id="${CSS.escape(it.on || '')}"]`);
-  } else if (it.type === 'meta' || it.type === 'cmt') {
+  } else if (it.type === 'meta' || it.type === 'group') {
     el = world.querySelector(`.cb[data-cmt="${CSS.escape(id)}"]`);
-    if (!el && it.type === 'cmt' && !stack.has(id)) {
+    // hidden: what points to it points to what it is about
+    if (!el && it.type === 'meta' && !stack.has(id)) {
       const next = new Set(stack).add(id);
-      return anchorRect(it.on, next);
+      for (const target of refsOf(it)) {
+        const r = anchorRect(target, next);
+        if (r) return r;
+      }
+      return null;
     }
   }
   else el = world.querySelector(`.it[data-id="${CSS.escape(id)}"]`);

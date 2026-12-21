@@ -228,6 +228,15 @@ document.addEventListener('keydown', e => {
     sendComment();
     return;
   }
+  if (t.dataset?.tagin && e.key === 'Enter') {
+    e.preventDefault();
+    const id = t.dataset.tagin, tag = t.value.replace(/\s+/g, ' ').trim(), n = items.get(id);
+    t.value = '';
+    if (n && tag && !tagsOf(n).includes(tag)) patch(id, { tags: [...tagsOf(n), tag].slice(0, 12) });
+    focusEd = 'mtag';
+    render();
+    return;
+  }
   if (t.dataset && t.dataset.key === 'cm' && e.key === 'Escape') {
     cmOpen = false;
     render();

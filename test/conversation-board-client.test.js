@@ -15,9 +15,10 @@ function renderer() {
       body: {},
       createElement: () => ({ getContext: () => ({}) }),
       addEventListener() {},
-      querySelector: selector => selector === '#now-card' ? null : selector
+      querySelector: selector => selector === '#now-card' ? null : selector === '#world'
+        ? { querySelectorAll: () => [], querySelector: () => null } : selector
     },
-    getComputedStyle: () => ({}), addEventListener() {},
+    getComputedStyle: () => ({}), addEventListener() {}, CSS: { escape: s => s },
     snippets
   };
   vm.createContext(frame);
@@ -31,6 +32,7 @@ function renderer() {
   run(source('09-derived.js'));
   run(source('10-drafts.js'));
   run(source('10-render-cards.js'));
+  run(source('12-meta-objects.js'));
   run(`
     me = 'a';
     people = { a: {n: 'Robin', c: '#a7207b'}, b: {n: 'Koa', c: '#254bb2'} };
@@ -54,7 +56,7 @@ function renderer() {
     items.set('c2', record(2, 1, 'a', true));
     items.set('c3', record(3, 2, 'b', true));
     items.set('c4', record(4, 3, 'b', false));
-    items.set('comment', {type: 'cmt', on: 'c1', by: 'b', text: 'Note'});
+    items.set('comment', {type: 'meta', origin: 'human', kind: 'kommentar', no: 1, refs: ['c1'], by: 'b', text: 'Note'});
     renderFlow();
   `);
   return { run, snippets };
@@ -82,9 +84,11 @@ test('speaker controls expose the other speaker, and comments are linked to the 
   assert.match(snippets['#flow'], /--speaker:#254bb2;--next-speaker:#a7207b" data-next-initial="R"/);
   assert.match(snippets['#flow'], /data-act="copyCardLink" data-id="c1"/);
   run("sel = 'c1'; cmOpen = true; renderFlow()");
-  assert.match(snippets['#flow'], /class="pl card-comments"/);
   assert.match(snippets['#flow'], /data-key="cm" data-cm="c1"/);
-  assert.match(snippets['#flow'], />Note</);
+  assert.match(snippets['#flow'], /data-id="c1" title="Kommentieren"[^>]*>.*?<b class="cnt">1</);
+  assert.doesNotMatch(snippets['#flow'], /card-notes/, 'what stands beside the card is not repeated in it');
+  run("document.querySelector = s => s.startsWith('#cmts .cb') || s === '#now-card' ? null : s; renderFlow()");
+  assert.match(snippets['#flow'], /card-notes.*data-id="comment"/s, 'a note that is filtered out can still be reached');
 });
 
 test('fixed source times are read-only and history appears only in the selected card', () => {
@@ -106,36 +110,66 @@ test('fixed source times are read-only and history appears only in the selected 
   assert.match(snippets['#flow'], /data-act="when" data-f="d"/);
 });
 
-test('switching comment layout retains the comment data and leaves the input available', () => {
-  const { snippets, run } = renderer();
-  run("items.set('reply', {type: 'cmt', on: 'comment', by: 'a', text: 'Reply'}); sel = 'c1'; cmOpen = true; renderFlow()");
-  assert.match(snippets['#flow'], />Reply</);
-  run("sideComments = true; renderFlow()");
-  assert.doesNotMatch(snippets['#flow'], /class="pl card-comments"/);
-  assert.match(snippets['#flow'], /data-key="cm" data-cm="c1"/);
-  assert.equal(run("byType('cmt').length"), 2);
-});
-
-test('side renderer keeps green insights visible independently of human comment layout', () => {
+test('notes about cards, about notes and about the whole conversation are drawn beside the board', () => {
   const { run } = renderer();
-  run(source('12-render-comments-beside-cards.js'));
   run(`
-    const mockBox = {children: [], appendChild(el) { this.children.push(el); }, set innerHTML(_) { this.children = []; }};
-    document.querySelector = s => s === '#cmts' ? mockBox : s;
-    document.createElement = () => ({style: {setProperty(k, v) { this[k] = v; }}, dataset: {}, offsetHeight: 40});
-    document.createElementNS = () => ({setAttribute() {}, innerHTML: ''});
-    const anchorRect = id => items.get(id)?.type === 'card' ? {x: 120, y: id === 'c1' ? 100 : 200, w: 200, h: 40} : null;
-    items.set('meta', {type: 'meta', origin: 'buddy', text: 'Insight', cardIds: ['c1', 'c4'], px: 350, py: 300});
+    const mockBox = {children: [], prepend(el) { this.children.unshift(el); }, querySelector() { return this.children[0]; },
+      insertBefore(el, at) {
+        this.children = this.children.filter(x => x !== el);
+        this.children.splice(at ? this.children.indexOf(at) : this.children.length, 0, el);
+        el.remove = () => { this.children = this.children.filter(x => x !== el); };
+      }, get lastChild() { return this.children.at(-1); }};
+    document.querySelector = s => s === '#cmts' ? mockBox : null;
+    document.createElement = () => ({style: {setProperty(k, v) { this[k] = v; }}, dataset: {}, offsetHeight: 40, classList: {contains: () => false}});
+    document.createElementNS = () => ({setAttribute() {}, innerHTML: '', dataset: {}});
+    const anchorRect = id => items.get(id)?.type === 'card' ? {x: 120, y: id === 'c1' ? 100 : 200, w: 800, h: 40} : null;
+    cur = 'board';
+    items.set('meta', {type: 'meta', origin: 'buddy', kind: 'hypothese', text: 'Insight about K9', refs: ['c1', 'c4'], px: 350, py: 300, ts: 1, no: 2, group: 'g'});
+    items.set('reply', {type: 'meta', origin: 'human', kind: 'kommentar', by: 'a', text: 'Reply', refs: ['comment'], ts: 2, no: 3});
+    items.set('all', {type: 'meta', origin: 'buddy', kind: 'erkenntnis', text: 'Overall', refs: [], ts: 1, no: 4, group: 'g'});
+    items.set('g', {type: 'group', origin: 'buddy', title: 'Analysis', ts: 1, no: 1});
+    const box = id => mockBox.children.find(el => el.dataset?.cmt === id);
     renderComments();
   `);
-  assert.equal(run("mockBox.children.length"), 2, 'only SVG and independent meta note are visible inline');
-  assert.match(run("mockBox.children[1].className"), /meta-note/);
-  assert.match(run("mockBox.children[1].innerHTML"), /Buddy/);
-  assert.equal(run("mockBox.children[1].style.left"), '350px');
+  const at = id => run(`[parseFloat(box('${id}').style.left), parseFloat(box('${id}').style.top)]`).join();
+  assert.equal(run('mockBox.children.length'), 6, 'lines, title and four notes');
+  assert.match(run("box('meta').className"), /meta-note/);
+  assert.match(run("box('meta').innerHTML"), /Hypothese/);
+  assert.equal(at('meta'), '350,300', 'placed by hand');
   assert.equal(run("cmtAnch.get('meta').length"), 2);
-  assert.equal(run("(mockBox.children[0].innerHTML.match(/data-teth=\"meta\"/g) || []).length"), 2);
-  run("sideComments = true; renderComments()");
-  assert.equal(run("mockBox.children.length"), 3, 'human comments gain a side note; meta note remains');
+  const right = run('FX + FW + 24');
+  assert.equal(at('comment'), `${right},100`, 'level with its card');
+  assert.equal(at('reply'), `${right + 24},146`, 'below what it answers');
+  const [gx, gy] = at('g').split(',').map(Number), [ax, ay] = at('all').split(',').map(Number);
+  assert.deepEqual([ax, ay], [gx, gy + 46], 'without a card it stands under the title of its analysis');
+  // filters hide, nothing is deleted; the selected note is always there
+  run("setMetaView({kind: ['hypothese']}); renderComments()");
+  assert.equal(run("!!box('meta') && !box('comment') && !box('all')"), true);
+  run("sel = 'comment'; renderComments()");
+  assert.equal(run("!!box('comment') && !!box('reply')"), true);
+  run("sel = null; setMetaView({kind: [], hide: ['g']}); renderComments()");
+  assert.equal(run("!box('g') && !box('meta') && !!box('comment')"), true);
+  run("setMetaView({hide: [], fold: ['g']}); renderComments()");
+  assert.equal(run("!!box('g') && !box('meta')"), true);
+  assert.equal(run("byType('meta').length"), 4);
+  assert.equal(run("findByNo('m2') + findByNo('A1') + findByNo('K99')"), 'metagnull');
+});
+
+test('automatic placement: near, without overlap, on both sides, and later notes never move earlier ones', () => {
+  const { run } = renderer();
+  const place = (n, extra = '') => JSON.parse(run(`JSON.stringify([...layoutNotes(
+    Array.from({length: ${n}}, (_, i) => ({id: 'n' + i, h: 60 + (i * 37) % 90, ideal: 100 + (i * 53) % 400}))${extra}, {left: 0, right: 1000})])`));
+  const many = place(24), h = i => 60 + (i * 37) % 90;
+  for (const [i, [, a]] of many.entries()) for (const [j, [, b]] of many.entries())
+    if (i < j && Math.abs(a.x - b.x) < 254) assert.ok(a.y + h(i) <= b.y || b.y + h(j) <= a.y, `${i} and ${j} overlap`);
+  assert.ok(new Set(many.map(([, p]) => p.x)).size >= 3, 'several columns');
+  assert.ok(many.some(([, p]) => p.x < 0) && many.some(([, p]) => p.x >= 1000), 'both sides');
+  assert.ok(many.every(([, p], i) => Math.abs(p.y - (100 + (i * 53) % 400)) < 700), 'close to the card');
+  assert.deepEqual(many.slice(0, 10), place(10), 'more notes leave the first ones where they are');
+  assert.deepEqual(place(24), many, 'the same every time');
+  const fixed = place(6, ".concat({id: 'hand', h: 300, ideal: 0, fixed: {x: 990, y: 100}})");
+  assert.deepEqual(fixed.find(([id]) => id === 'hand')[1], { x: 990, y: 100 });
+  assert.ok(fixed.filter(([id, p]) => id !== 'hand' && p.x === 1000).every(([, p]) => p.y >= 410 || p.y < 40), 'space around it is respected');
 });
 
 test('direct-link URLs emit c and accept the legacy card parameter', () => {

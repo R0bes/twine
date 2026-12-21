@@ -15,7 +15,7 @@ document.addEventListener(
       if (S && !S.isCollapsed && !e.target.closest('.ce,.tx,input,textarea,#selbar,[contenteditable]'))
         S.removeAllRanges();
     }
-    if (!e.target.closest('#pop,[data-act="focusm"],[data-act="refm"],#buddy-dock,[data-act="participants"]')) $('#pop').hidden = true;
+    if (!e.target.closest('#pop,[data-act="focusm"],[data-act="refm"],[data-act="metam"],#buddy-dock,[data-act="participants"]')) $('#pop').hidden = true;
   },
   true
 );
@@ -100,17 +100,14 @@ document.addEventListener('click', e => {
       copyText(url.href, 'Direktlink kopiert');
       break;
     }
-    case 'commentLayout':
-      sideComments = !sideComments;
-      lsS('tw-comments-side', sideComments ? '1' : '0');
-      if (!sideComments) {
-        const seen = new Set();
-        while (items.get(sel)?.type === 'cmt' && !seen.has(sel)) {
-          seen.add(sel);
-          sel = items.get(sel).on;
-        }
-      }
-      render();
+    case 'metam':
+      if (!$('#pop').hidden && $('#pop').dataset.kind === 'meta') $('#pop').hidden = true;
+      else openMetaMenu();
+      break;
+    case 'copyNo': case 'metaView': case 'metaReset': case 'metaArrange': case 'metaGroup': case 'metaPane':
+    case 'metaKind': case 'metaPrio': case 'metaTag': case 'metaUnref': case 'metaLink':
+      metaAction(b.dataset.act, b);
+      if (b.closest('.metamenu')) openMetaMenu();
       break;
     case 'cmopen':
       if (b.dataset.id && sel !== b.dataset.id) {
@@ -496,8 +493,7 @@ document.addEventListener('click', e => {
       render();
       break;
     case 'cback':
-      patch(b.dataset.id, { px: null, py: null });
-      render();
+      arrangeNotes([b.dataset.id]);
       break;
     case 'cdel': {
       const c = items.get(b.dataset.id);
@@ -587,14 +583,3 @@ function openFocusMenu(r0) {
   pop.hidden = false;
   placePop($('[data-act=\"focusm\"]'));
 }
-function sendComment() {
-  const t = document.querySelector('[data-key="cm"]');
-  if (!t || !me) return;
-  const v = t.value.trim();
-  if (!v) return;
-  t.value = '';
-  cmOpen = false;
-  put(uid(), { type: 'cmt', bid: cur, on: t.dataset.cm, by: author(), text: v, ts: Date.now() });
-  render();
-}
-

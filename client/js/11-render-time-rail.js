@@ -44,7 +44,7 @@ function setCand(id) {
   const it = items.get(id);
   if (!it) return;
   const els =
-    it.type === 'cmt'
+    it.type === 'meta' || it.type === 'group'
       ? [world.querySelector(`.cb[data-cmt="${CSS.escape(id)}"]`)]
       : it.type === 'hl'
         ? [...world.querySelectorAll(`.hl[data-hl~="${CSS.escape(id)}"]`)]

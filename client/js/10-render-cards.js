@@ -190,15 +190,10 @@ function speakerButton(id, it) {
     : `<span class="mini card-speaker composer-speaker" ${speakerAppearance(speaker)} title="${esc(name)}">${esc(speakerInitial(speaker))}</span>`;
 }
 
-function cardComments(id, comments) {
-  const seen = new Set();
-  const thread = (list, depth = 0) => list.filter(c => !seen.has(c.id)).map(c => {
-    seen.add(c.id);
-    return `<li class="inline-comment" data-comment-id="${esc(c.id)}" style="--pc:${pc(ab(c.by))};--depth:${Math.min(depth, 4)}"><b>${esc(pname(ab(c.by)))}</b><span class="x">${esc(c.text)}</span>${me ? `<button class="mini" data-act="cdel" data-id="${esc(c.id)}" title="Kommentar löschen" aria-label="Kommentar löschen">${ic('trash')}</button>` : ''}</li>` +
-      thread(byType('cmt').filter(reply => reply.on === c.id).sort((a, b) => num(a.ts) - num(b.ts)), depth + 1);
-  }).join('');
-  const list = sideComments ? '' : thread(comments);
-  return (list ? `<ul class="pl card-comments">${list}</ul>` : '') +
+// The notes themselves stand beside the cards. The card lists those that cannot be seen there right now.
+function cardNotes(id, notes) {
+  const away = notes.filter(n => vp.clientWidth < 800 || !document.querySelector(`#cmts .cb[data-cmt="${CSS.escape(n.id)}"]`));
+  return (away.length ? `<ul class="pl card-notes">${away.map(n => `<li style="--pc:${isBuddy(n) ? 'var(--buddy-green)' : pc(ab(n.by))}"><button class="rl" data-act="go" data-id="${esc(n.id)}" title="Hingehen">${ic(isBuddy(n) ? 'bot' : META_KINDS[metaKind(n)][1])}<span class="x">${esc(excerpt(n.id))}</span></button></li>`).join('')}</ul>` : '') +
     (me && cmOpen ? `<div class="card-comment-input"><textarea data-key="cm" data-cm="${esc(id)}" rows="2" placeholder="Kommentar …" aria-label="Kommentar"></textarea>${btn('csend', 'check', 'Kommentar hinzufügen')}</div>` : '');
 }
 
@@ -370,9 +365,10 @@ function cardHTML(it) {
     badges += `<span class="hbx${hv}">${hb}${mid}${bot}</span>`;
   }
   if (me && typeof it.source?.recordingId === 'string') badges += sourceAudioButton(id);
-  const comments = byType('cmt').filter(c => c.on === id).sort((a, b) => num(a.ts) - num(b.ts));
-  if (!it.draft && (me || comments.length)) badges += `<button class="mini card-comment-button" data-act="cmopen" data-id="${esc(id)}" title="Kommentare" aria-label="Kommentare${comments.length ? ': ' + comments.length : ''}">${ic('msg')}${comments.length ? `<b class="cnt">${comments.length}</b>` : ''}</button>`;
-  if (!it.draft) badges += `<button class="mini card-link-button" data-act="copyCardLink" data-id="${esc(id)}" title="Direktlink kopieren" aria-label="Direktlink kopieren">${ic('link')}</button>`;
+  const notes = notesOn(id);
+  if (!it.draft && (me || notes.length)) badges += `<button class="mini card-comment-button" data-act="cmopen" data-id="${esc(id)}" title="Kommentieren" aria-label="Kommentieren${notes.length ? ', ' + notes.length + ' vorhanden' : ''}">${ic('msg')}${notes.length ? `<b class="cnt">${notes.length}</b>` : ''}</button>`;
+  if (own && noLabel(it)) badges += `<button class="mini no" data-act="copyNo" data-id="${esc(id)}" title="Nummer kopieren">${noLabel(it)}</button>`;
+  if (!it.draft) badges += `<button class="mini card-link-button" data-act="copyCardLink" data-id="${esc(id)}" title="${noLabel(it) ? noLabel(it) + ' · ' : ''}Direktlink kopieren" aria-label="Direktlink kopieren">${ic('link')}</button>`;
   badges += speaker;
   const ttl =
     own && me
@@ -431,7 +427,7 @@ function cardHTML(it) {
       after += `</div>`;
     }
     after += listRefs(id);
-    if (!it.draft) after += cardComments(id, comments);
+    if (!it.draft) after += cardNotes(id, notes);
     const hs = hlsOf(id).filter(h => !resolveHl(h, it.text || ''));
     if (hs.length)
       after += `<ul class="pl">${hs.map(h => `<li class="brk">${ic('broken')}<span class="x">„${esc(h.quote)}“ nicht mehr auffindbar</span><button data-act="go" data-id="${esc(h.id)}" title="Markierung wählen" aria-label="Markierung wählen">${ic('go')}</button></li>`).join('')}</ul>`;

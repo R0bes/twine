@@ -144,6 +144,7 @@ function cascadeDelete(id) {
       if (gone.has(k)) continue;
       if (
         (v.on && gone.has(v.on)) ||
+        (v.type === 'meta' && (gone.has(v.group) || (!isBuddy(v) && refsOf(v).length && refsOf(v).every(x => gone.has(x))))) ||
         (v.type === 'ref' && ((v.src && gone.has(v.src.id)) || (v.dst && gone.has(v.dst.id))))
       ) {
         gone.add(k);
@@ -161,6 +162,8 @@ function cascadeDelete(id) {
     fresh.delete(k);
     del(k);
   });
+  // a note that is also about something else stays and only loses what is gone
+  for (const [k, v] of [...items]) if (v.type === 'meta' && refsOf(v).some(x => gone.has(x))) patch(k, { refs: refsOf(v).filter(x => !gone.has(x)) });
   for (const t of undo) {
     const tg = items.get(t);
     if (tg && AUTOK.includes(tg.role) && !byType('ref').some(x => x.kind === 'ans' && x.dst && x.dst.id === t))

@@ -48,9 +48,10 @@ function excerpt(id) {
   const it = items.get(id);
   if (!it) return '(gelöscht)';
   if (it.type === 'hl') return '„' + (it.quote || '').slice(0, 40) + '“';
-  if (it.type === 'cmt') {
+  if (it.type === 'group') return it.title || 'Analyse';
+  if (it.type === 'meta') {
     const t = (it.text || '').replace(/\s+/g, ' ');
-    return '💬 ' + (t.length > 40 ? t.slice(0, 40) + '…' : t);
+    return (t.length > 40 ? t.slice(0, 40) + '…' : t);
   }
   if (it.type === 'ref')
     return (
@@ -66,7 +67,7 @@ let focusF = new Set(),
   locks = new Map();
 const cmtRefs = () =>
   byType('ref').some(
-    r => ['cmt', 'meta'].includes(items.get(r.src?.id)?.type) || ['cmt', 'meta'].includes(items.get(r.dst?.id)?.type)
+    r => items.get(r.src?.id)?.type === 'meta' || items.get(r.dst?.id)?.type === 'meta'
   );
 const FILTERS = () => ({
   draft: 'Transkriptvorschläge',

@@ -6,11 +6,11 @@ const BAR = 52;
 const RAIL_X = 84;
 let miniInset = 0;
 const homeX = () => miniInset + 8;
-const referenceGutter = () => vp.clientWidth >= 800 && (sideComments || byType('meta').length)
+const referenceGutter = () => vp.clientWidth >= 800 && metaShown()
   ? 294 : clamp(vp.clientWidth * 0.1, 28, 148);
 function sizeBoard() {
   const inset = showMini ? parseFloat(getComputedStyle($('#sbar')).width) || 0 : 0;
-  // Keep the side used by references and comments available at the normal zoom.
+  // Keep the side used by references and notes available at the normal zoom.
   FW = clamp(vp.clientWidth - inset - FX - referenceGutter() - 16, 160, 1440);
   $('#flow').style.setProperty('--flow-width', FW + 'px');
   view.x += inset - miniInset;

@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { Store } = require('./store');
+const { upgradeItem } = require('./meta-objects');
 const { Hub } = require('./hub');
 const buddy = require('./buddy');
 
@@ -188,7 +189,7 @@ class Boards {
 
   // an exported board becomes a new board of whoever imports it
   import(token, ip, data) {
-    const types = new Set(['card', 'ref', 'hl', 'cmt', 'meta', 'post', 'q', 'agr', 'mark', 'sec']);
+    const types = new Set(['card', 'ref', 'hl', 'cmt', 'meta', 'group', 'post', 'q', 'agr', 'mark', 'sec']);
     if (!Array.isArray(data.items) || data.items.length > 5000) return fail(400, 'bad_file');
     const items = data.items.filter(x => x && typeof x.id === 'string' && types.has(x.type)),
       map = new Map(items.map(x => [x.id, rnd()])),
@@ -207,12 +208,16 @@ class Boards {
         date: /^\d{4}-\d{2}-\d{2}$/.test(from.date || '') ? from.date : '',
         ts: Date.now()
       });
-      for (const { id, ...o } of items) {
-        o.bid = out.id;
+      for (const { id, ...raw } of items) {
+        const o = { ...upgradeItem(raw), bid: out.id };
         // A board export does not include the recording sidecar.
         delete o.transcription;
         if (o.on) o.on = remap(o.on);
-        if (o.type === 'meta') o.cardIds = Array.isArray(o.cardIds) ? o.cardIds.filter(id => map.has(id)).map(remap) : [];
+        if (o.type === 'meta') {
+          o.refs = o.refs.filter(id => map.has(id)).map(remap);
+          if (map.has(o.group)) o.group = remap(o.group);
+          else delete o.group;
+        }
         for (const k of ['src', 'dst']) if (o[k] && typeof o[k] === 'object') o[k] = { id: remap(o[k].id) };
         store.write('set', 'items/' + map.get(id), o);
       }
@@ -271,6 +276,10 @@ class Boards {
         fs.renameSync(f, path.join(this.data, 'trash', id + ext));
       } else fs.rmSync(f);
     }
+    // the copy from before the conversion shares the fate of its board
+    const old = path.resolve(path.dirname(this.file(kind, id)), '../../pre-meta', id + '.json.v2');
+    if (kind === 'temp') fs.rmSync(old, { force: true });
+    else if (fs.existsSync(old)) fs.renameSync(old, path.join(this.data, 'trash', id + '.json.v2'));
     this.access.delete(id);
   }
 

@@ -23,8 +23,6 @@ let view = { x: 70, y: 30, s: 1 },
   linkKind = '',
   showRefs = true;
 
-let sideComments = lsG('tw-comments-side') === '1';
-
 const RDEF = { fc: true, tc: true, fh: true, th: true, sel: false, al: 1, ali: 0.4 };
 const refsHidden = () => refShow.sel || !(refShow.fc || refShow.tc || refShow.fh || refShow.th);
 let refShow = (() => {

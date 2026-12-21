@@ -41,6 +41,7 @@ function pickBoard() {
             });
             applySnapshot(m);
             if (sourcePlayback && !items.has(sourcePlayback.cardId)) stopSourceAudio();
+            if (targetCard && !items.has(targetCard)) targetCard = findByNo(targetCard) || targetCard;
             if (targetCard && items.has(targetCard)) {
               const id = targetCard;
               targetCard = null;

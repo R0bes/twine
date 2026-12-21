@@ -27,6 +27,12 @@ test('reusable prompt does not allocate an exchange and every board copy has a c
   assert.notEqual(first.exchangeId, second.exchangeId);
   assert.equal(first.cards.length, 1);
   assert.equal(first.cards[0].text, 'Hi');
+  // one source, and it names what the importer accepts
+  const { KINDS, PRIOS } = require('../server/meta-objects');
+  for (const word of [...KINDS, ...PRIOS.filter(Boolean), 'exchangeId', 'boardId', 'analysis', 'integratedRounds', 'buddyState', 'request'])
+    assert.ok(prompt.includes(`"${word}"`), word);
+  assert.match(prompt, /"version":3/);
+  assert.doesNotMatch(prompt, /<!--/);
 });
 
 test('specific Buddy imports can be undone and redone without overwriting later edits', t => {
@@ -83,22 +89,25 @@ test('insight-only import materializes deduplicated metadata and empty state pre
   const applied = submit(ex, state);
   assert.equal(applied.summary.add, 1);
   const [metaPath, meta] = [...docs].find(([, v]) => v.type === 'meta');
-  assert.deepEqual(meta.cardIds, ['first', 'second']);
+  assert.deepEqual(meta.refs, ['first', 'second']);
+  assert.equal(meta.kind, 'beobachtung');
+  assert.equal(docs.get('items/' + meta.group).type, 'group');
   assert.equal(meta.origin, 'buddy');
   assert.equal(meta.by, undefined);
   assert.equal(meta.ord, undefined);
   assert.equal(submit(ex, state).summary.add, 0, 'same insight is idempotent');
   const fresh = buddy.exportBoard(file, store, 'board');
   assert.equal(fresh.cards.length, 2, 'a meta note is not a spoken contribution');
-  assert.deepEqual(fresh.buddy.state.insights[0].cardIds, ['k1', 'k2']);
+  assert.deepEqual(fresh.notes[0].refs, ['K1', 'K2']);
+  assert.equal(fresh.notes[0].analysis, fresh.analyses[0].id);
   assert.equal(submit(fresh, {}).historyId, undefined, 'empty state is a no-op');
   assert.equal(buddy.exportBoard(file, store, 'board').buddy.state.context, 'Keep me');
-  assert.equal(buddy.exportBoard(file, store, 'board').buddy.state.insights.length, 1);
+  assert.equal(buddy.exportBoard(file, store, 'board').notes.length, 1);
   assert.equal(submit(fresh, { insights: [{ text: 'Bad reference', cardIds: ['k999'] }] }).skipped[0].reason, 'no_target');
-  assert.equal(buddy.historyStep(file, store, applied.historyId, 'undo').restored, 1);
+  assert.equal(buddy.historyStep(file, store, applied.historyId, 'undo').restored, 2, 'the note and its group');
   assert.equal(docs.has(metaPath), false);
-  assert.equal(buddy.exportBoard(file, store, 'board').buddy.state.insights, undefined);
-  assert.equal(buddy.historyStep(file, store, applied.historyId, 'redo').restored, 1);
+  assert.equal(buddy.exportBoard(file, store, 'board').notes.length, 0);
+  assert.equal(buddy.historyStep(file, store, applied.historyId, 'redo').restored, 2);
   assert.equal(docs.has(metaPath), true);
   docs.get('items/first').text = 'Changed by human';
   assert.equal(submit(fresh, { insights: [{ text: 'Stale analysis', cardIds: ['k1'] }] }).skipped[0].reason, 'no_target');
@@ -118,7 +127,7 @@ test('legacy accepted insight state survives an empty reply and migrates to meta
   assert.equal(res.insights, 1);
   const note = [...docs.values()].find(c => c.type === 'meta');
   assert.equal(note.text, 'Previous observation');
-  assert.deepEqual(note.cardIds, [], 'old aliases are not guessed against a newer exchange');
+  assert.deepEqual(note.refs, [], 'old aliases are not guessed against a newer exchange');
   assert.equal(buddy.exportBoard(file, store, 'board').buddy.state.memo, 'Preserved');
 });
 

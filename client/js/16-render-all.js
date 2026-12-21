@@ -438,6 +438,7 @@ function renderNow() {
     histOpen = null;
     whenOpen = {};
     cmOpen = false;
+    metaPane = '';
     room && room.presence({ sel: sel || null }).catch(() => {});
   }
   times = resolveTimes();

@@ -111,11 +111,6 @@
 .sw.on {
   border-color: var(--ink);
 }
-.cmt {
-  display: flex;
-  gap: 4px;
-  margin-top: 6px;
-}
 .df {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -153,17 +148,6 @@
   padding: 0 10px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-}
-.cmt textarea {
-  flex: 1;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px;
-  background: var(--bg);
-  resize: none;
-  field-sizing: content;
-  min-height: 40px;
-  width: 100%;
 }
 .brk {
   color: var(--acc);

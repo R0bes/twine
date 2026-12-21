@@ -1,0 +1,62 @@
+/* Comments and analyses beside the conversation. Green marks what comes from Buddy, the speaker colour what a person
+   wrote; everything else (kind, priority, tags) stays quiet. */
+#cmts .cb { position: absolute; width: 230px; padding: 5px 9px 6px; border-radius: 4px 10px 10px 10px; background: color-mix(in srgb, var(--pc) 9%, var(--card)); box-shadow: var(--sh); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; cursor: grab; touch-action: none; }
+#cmts .cb.meta-note { border: 1px solid color-mix(in srgb, var(--buddy-green) 65%, var(--line)); border-left: 3px solid var(--buddy-green); background: color-mix(in srgb, var(--buddy-green) 8%, var(--card)); }
+#cmts .cb.dragging { cursor: grabbing; box-shadow: 0 8px 22px #0002; z-index: 3; }
+#cmts .cb.csel { z-index: 2; cursor: default; }
+#cmts .cb.csel, #cmts .cb.cand { outline: 2px solid var(--pc); }
+#cmts .cb.mrel { box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc) 45%, transparent); }
+#cmts .cb.fdim, .tether.fdim { opacity: .28; }
+.mh { display: flex; align-items: center; gap: 5px; min-height: 22px; color: var(--pc); }
+.mh > .i, .mi .i { width: 14px; height: 14px; flex: none; }
+.mh b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk { color: var(--mute); font-size: 12px; white-space: nowrap; }
+.mi { display: inline-flex; opacity: .75; }
+.mh .sp, .cacts .sp { flex: 1; }
+.no { flex: none; white-space: nowrap; min-width: 0; min-height: 20px; width: auto; padding: 0 4px; border-radius: 5px; color: var(--mute); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.it .no.mini { width: auto; font-size: 12px; }
+.no:hover, .nolink:hover { color: var(--acc); }
+.nolink { display: inline; min-width: 0; min-height: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.prio { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 11px; color: var(--ink); }
+.prio i { width: 3px; border-radius: 1px; background: currentColor; opacity: .22; }
+.prio i:nth-child(1) { height: 5px; } .prio i:nth-child(2) { height: 8px; } .prio i:nth-child(3) { height: 11px; }
+.prio.p1 i:nth-child(-n + 1), .prio.p2 i:nth-child(-n + 2), .prio.p3 i { opacity: .85; }
+.cb .ctx { white-space: pre-wrap; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.cb.meta-note .ctx { -webkit-line-clamp: 12; }
+.cb.csel .ctx { display: block; }
+.cb .ctx[contenteditable] { outline: 0; border-radius: 6px; padding: 2px 4px; margin: 2px -4px 0; background: color-mix(in srgb, var(--ink) 5%, transparent); cursor: text; }
+.tags { display: flex; flex-wrap: wrap; gap: 3px 4px; margin-top: 5px; }
+.tag { display: inline-flex; align-items: center; min-width: 0; min-height: 18px; padding: 0 7px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--mute); font-size: 11.5px; line-height: 18px; }
+.tag button { min-width: 16px; min-height: 16px; margin-right: -4px; } .tag button .i { width: 9px; height: 9px; }
+.tags.add { max-height: 96px; overflow-y: auto; } .tags.add .tag { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.tags.add .tag:hover { color: var(--ink); }
+.mrefs { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12px; }
+.mrefs li { display: flex; align-items: center; }
+.mrefs button { min-width: 20px; min-height: 22px; color: var(--mute); } .mrefs button:hover { color: var(--ink); }
+.mrefs li > button:first-child { display: block; flex: 1; min-width: 0; padding: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mrefs button .i { width: 10px; height: 10px; }
+.mp { display: flex; gap: 2px; margin-top: 5px; }
+.mp button, .cacts button { min-width: 26px; min-height: 26px; width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; }
+.mp button[aria-pressed='true'], .cacts button[aria-expanded='true'] { background: color-mix(in srgb, var(--pc) 20%, transparent); color: var(--pc); }
+.mp .i, .cacts .i { width: 14px; height: 14px; }
+.cacts { display: flex; gap: 1px; margin: 5px -5px -2px; }
+.cb textarea, .tagin { width: 100%; margin-top: 5px; border: 1px solid var(--line); border-radius: 8px; padding: 6px; background: var(--card); resize: none; field-sizing: content; min-height: 32px; font-size: 13px; }
+.tagin { min-height: 28px; padding: 3px 8px; }
+#cmts .mgroup { width: auto; max-width: 230px; padding: 2px 4px 2px 8px; }
+.mcount { color: var(--mute); font-size: 12px; }
+.mgroup .mh button:not(.no) { min-width: 22px; min-height: 22px; } .mgroup .mh button .i { width: 13px; height: 13px; }
+.it.mref { outline: 2px solid color-mix(in srgb, var(--buddy-green) 60%, var(--line)); outline-offset: 1px; }
+.tether { fill: none; stroke-width: 1.5; stroke-dasharray: 4 4; stroke-opacity: .6; }
+.tether.far { stroke-opacity: .16; } .tether.on { stroke-opacity: 1; stroke-width: 2; }
+.card-notes .rl .i { color: var(--pc); }
+.metamenu { width: min(330px, calc(100vw - 16px)); max-height: calc(100dvh - 90px); overflow-y: auto; }
+.fchips { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px; }
+.menu .fchip { display: inline-flex; align-items: center; gap: 5px; width: auto; min-height: 26px; padding: 0 8px; border-radius: 13px; box-shadow: inset 0 0 0 1px var(--line); font-size: 12.5px; }
+.menu .fchip .i { width: 13px; height: 13px; } .fchip .fc { margin: 0; font-size: 11px; color: var(--mute); }
+.menu .fchip[aria-pressed='true'] { background: color-mix(in srgb, var(--ink) 11%, transparent); box-shadow: inset 0 0 0 1px var(--ink); }
+.mgroups { list-style: none; margin: 0; padding: 0 6px; }
+.mgroups li { display: flex; align-items: center; } .mgroups li.off .x { opacity: .5; }
+.menu .mgroups button { width: 28px; min-width: 28px; min-height: 30px; padding: 0; display: grid; place-items: center; color: var(--mute); }
+.menu .mgroups .x { flex: 1; min-width: 0; display: block; text-align: left; padding: 0 4px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mgroups b { color: var(--buddy-green); font-weight: 600; } .mgroups .i { width: 14px; height: 14px; }
+@media (pointer: coarse) { .mp button, .cacts button { min-width: 34px; min-height: 34px; } .menu .fchip { min-height: 34px; } .cacts { flex-wrap: wrap; } }

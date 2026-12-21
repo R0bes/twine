@@ -132,6 +132,8 @@ new MutationObserver(() => {
   if (f) f.classList.toggle('open', !P.hidden && P.dataset.kind === 'focus');
   const rm = $('[data-act="refm"]');
   if (rm) rm.classList.toggle('open', !P.hidden && P.dataset.kind === 'refs');
+  const mm = $('[data-act="metam"]');
+  if (mm) mm.classList.toggle('open', !P.hidden && P.dataset.kind === 'meta');
 }).observe($('#pop'), { attributes: true, attributeFilter: ['hidden'] });
 document.addEventListener('pointerover', e => {
   const bt = e.target.closest && e.target.closest('.ins button[data-act="ins"]');
@@ -168,6 +170,8 @@ document.addEventListener('pointermove', e => {
 });
 function createRef(src, dst, kind = '') {
   if (!needMe() || src === dst) return null;
+  if ([src, dst].some(id => items.get(id)?.type === 'group')) return null;
+  if ([src, dst].some(id => items.get(id)?.type === 'meta')) return addNoteRef(src, dst);
   if (kind !== 'ans') focusEd = 'rl';
   const merge = hlMerge === src && !txBuf;
   hlMerge = null;

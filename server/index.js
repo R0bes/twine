@@ -128,7 +128,10 @@ async function api(req, res, url, body) {
     out = boards.buddy(id, token, (file, store, b) => b.exportBoard(file, store, id));
   else if (what === 'boards' && sub === 'buddy' && iid === 'import' && m === 'POST')
     out = boards.buddy(id, token, (file, store, b) =>
-      b.importChanges(file, store, id, body.changes, body.apply === true)
+      b.importChanges(file, store, id, body.changes, body.apply === true, {
+        ...(Array.isArray(body.only) ? { only: body.only.map(String) } : {}),
+        ...('finish' in body ? { finish: body.finish === true } : {})
+      })
     );
   else if (what === 'boards' && sub === 'buddy' && iid === 'history' && m === 'POST')
     out = boards.buddy(id, token, (file, store, b) => b.historyStep(file, store, body.id, body.action));

@@ -234,24 +234,6 @@ button.yy:hover {
 .cg:hover {
   border-left-color: var(--ink);
 }
-.cb {
-  background: color-mix(in srgb, var(--pc) 9%, var(--card));
-  border-radius: 4px 10px 10px 10px;
-  padding: 4px 9px;
-  font-size: 13px;
-  line-height: 1.4;
-  box-shadow: var(--sh);
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 5;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.cb b {
-  color: var(--pc);
-  font-weight: 600;
-  margin-right: 4px;
-}
 #agp {
   left: 116px;
   top: 62px;

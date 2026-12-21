@@ -143,7 +143,7 @@ function mergeDrafts(intoId, id) {
   const shift = a.text.length + 1;
   begin();
   moveAttachments(id, intoId, { shift });
-  for (const cmt of byType('cmt')) if (cmt.on === id) patch(cmt.id, { on: intoId });
+  for (const n of notesOn(id)) patch(n.id, { refs: [...new Set(refsOf(n).map(x => (x === id ? intoId : x)))] });
   for (const r of byType('ref')) for (const end of ['src', 'dst']) if (r[end]?.id === id) patch(r.id, { [end]: { id: intoId } });
   patch(intoId, { text: a.text + ' ' + b.text, title: a.title || b.title || '', role: b.role || a.role || '',
     flags: [...new Set([...flagsOf(a), ...flagsOf(b)])], source: { wordEnd: b.source.wordEnd, manual: true } });

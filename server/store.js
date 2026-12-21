@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { EventEmitter } = require('events');
+const { upgradeItem, upgradeDocs, numbered } = require('./meta-objects');
 
 const MAX_DOC_BYTES = 256 * 1024;
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -20,7 +21,7 @@ function merge(a, b) {
    [key, by, start, end, colour, ts, quote?, ai?]; in memory and on the wire they stay ordinary documents.
    The quote is only written down if the card text no longer has it at that place. */
 const PACKABLE = ['type', 'bid', 'on', 'by', 's', 'e', 'c', 'ts', 'quote', 'ai'];
-function pack(docs) {
+function pack(docs, seq) {
   const plain = {},
     marks = {};
   for (const [p, d] of docs) {
@@ -40,7 +41,7 @@ function pack(docs) {
     if ('ai' in d) row.push(d.ai);
     (marks[d.on] ||= []).push(row);
   }
-  return { version: 2, docs: plain, marks };
+  return { version: 3, docs: plain, marks, seq };
 }
 function unpack({ docs = {}, marks = {} }) {
   const out = new Map(Object.entries(docs));
@@ -63,12 +64,14 @@ class Store extends EventEmitter {
     this.file = file;
     this.docs = new Map();
     this.timer = null;
+    this.seq = {}; // the highest number given out so far, per item type
     try {
       const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-      for (const [p, d] of unpack(raw)) {
-        this.docs.set(p, d);
-        this.bytes += size(p, d);
-      }
+      this.docs = unpack(raw);
+      Object.assign(this.seq, raw.seq);
+      const changed = upgradeDocs(this.docs, this.seq);
+      if (raw.version !== 3 && changed) keepOriginal(file);
+      for (const [p, d] of this.docs) this.bytes += size(p, d);
     } catch (e) {
       if (e.code !== 'ENOENT') throw e;
     }
@@ -76,6 +79,13 @@ class Store extends EventEmitter {
 
   get(p) {
     return this.docs.get(p) || null;
+  }
+
+  // what is stored for a document that somebody wants to write
+  prepare(p, doc, before) {
+    if (!doc || !p.startsWith('items/')) return doc;
+    return numbered(upgradeItem(doc), before, this.seq,
+      (type, no) => [...this.docs].some(([q, d]) => q !== p && d.type === type && d.no === no));
   }
 
   write(op, p, data) {
@@ -92,6 +102,7 @@ class Store extends EventEmitter {
       after = merge(before, data);
     } else if (op === 'delete') after = null;
     else throw code('bad_op');
+    after = this.prepare(p, after, before);
     const grow = (after ? size(p, after) : 0) - (before ? size(p, before) : 0);
     if (grow > 0 && this.bytes + grow > this.maxBytes) throw code('quota');
     this.bytes += grow;
@@ -111,9 +122,10 @@ class Store extends EventEmitter {
       bytes += (d ? size(p, d) : 0) - (before ? size(p, before) : 0);
     }
     if (bytes > this.bytes && bytes > this.maxBytes) throw code('quota');
-    this.bytes = bytes;
     const seen = new Map();
-    for (const [p, d] of changes) {
+    for (const [p, raw] of changes) {
+      const before = this.get(p), d = this.prepare(p, raw, before);
+      this.bytes += (d ? size(p, d) : 0) - (before ? size(p, before) : 0);
       if (d) this.docs.set(p, d);
       else this.docs.delete(p);
       const col = p.slice(0, p.lastIndexOf('/'));
@@ -149,11 +161,21 @@ class Store extends EventEmitter {
     clearTimeout(this.timer);
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = this.file + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(pack(this.docs)));
+    fs.writeFileSync(tmp, JSON.stringify(pack(this.docs, this.seq)));
     fs.renameSync(tmp, this.file);
   }
 }
 
+// The file of a board as it was before its first conversion is kept once, in <data>/pre-meta/.
+function keepOriginal(file) {
+  const boards = path.dirname(path.dirname(file));
+  if (path.basename(boards) !== 'boards') return;
+  const to = path.join(path.dirname(boards), 'pre-meta', path.basename(file) + '.v2');
+  if (fs.existsSync(to)) return;
+  fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
+  fs.copyFileSync(file, to, fs.constants.COPYFILE_EXCL);
+  fs.chmodSync(to, 0o600);
+}
 const size = (p, d) => p.length + Buffer.byteLength(JSON.stringify(d));
 function validPath(p) {
   return typeof p === 'string' && /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)+$/.test(p) && p.split('/').length % 2 === 0;

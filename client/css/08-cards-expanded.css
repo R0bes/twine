@@ -247,27 +247,6 @@
 .it .wrow {
   margin: 6px 0 2px;
 }
-.cb {
-  position: relative;
-}
-.cx {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  min-width: 20px;
-  min-height: 20px;
-  width: 20px;
-  height: 20px;
-  opacity: 0;
-  background: var(--card);
-}
-.cb:hover .cx {
-  opacity: 1;
-}
-.cx .i {
-  width: 12px;
-  height: 12px;
-}
 .rhit {
   pointer-events: stroke;
   cursor: pointer;

@@ -213,7 +213,12 @@ vp.addEventListener('pointerdown', e => {
       id: cbx.dataset.cmt,
       el: cbx,
       dx: p0.x - parseFloat(cbx.style.left),
-      dy: p0.y - parseFloat(cbx.style.top)
+      dy: p0.y - parseFloat(cbx.style.top),
+      // the title of an analysis takes all its notes along
+      with: items.get(cbx.dataset.cmt)?.type === 'group'
+        ? groupMembers(cbx.dataset.cmt).map(id => $('#cmts').querySelector(`.cb[data-cmt="${CSS.escape(id)}"]`)).filter(Boolean)
+          .map(el => ({ el, id: el.dataset.cmt, ox: parseFloat(el.style.left) - parseFloat(cbx.style.left), oy: parseFloat(el.style.top) - parseFloat(cbx.style.top) }))
+        : []
     };
     try {
       vp.setPointerCapture(e.pointerId);
@@ -375,14 +380,16 @@ vp.addEventListener('pointermove', e => {
     if (moved) {
       const nx = p.x - cmtDrag.dx,
         ny = p.y - cmtDrag.dy;
-      cmtDrag.el.style.left = nx + 'px';
-      cmtDrag.el.style.top = ny + 'px';
       cmtDrag.el.classList.add('dragging');
-      const anchors = cmtAnch.get(cmtDrag.id) || [];
-      $('#cmts').querySelectorAll(`[data-teth="${CSS.escape(cmtDrag.id)}"]`).forEach(tp => {
-        const ar = anchors[Number(tp.dataset.anchor)];
-        if (ar) tp.setAttribute('d', tetherD(ar, nx, ny));
-      });
+      for (const { el, id, ox, oy } of [{ el: cmtDrag.el, id: cmtDrag.id, ox: 0, oy: 0 }, ...cmtDrag.with]) {
+        el.style.left = nx + ox + 'px';
+        el.style.top = ny + oy + 'px';
+        const anchors = cmtAnch.get(id) || [];
+        $('#cmts').querySelectorAll(`[data-teth="${CSS.escape(id)}"]`).forEach(tp => {
+          const ar = anchors[Number(tp.dataset.anchor)];
+          if (ar) tp.setAttribute('d', tetherD(ar, nx + ox, ny + oy));
+        });
+      }
       if (cmtRefs()) renderLines();
     }
     return;
@@ -526,9 +533,12 @@ function endPointer(e) {
     cmtDrag = null;
     if (moved) {
       const p = toWorld(e.clientX, e.clientY);
-      patch(cd.id, { px: Math.round(p.x - cd.dx), py: Math.round(p.y - cd.dy) });
+      begin();
+      for (const { id, ox, oy } of [{ id: cd.id, ox: 0, oy: 0 }, ...cd.with])
+        patch(id, { px: Math.round(p.x - cd.dx + ox), py: Math.round(p.y - cd.dy + oy) });
+      commit();
       render();
-    } else {
+    } else if (items.get(cd.id)?.type !== 'group') {
       const c = items.get(cd.id);
       if (c && !lockedBy(cd.id) && sel !== cd.id) {
         sel = cd.id;
@@ -697,6 +707,7 @@ world.addEventListener('click', e => {
       i = ids.indexOf(sel);
     id = ids[(i + 1) % ids.length];
   } else id = targetId(e.target, !!linkFrom);
+  if (items.get(id)?.type === 'group') return;
   if (linkFrom || tool === 'ref') {
     if (!id) {
       if (!railHover) cancelLink();
