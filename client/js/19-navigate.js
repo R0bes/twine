@@ -42,6 +42,8 @@ function stage() {
     if (r.width > innerWidth * 0.7) box.y1 = Math.min(box.y1, r.top);
     else box.x1 = Math.min(box.x1, r.left);
   }
+  const bar = $('#scene-bar');
+  if (bar && !bar.hidden) box.y1 = Math.min(box.y1, bar.getBoundingClientRect().top);
   return box;
 }
 
@@ -68,6 +70,8 @@ function goTo(ids, { mark = true, hold = false, back = true, missing = [], selec
     // an analysis is where its notes are
     if (it.type === 'group') groupMembers(id).forEach(x => wanted.add(x));
   }
+  // whoever wants to see something else leaves the scene
+  if (sceneNow() && [...wanted].some(id => sceneHides(id) || sceneHides(cardOf(id)))) endScene({ stay: true });
   navShown = new Set([...wanted].filter(id => ['meta', 'group'].includes(items.get(id).type)));
   for (const id of wanted) {
     const ends = it => (it?.type === 'ref' ? [cardOf(it.src?.id), cardOf(it.dst?.id)] : [cardOf(id)]);

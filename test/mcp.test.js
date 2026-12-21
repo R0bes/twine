@@ -62,7 +62,7 @@ test('off until somebody turns it on; read, propose, direct; revoked at once', a
   const old = await connect(read, 'legacy'), now = await connect(full, 'auto');
   assert.equal(now.c.getNegotiatedProtocolVersion?.() ?? '2026-07-28', '2026-07-28');
   assert.ok(!(await old.c.listTools()).tools.some(x => x.name === 'submit_changes'), 'a reader sees no tools for writing');
-  assert.equal((await now.c.listTools()).tools.length, 12);
+  assert.equal((await now.c.listTools()).tools.length, 15);
   assert.deepEqual((await old.call('get_board_info')).boards.map(b => [b.id, b.mode, b.counts.cards, b.counts.hidden]), [[id, 'read', 3, 1]]);
   const seen = await old.call('get_board_exchange');
   assert.deepEqual([seen.cards.map(c => c.id), seen.omitted[0].cards, seen.instructions], [['K1', 'K3'], 'K2', undefined]);
@@ -77,7 +77,7 @@ test('off until somebody turns it on; read, propose, direct; revoked at once', a
   assert.equal((await now.call('preview_changes', { changes })).entries.length, 2);
   heard.length = 0;
   const sent = await now.call('submit_changes', { changes });
-  assert.deepEqual([sent.pending.length, sent.applied, sent.state, sent.shown], [2, [], 'open', { shownTo: 1, following: 0, clients: [{ follows: false, state: 'unknown' }] }]);
+  assert.deepEqual([sent.pending.length, sent.applied, sent.state, sent.shown.shownTo, sent.shown.following, sent.shown.clients[0].state], [2, [], 'open', 1, 0, 'unknown']);
   await sleep(50);
   assert.ok(heard.some(m => m.t === 'buddy' && m.proposals) && heard.some(m => m.t === 'buddy' && m.actions?.[0].ids[0] === 'c1'), 'open browsers hear of it');
   assert.equal((await now.call('submit_changes', { changes })).repeated, true);
@@ -113,7 +113,10 @@ test('off until somebody turns it on; read, propose, direct; revoked at once', a
   ws.on('message', m => { m = JSON.parse(m); if (m.act) ws.send(JSON.stringify({ t: 'shown', act: m.act, state: 'shown' })); });
   await sleep(50);
   const before = JSON.stringify(await items());
-  assert.deepEqual(await now.call('execute_actions', { actions: [{ do: 'focus', refs: ['K1-K3', 'M9'] }] }), { accepted: 1, rejected: [{ do: 'focus', reason: 'no_target', refs: ['M9'] }], shownTo: 1, following: 1, clients: [{ follows: true, state: 'shown' }], isError: false });
+  const pointed = await now.call('execute_actions', { actions: [{ do: 'focus', refs: ['K1-K3', 'M9'] }] });
+  assert.match(pointed.clients[0].id, /^[a-f0-9]+$/);
+  delete pointed.clients[0].id;
+  assert.deepEqual(pointed, { accepted: 1, rejected: [{ do: 'focus', reason: 'no_target', refs: ['M9'] }], shownTo: 1, following: 1, clients: [{ follows: true, state: 'shown' }], isError: false });
   assert.equal(JSON.stringify(await items()), before);
   assert.equal((await now.call('execute_actions', { actions: [{ do: 'run', refs: ['K1'] }] })).error, 'invalid_arguments');
   assert.deepEqual((await now.call('get_objects', { refs: ['K2'], exchangeId: ex2.exchangeId })).cards[0].text, 'geheime Störung', 'asked for by its number');
@@ -207,4 +210,47 @@ test('a link needs no speaker, and what is refused says which field is wrong', a
   const drawn = Object.fromEntries(preview.draw.map(d => [d.id.replace(/^x-\w+-/, ''), d]));
   assert.deepEqual([drawn.n1.item.by, drawn.n2.item.by, drawn.c1.set, drawn.c1.keys], ['b', 'a', { role: 'frage', title: 'Treffen' }, ['c1']]);
   assert.deepEqual((await api('GET', `boards/${id}/export`)).items.map(x => [x.id, x.role]), [['c1', ''], ['c2', '']]);
+});
+
+test('a scene is checked as a whole; context and search read only what is needed', async t => {
+  const { srv, id, api, heard, write, card, items, link, ws } = await setup(t);
+  await write('set', 'items/c1', card('a', 'Du 🌱 kommst immer zu spät, immer.', 1));
+  await write('set', 'items/c2', card('b', 'Ich war im Garten.', 2));
+  await write('set', 'items/c3', card('a', 'Der Garten ist schön', 3, { role: 'frage', flags: ['wichtig'] }));
+  await write('set', 'items/c4', card('b', 'Garten, ausgeblendet', 4, { hidden: 'technical' }));
+  await write('set', 'items/d1', card('b', 'noch nicht angenommen', 5, { draft: true }));
+  await write('set', 'items/r1', { type: 'ref', bid: id, by: 'a', src: { id: 'c1' }, dst: { id: 'c2' }, kind: '', label: '' });
+  await link({ action: 'set', on: true, mode: 'read' });
+  const { token } = await link({ action: 'token', name: 'x' });
+  const call = async (name, args = {}) => { const r = (await (await raw(srv, token, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })).json()).result; return { ...r.structuredContent, isError: !!r.isError }; };
+  const refused = async station => { const r = await call('present_scene', { stations: [station] }); assert.equal(r.error, 'invalid_scene'); return r.problems.map(p => [p.field, p.reason]); };
+  const before = JSON.stringify(await items());
+  heard.length = 0;
+  assert.deepEqual(await refused({ refs: ['K1'], marks: [{ ref: 'K1', quote: 'immer' }] }), [['marks', 'quote_ambiguous']]);
+  assert.deepEqual(await refused({ refs: ['K1'], marks: [{ ref: 'K1', quote: 'nie' }, { ref: 'R1', quote: 'x' }] }), [['marks', 'quote_not_found'], ['marks', 'not_a_card']]);
+  assert.deepEqual(await refused({ refs: ['K99'], notes: [{ text: 'x', refs: ['n7'] }] }), [['refs', 'no_target'], ['notes', 'no_target']]);
+  assert.deepEqual(await refused({ notes: [{ id: 'K1', text: 'x', refs: ['K1'] }] }), [['K1', 'bad_id']]);
+  assert.equal((await call('present_scene', { stations: [] })).error, 'invalid_arguments');
+  assert.equal(heard.filter(m => m.scene).length, 0, 'nothing half finished reaches a browser');
+
+  ws.send(JSON.stringify({ t: 'presence', data: { followBuddy: true, sel: 'c3', picked: [] } }));
+  ws.on('message', m => { m = JSON.parse(m); if (m.act) ws.send(JSON.stringify({ t: 'shown', act: m.act, state: 'shown' })); });
+  const shown = await call('present_scene', { title: 'Anders gesagt', stations: [{ refs: ['R1'], marks: [{ id: 'm1', ref: 'K1', quote: 'immer', nth: 2, color: 3 }],
+    notes: [{ id: 'n1', kind: 'vorschlag', text: 'Zuletzt kamst du später.', refs: ['m1'] }], links: [{ src: 'n1', dst: 'K3', weight: 3, line: 'dashed' }] }] });
+  assert.deepEqual([shown.stations[0].shown.sort(), shown.clients.map(c => c.state)], [['K1', 'K2', 'K3', 'R1'], ['shown']], 'the ends of a relation come along');
+  const [{ scene }] = heard.filter(m => m.scene), [m] = scene.stations[0].marks;
+  assert.deepEqual([(await items()).c1.text.slice(m.s, m.e), m.s, scene.stations[0].notes[0].refs, scene.stations[0].links[0].src], ['immer', 28, [m.id], scene.stations[0].notes[0].id]);
+  assert.equal(JSON.stringify(await items()), before, 'showing changes nothing');
+
+  const context = await call('get_board_context');
+  assert.deepEqual([context.windows.map(w => [w.follows, w.selected]), context.openDrafts, context.recording], [[[true, ['K3']]], 1, false]);
+  ws.send(JSON.stringify({ t: 'presence', data: { followBuddy: false, sel: 'c3' } }));
+  await sleep(50);
+  assert.equal((await call('get_board_context')).windows[0].selected, undefined, 'a window that does not follow keeps its selection to itself');
+  const find = async args => { const r = await call('search_cards', args); return [r.total, r.cards.map(c => c.id)]; };
+  assert.deepEqual([await find({ text: 'GARTEN' }), await find({ text: 'garten', by: 'b' }), await find({ text: 'garten schön' }), await find({ role: 'frage', flag: 'wichtig' })], [[2, ['K2', 'K3']], [1, ['K2']], [1, ['K3']], [1, ['K3']]]);
+  assert.deepEqual([await find({ text: 'garten', includeHidden: true, limit: 1 }), await find({ text: 'angenommen' }), await find({ within: ['K2-K3'], by: 'a' })], [[3, ['K2']], [0, []], [1, ['K3']]]);
+  assert.deepEqual((await call('get_pending_changes', { drafts: true })).drafts, [{ by: 'b', text: 'noch nicht angenommen' }]);
+  assert.equal((await call('execute_actions', { actions: [{ do: 'play', refs: ['K1'] }] })).rejected[0].reason, 'no_audio');
+  assert.equal((await call('execute_actions', { actions: [{ do: 'reset' }], client: 'nobody' })).error, 'unknown_client');
 });

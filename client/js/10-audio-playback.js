@@ -45,7 +45,8 @@ function stopSourceAudio() {
   render();
 }
 
-function toggleSourceAudio(cardId) {
+/* `asked`: not pressed here but wanted by Buddy. `started` says whether the browser let it: 'shown', 'blocked', 'failed'. */
+function toggleSourceAudio(cardId, asked = false) {
   const same = sourcePlayback?.cardId === cardId;
   stopSourceAudio();
   if (same || !cur || !me || !items.get(cardId)?.source) return;
@@ -62,7 +63,11 @@ function toggleSourceAudio(cardId) {
   audio.addEventListener('error', () => finish(true));
   audio.src = '/api/boards/' + encodeURIComponent(cur) + '/audio/' + encodeURIComponent(cardId);
   // Start directly in the user's click handler (including mobile browsers).
-  audio.play().catch(() => finish(true));
+  playback.started = audio.play().then(() => 'shown', e => {
+    const blocked = asked && e.name === 'NotAllowedError';
+    finish(!blocked);
+    return blocked ? 'blocked' : 'failed';
+  });
   render();
 }
 

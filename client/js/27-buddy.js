@@ -220,13 +220,12 @@ function settingsNews() {
 /* What the server says about Buddy: new or decided proposals, other settings, something to look at. */
 let newsT = 0;
 function buddyNews(m, shown) {
-  if (m.actions) {
-    let state = 'offered';
+  if (m.actions || m.scene) {
+    const what = m.scene || m.actions, tell = state => m.act && shown?.(m.act, state === 'shown' && document.hidden ? 'background' : state);
     try {
-      if (followBuddy()) state = runBuddyActions(m.actions) ? 'shown' : 'partial';
-      else offerActions(m.actions);
-    } catch (e) { state = 'failed'; }
-    if (m.act) shown?.(m.act, state);
+      if (followBuddy()) Promise.resolve(showOffered(what)).then(tell, () => tell('failed'));
+      else { offerActions(what); tell('offered'); }
+    } catch (e) { tell('failed'); }
   }
   if (m.settings) void settingsNews();
   if (m.link) spaceLink = null;

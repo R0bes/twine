@@ -467,12 +467,13 @@ const renderLines = tmp => withProposals(() => drawLines(tmp));
 function drawLines(tmp) {
   geo = new Map();
   const rel = related(sel);
-  let h = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>`;
+  let h = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>`;
   pillRect = new Map();
   endSlots = slotMap();
   const vis = [];
   // what leads to a hidden card would only point to a closed line
   const folded = new Set([...runOf.keys()].filter(id => !world.querySelector(`#flow .it[data-id="${CSS.escape(id)}"]`)));
+  for (const it of flowItems()) if (!it.draft && sceneHides(it.id)) folded.add(it.id);
   // the full-strength part of each line, on the layer under the cards
   let under = '';
   for (const r of byType('ref')) {
@@ -481,7 +482,7 @@ function drawLines(tmp) {
     {
       const k = x => ((items.get(x) || {}).type === 'hl' ? 'h' : 'c'),
         ok = refShow['f' + k(r.src && r.src.id)] && refShow['t' + k(r.dst && r.dst.id)];
-      if (!isSel && (!ok || (refShow.sel && !touch))) continue;
+      if (!isSel && !sceneShows(r.id) && (!ok || (refShow.sel && !touch))) continue;
     }
     if (!isSel && folded.size && [r.src?.id, r.dst?.id].some(x => folded.has(cardOf(x)))) continue;
     vis.push({ r, isSel, touch });
@@ -507,9 +508,11 @@ function drawLines(tmp) {
     const ans = r.kind === 'ans';
     const col = refColor(r);
     const op = sel && !touch ? 0.25 : filtDim(r) ? 0.2 : 1,
-      sw = isSel ? 3.2 : touch ? 2.7 : 2.2;
+      // how much a relation counts is one thing, whether it is selected another
+      sw = ({ 1: 1.3, 3: 4.2 }[r.weight] || 2.2) + (isSel ? 1 : touch ? 0.5 : 0),
+      dash = r.line === 'dashed' ? ` stroke-dasharray="${sw * 2.5} ${sw * 2.5}"` : '', head = ['plain', 'dashed'].includes(r.line) ? '' : ' marker-end="url(#ah)"';
     const line = o =>
-      `<path class="rvis" d="${g.d}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="${o}" stroke-linecap="round" marker-end="url(#ah)"/>`;
+      `<path class="rvis" d="${g.d}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="${o}" stroke-linecap="round"${dash}${head}/>`;
     const rfDim =
       refFocus &&
       !(() => {
@@ -537,7 +540,7 @@ function drawLines(tmp) {
     h += `<path data-ref="${esc(r.id)}" class="rhit" data-rid="${esc(r.id)}" d="${g.d}" fill="none" stroke="transparent" stroke-width="16" data-tip="${esc(excerpt(r.id))}"></path></g>`;
     const pr = pillRect.get(r.id);
     if (!pr) continue;
-    if (prop && me) pills += ['No:x:Ablehnen', 'Yes:check:Übernehmen'].map((b, i) => {
+    if (prop && prop.keys.length && me) pills += ['No:x:Ablehnen', 'Yes:check:Übernehmen'].map((b, i) => {
       const [act, icon, t] = b.split(':');
       return `<g class="prop-act" role="button" data-act="prop${act}" data-pid="${esc(prop.pid)}" data-keys="${esc(prop.keys.join(' '))}" transform="translate(${pr.x + pr.w + 4 + i * 25} ${pr.y})"><title>${t}${prop.tip ? ': ' + esc(prop.tip) : ''}</title><rect width="${pr.h}" height="${pr.h}" rx="${pr.h / 2}"/><g transform="translate(${pr.h / 2 - 7} ${pr.h / 2 - 7}) scale(.58)"><path d="${P[icon]}"/></g></g>`;
     }).join('');

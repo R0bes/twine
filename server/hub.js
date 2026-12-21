@@ -18,6 +18,8 @@
      { t:'peers', peers:[{id,presence}] }      everyone connected, sent on every presence change */
 const crypto = require('crypto');
 
+const STATES = ['shown', 'background', 'partial', 'offered', 'blocked', 'failed'];
+
 class Hub {
   constructor(store, writable = () => true) {
     this.writable = writable;
@@ -87,14 +89,15 @@ class Hub {
   }
 
   /* Sends `message` to every browser and waits a moment for each to say what it did with it: 'shown', 'partial' (some
-     targets are not there), 'offered' (it does not follow, so there is only a hint) or 'failed'. No answer: 'unknown'. */
-  ask(message, ms) {
-    const act = crypto.randomBytes(6).toString('hex'), clients = [...this.clients], said = new Map();
+     targets are not there), 'offered' (it does not follow, so there is only a hint), 'background' (done, but
+     the page is not in view), 'blocked' (sound needs a press there first) or 'failed'. No answer: 'unknown'. */
+  ask(message, ms, wanted = () => true) {
+    const act = crypto.randomBytes(6).toString('hex'), clients = [...this.clients].filter(wanted), said = new Map();
     return new Promise(resolve => {
-      const done = () => { clearTimeout(timer); this.waiting.delete(act); resolve(clients.map(c => ({ follows: c.presence?.followBuddy === true, state: said.get(c) || 'unknown' }))); };
+      const done = () => { clearTimeout(timer); this.waiting.delete(act); resolve(clients.map(c => ({ id: c.id, follows: c.presence?.followBuddy === true, state: said.get(c) || 'unknown' }))); };
       const timer = setTimeout(done, ms);
       this.waiting.set(act, (c, state) => {
-        if (!clients.includes(c) || said.has(c) || !['shown', 'partial', 'offered', 'failed'].includes(state)) return;
+        if (!clients.includes(c) || said.has(c) || !STATES.includes(state)) return;
         said.set(c, state);
         if (said.size === clients.length) done();
       });

@@ -89,7 +89,7 @@ function tourHTML() {
   return `<div class="tour"><div class="gh">${sbtn('tourEnd', 'l:arrow-left', 'Zurück zur Übersicht')}<b class="x">${esc(noLabel(g))} ${esc(g.title || 'Analyse')}</b></div>
     <article><h3><span class="mi mk-${metaKind(n)}">${ic(i)}</span>${t}${n.prio ? prioIcon(n.prio) : ''}<span class="sp"></span><button class="no" data-act="go" ${id} title="Hingehen">${noLabel(n)}</button></h3>
     <p>${withRefLinks(esc(n.text || ''))}</p>${refChips(refsOf(n))}</article>${statusRow(n.id)}
-    <nav>${sbtn('tourStep', 'l:chevron-left', 'Vorige', `data-v="-1" ${tour.at ? '' : 'disabled'}`)}<span aria-live="polite">${tour.at + 1} / ${notes.length}</span>${sbtn('tourStep', 'l:chevron-right', 'Nächste', `data-v="1" ${tour.at < notes.length - 1 ? '' : 'disabled'}`)}</nav></div>`;
+    <nav>${sbtn('tourOnly', 'filter', 'Nur Zugehöriges zeigen', `aria-pressed="${!!tour.only}"`)}${sbtn('tourStep', 'l:chevron-left', 'Vorige', `data-v="-1" ${tour.at ? '' : 'disabled'}`)}<span aria-live="polite">${tour.at + 1} / ${notes.length}</span>${sbtn('tourStep', 'l:chevron-right', 'Nächste', `data-v="1" ${tour.at < notes.length - 1 ? '' : 'disabled'}`)}</nav></div>`;
 }
 const statusRow = id => `<div class="strow" role="group" aria-label="Stand">${Object.entries(STATUSES).map(([k, [t, i]]) =>
   sbtn('status', i, t, `data-id="${esc(id)}" data-v="${k}" aria-pressed="${statusOf(items.get(id)) === k}"`)).join('')}</div>`;
@@ -104,6 +104,7 @@ function startTour(id, at = 0) {
 function showStep() {
   const n = tour && tourNotes(tour.id)[tour.at];
   if (!n) return;
+  if (tour.only) return void startScene({ title: '', stations: [sceneAround([n.id])] }, { tour: true });
   // the note together with what it is about, where there is room for both
   const near = innerWidth > 700 ? refsOf(n).slice(0, 1).filter(id => items.has(id)) : [];
   goTo([n.id, ...near], { select: true, back: tour.back !== true });
@@ -231,7 +232,7 @@ function moveTopic(id, by) {
 }
 
 /* ---- the direct connection ---- */
-const LINK_MODES = [['read', 'eye', 'Nur lesen', 'Buddy sieht das Board, ändert aber nichts.'], ['propose', 'l:message-square', 'Vorschlagen', 'Änderungen warten auf eure Entscheidung.'], ['direct', 'l:zap', 'Direkt eintragen', 'Buddy trägt selbst ein. Unsicheres bleibt ein Vorschlag, alles lässt sich zurücknehmen.']];
+const LINK_MODES = [['read', 'eye', 'Nur lesen', 'Buddy sieht das Board, ändert aber nichts.'], ['propose', 'l:message-square', 'Vorschlagen', 'Änderungen warten auf eure Entscheidung.'], ['direct', 'l:zap', 'Direkt eintragen', 'Eigene Ergänzungen von Buddy gelten sofort. Was eure Beiträge ändert, bleibt ein Vorschlag, alles lässt sich zurücknehmen.']];
 async function loadLink() {
   if (linkLoading) return;
   linkLoading = true;
@@ -266,7 +267,7 @@ function linkHTML() {
     sbtn('step', s.applied ? 'undo' : 'redo', s.applied ? 'Zurücknehmen' : 'Wiederherstellen', `data-id="${esc(s.id)}" data-v="${s.applied ? 'undo' : 'redo'}"`)}</li>`).join('')}</ul>` : '';
   const toggle = (op, state, icon, t) => `<button class="swi" role="switch" data-space="${op}" aria-checked="${state}">${ic(icon)}<span>${t}</span><i></i></button>`;
   if (!on) return `${toggle('linkOn', false, 'l:plug', 'Direkte Verbindung')}<p class="empty">Damit kann ein KI-Client wie Claude dieses Board ohne Kopieren lesen und Vorschläge schicken. Auf dem Rechner, auf dem Twine liegt, geht es am einfachsten mit <code>make buddy</code> in der Konsole. Ohne sie bleibt alles beim Kopieren und Einfügen.</p>${steps}`;
-  return `${toggle('linkOn', true, 'l:plug', 'Direkte Verbindung')}${toggle('follow', followBuddy(), 'l:footprints', 'Auf diesem Gerät mitgehen, wenn Buddy etwas zeigt')}
+  return `${toggle('linkOn', true, 'l:plug', 'Direkte Verbindung')}${toggle('follow', followBuddy(), 'l:footprints', 'Auf diesem Gerät mitgehen, wenn Buddy etwas zeigt')}${followBuddy() ? '<p class="dim">Buddy sieht dabei auch, welche Karten hier ausgewählt sind.</p>' : ''}
     <div class="modes" role="group" aria-label="Was Buddy darf">${LINK_MODES.map(([k, i, t, x]) => `<button data-space="mode" data-v="${k}" aria-pressed="${mode === k}" title="${x}">${ic(i)}<span>${t}</span></button>`).join('')}</div><p class="dim">${LINK_MODES.find(m => m[0] === mode)[3]}</p>
     <div class="curl"><code>${esc(url)}</code>${sbtn('copyUrl', 'boardcopy', 'Adresse kopieren')}</div>
     <div class="two"><button class="wide" data-space="code" title="Für Clients mit Anmeldung im Browser">${ic('link')}Kopplungscode</button><button class="wide" data-space="token" title="Für Clients, die einen festen Schlüssel erwarten">${ic('l:key-round')}Schlüssel</button></div>${
@@ -276,10 +277,10 @@ function linkHTML() {
 
 /* ---- what Buddy wants to show ---- */
 /* It only concerns this device and leaves nothing behind (see server/buddy-refs.js for what is allowed). */
-// returns whether everything that was asked for is there
+// returns what became of it: 'shown', 'partial' (something is not there), or a promise if sound is involved
 function runBuddyActions(list) {
   const known = (Array.isArray(list) ? list : []).filter(a => isObj(a) && Array.isArray(a.ids));
-  let marked = null;
+  let marked = null, moved = true, playing = null;
   $('#buddy-hint').hidden = true;
   for (const { do: what, ids } of known) {
     if (what === 'clear') {
@@ -299,6 +300,14 @@ function runBuddyActions(list) {
       else if (it) goTo([id]);
       else toast(goneText(['Der Eintrag']), 4500, true);
     } else if (what === 'compare') openCompare(ids);
+    else if (what === 'next') moved = stepScene(1) && moved;
+    else if (what === 'previous') moved = stepScene(-1) && moved;
+    else if (what === 'reset') {
+      clearHits();
+      $('#compare').hidden = true;
+      endScene();
+    } else if (what === 'play') playing = playForBuddy(ids[0]);
+    else if (what === 'stop') stopSourceAudio();
   }
   if (marked) {
     clearTimeout(navT);
@@ -306,13 +315,34 @@ function runBuddyActions(list) {
     navSticky = true;
     drawHits();
   }
-  return known.every(a => a.do === 'clear' || a.ids.every(id => items.has(id)));
+  const there = moved && known.every(a => a.ids.every(id => items.has(id)));
+  return playing ? playing.then(state => (state === 'shown' && !there ? 'partial' : state)) : there ? 'shown' : 'partial';
+}
+// what came over the connection: actions, or a scene with its stations
+const showOffered = x => (Array.isArray(x) ? runBuddyActions(x) : startScene(x) ? 'shown' : 'partial');
+/* Browsers play sound by themselves only after somebody has used the page. If this one refuses, a button is offered. */
+async function playForBuddy(id) {
+  if (!items.get(id)?.source) return 'partial';
+  if (sourcePlayback?.cardId === id) return 'shown';
+  toggleSourceAudio(id, true);
+  const state = await sourcePlayback?.started;
+  if (state === 'blocked') {
+    offered = [{ do: 'play', ids: [id] }];
+    hintHTML('Buddy möchte die Aufnahme abspielen', 'play', 'Abspielen');
+  }
+  return state || 'failed';
 }
 let offered = null, offerT = 0;
+const QUIET_ACTIONS = ['clear', 'reset', 'next', 'previous', 'stop'];
 function offerActions(actions) {
+  // to move on only concerns those who are along
+  if (Array.isArray(actions) && actions.every(a => QUIET_ACTIONS.includes(a.do))) return;
   offered = actions;
+  hintHTML('Buddy möchte etwas zeigen', 'go', 'Ansehen');
+}
+function hintHTML(text, icon, label) {
   const el = $('#buddy-hint');
-  el.innerHTML = `${ic('bot')}<span>Buddy möchte etwas zeigen</span><button data-space="look">${ic('go')}Ansehen</button>${sbtn('lookNot', 'x', 'Schließen')}`;
+  el.innerHTML = `${ic('bot')}<span>${text}</span><button data-space="look">${ic(icon)}${label}</button>${sbtn('lookNot', 'x', 'Schließen')}`;
   el.hidden = false;
   clearTimeout(offerT);
   offerT = setTimeout(() => { el.hidden = true; }, 30000);
@@ -343,7 +373,11 @@ const spaceActions = {
   close: closeSpace,
   tour: b => startTour(b.dataset.id),
   tourStep: b => { tour.at += Number(b.dataset.v); showStep(); },
-  tourEnd: () => { tour = null; clearHits(); },
+  tourEnd: () => { if (tour.only) endScene(); tour = null; clearHits(); },
+  tourOnly: () => {
+    tour.only = !tour.only;
+    if (tour.only) showStep(); else endScene();
+  },
   status: b => { patch(b.dataset.id, { status: b.dataset.v }); },
   more: () => { spaceMore = !spaceMore; },
   size: () => { setMetaView({ size: metaCompact() ? 'full' : 'compact' }); },
@@ -405,7 +439,7 @@ const spaceActions = {
     if (v === 'undo') undoStack = undoStack.filter(e => !mine(e)); else redoStack = redoStack.filter(e => !mine(e));
     await loadProposals();
   },
-  look: () => { runBuddyActions(offered); },
+  look: () => { showOffered(offered); },
   lookNot: () => { $('#buddy-hint').hidden = true; }
 };
 document.addEventListener('click', e => {

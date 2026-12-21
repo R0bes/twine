@@ -4,7 +4,8 @@
    carry no text, no address and no code, and none of them is stored. */
 const { flowOf, sectionsOf, label } = require('./meta-objects');
 
-const ACTIONS = ['focus', 'highlight', 'open', 'compare', 'clear'];
+const ACTIONS = ['focus', 'highlight', 'open', 'compare', 'clear', 'next', 'previous', 'reset', 'play', 'stop'];
+const PLAIN = ['clear', 'next', 'previous', 'reset', 'stop']; // about what is shown already, without a target
 const MAX_ACTIONS = 10;
 const MAX_REFS = 200;
 
@@ -62,9 +63,10 @@ function readActions(raw, resolve, items) {
     const no = (reason, more) => rejected.push({ do: what.slice(0, 20), reason, ...more });
     if (i >= MAX_ACTIONS) { no('too_many'); break; }
     if (!ACTIONS.includes(what)) { no('unknown_action'); continue; }
-    if (what === 'clear') { actions.push({ do: what, ids: [] }); continue; }
+    if (PLAIN.includes(what)) { actions.push({ do: what, ids: [] }); continue; }
     const { ids, missing } = resolveRefs(a.refs ?? [], resolve, items);
     if (missing.length) no('no_target', { refs: missing });
+    if (what === 'play' && (ids.length !== 1 || !items.get(ids[0]).source)) { no('no_audio'); continue; }
     if (what === 'compare' ? ids.length >= 2 : ids.length) actions.push({ do: what, ids: ids.slice(0, what === 'compare' ? 6 : MAX_REFS) });
     else if (!missing.length) no('no_target');
   }

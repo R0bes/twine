@@ -134,3 +134,13 @@ g.prop-act { pointer-events: all; cursor: pointer; } g.prop-act > rect { fill: v
 g.prop-act path { fill: none; stroke: var(--buddy-green); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
 g.prop-act:hover > rect { fill: color-mix(in srgb, var(--buddy-green) 30%, var(--card)); }
 @media (pointer: coarse) { .prop-row .prop-act, .it.bprop .prop-act { min-width: 38px; min-height: 38px; } }
+
+/* something shown for the moment */
+#scene-bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(560px, calc(100vw - 16px)); padding: 0; z-index: 43; overflow: hidden; background: var(--card); border: 1.5px solid var(--buddy-green); font-size: 13.5px; }
+#scene-bar[hidden] { display: none; }
+#scene-bar header { display: flex; align-items: center; gap: 4px; padding: 4px 5px 4px 12px; background: var(--buddy-bg); }
+#scene-bar header > .i { flex: none; color: var(--buddy-green); } #scene-bar b { margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #scene-bar .sp { flex: 1; }
+#scene-bar header button { display: grid; place-items: center; flex: none; min-width: 34px; min-height: 34px; } #scene-bar button:disabled { opacity: .3; }
+#scene-bar .num { flex: none; color: var(--mute); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+#scene-bar p { margin: 0; padding: 8px 12px 10px; max-height: 24dvh; overflow-y: auto; line-height: 1.45; }
+#scene-bar:not([hidden]) ~ #pickbar { bottom: 130px; }

@@ -331,9 +331,9 @@ class Boards {
   }
 
   // the same for something to look at: resolves to what became of it in each browser
-  async show(id, actions) {
+  async show(id, what, client = '') {
     const s = this.live.get(id);
-    return s ? s.hub.ask({ t: 'buddy', actions }, 1500) : [];
+    return s ? s.hub.ask({ t: 'buddy', ...what }, 1500, c => !client || c.id === client) : [];
   }
 
   // an exported board becomes a new board of whoever imports it

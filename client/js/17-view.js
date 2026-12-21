@@ -26,7 +26,9 @@ function clampView() {
     a = miniInset + m - b.x0 * view.s,
     z = vp.clientWidth - m - b.x1 * view.s,
     home = homeX();
-  view.x = clamp(view.x, Math.min(a, z, home), Math.max(a, z, home));
+  // beside an open panel the content may move further, or a part of it could never be seen
+  const beside = stage().x1 - m - b.x1 * view.s;
+  view.x = clamp(view.x, Math.min(a, z, home, beside), Math.max(a, z, home));
 }
 /* Panning only moves the canvas: everything on it is placed in canvas coordinates. Only a new scale needs a new
    layout (labels and lines keep their size on screen), and that waits until the zooming pauses. */

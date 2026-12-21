@@ -86,7 +86,7 @@ test('browser: a connected Buddy', { skip }, async t => {
     const done = await call('apply_changes', args);
     assert.equal(done.isError, false, JSON.stringify(done));
     await until(other, () => byType('meta').some(m => m.text === 'Direkt notiert'));
-    assert.deepEqual([done.pending.map(p => [p.id, p.needsPerson]), done.numbers.n1, done.shown.clients.map(c => c.state).sort()],
+    assert.deepEqual([done.pending.map(p => [p.id, p.needsPerson]), done.numbers.n1, done.shown.clients.map(c => c.state.replace('background', 'shown'))],
       [[['K2', true]], await other.evaluate(() => noLabel(byType('meta').find(m => m.text === 'Direkt notiert'))), ['shown', 'shown']], 'a new note is there at once and shown (both windows share one profile), words of people wait');
     assert.equal(await frame.evaluate(() => items.get(sel)?.text), 'Direkt notiert');
     assert.equal(await other.evaluate(() => items.get('c2').text), 'Erfundener Beitrag 2');

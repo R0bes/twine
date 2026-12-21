@@ -86,7 +86,9 @@ const FIELDS = {
     kind: v => v === '' || v === 'ans',
     label: text(300),
     bi: v => v === true || v === false,
-    c: finite
+    c: finite,
+    weight: v => [1, 2, 3].includes(v),
+    line: v => ['', 'plain', 'arrow', 'dashed'].includes(v)
   },
   meta: {
     kind: v => KINDS.includes(v),
@@ -94,6 +96,7 @@ const FIELDS = {
     refs: v => Array.isArray(v) && v.length <= 30 && v.every(id => typeof id === 'string' && ID.test(id)),
     tags: v => Array.isArray(v) && v.length <= 12 && v.every(t => typeof t === 'string' && t.trim() && t.length <= 40),
     prio: v => PRIOS.includes(v),
+    weights: v => isObj(v) && Object.keys(v).length <= 30 && Object.entries(v).every(([id, w]) => ID.test(id) && [1, 2, 3].includes(w)),
     status: v => STATUSES.includes(v),
     group: v => typeof v === 'string' && ID.test(v)
   },
@@ -389,6 +392,8 @@ function compact(items, shown = items, context = new Set()) {
         kind: r.kind,
         label: r.label,
         c: r.c || undefined,
+        weight: r.weight,
+        line: r.line
       })
     ),
     marks: named.map(h => {
@@ -402,6 +407,7 @@ function compact(items, shown = items, context = new Set()) {
         kind: n.kind,
         text: n.text,
         refs: (n.refs || []).filter(i => items.has(i)).map(ref),
+        weights: n.weights && Object.keys(n.weights).length ? Object.fromEntries(Object.entries(n.weights).filter(([i]) => (n.refs || []).includes(i) && items.has(i)).map(([i, w]) => [ref(i), w])) : undefined,
         tags: n.tags,
         priority: n.prio,
         status: n.status === 'open' ? undefined : n.status,
@@ -627,6 +633,7 @@ function expand(exchange, current, changes) {
     if (type === 'topic' && 'order' in x) x.ord = x.order;
     if (hasRefs(type)) {
       if (Array.isArray(x.refs)) x.refs = [...new Set(x.refs.flatMap(targetsOf))];
+      if (isObj(x.weights)) x.weights = Object.fromEntries(Object.entries(x.weights).map(([a, w]) => [real(a), w]));
       if ('priority' in x) x.prio = x.priority;
       if (typeof x.analysis === 'string') x.group = real(x.analysis);
     }

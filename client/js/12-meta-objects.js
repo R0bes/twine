@@ -111,7 +111,8 @@ function visibleThreads() {
   }
   const out = [];
   for (const { root, list } of threads.values()) {
-    const all = [root, ...list], chosen = all.some(n => n.id === sel || navShown.has(n.id));
+    const all = [root, ...list], shown = all.some(n => sceneShows(n.id)), chosen = shown || all.some(n => n.id === sel || navShown.has(n.id));
+    if (all.every(n => sceneHides(n.id))) continue;
     const matches = all.some(n => metaMatches(n, v)), group = groupOf(root);
     const away = v.off || (!v.status.includes('archived') && all.every(n => statusOf(n) === 'archived')) || (group && (v.hide.includes(group) || v.fold.includes(group))) || (!matches && !v.dim);
     if (away && !chosen) continue;
@@ -122,7 +123,7 @@ function visibleThreads() {
       add(n.id, seen);
     });
     add(root.id, new Set([root.id]));
-    out.push({ root, replies: ordered, dim: !matches && !chosen });
+    out.push({ root, replies: ordered, dim: (!matches && !chosen) || (!shown && sceneDims(root.id) === true) });
   }
   return out;
 }
@@ -250,7 +251,7 @@ function drawComments() {
   const v = metaView(), threads = visibleThreads();
   const members = new Map();
   for (const n of byType('meta')) if (groupOf(n)) members.set(groupOf(n), (members.get(groupOf(n)) || 0) + 1);
-  const groups = byType('group').filter(g => members.has(g.id) && ((!v.off && !v.hide.includes(g.id)) || navShown.has(g.id))).sort(byAge);
+  const groups = byType('group').filter(g => members.has(g.id) && ((!v.off && !v.hide.includes(g.id)) || navShown.has(g.id)) && !sceneHides(g.id)).sort(byAge);
   box.classList.toggle('compact', metaCompact());
   if (!threads.length && !groups.length) return finish();
 
@@ -330,7 +331,7 @@ function drawComments() {
     b.h = p.dy + p.h;
   }
   blocks.sort((a, b) => a.order - b.order || a.ideal - b.ideal);
-  const at = layoutNotes(blocks, { left: 0, right: FX + FW + 24, top: FY, memory: noteColumns });
+  const at = layoutNotes(blocks, { left: 0, right: FX + FW + 24 + sceneRoom(), top: FY, memory: noteColumns });
   const pos = new Map();
   for (const b of blocks) for (const p of b.list) {
     const { x, y } = at.get(b.id);
@@ -349,10 +350,12 @@ function drawComments() {
     if (sel === p.id) for (const id of refsOf(n))
       world.querySelector(`.it[data-id="${CSS.escape(items.get(id)?.on || id)}"]`)?.classList.add('mref');
     if (p.dx || (v.lines === 'sel' && !strong)) continue;
+    // how much each reference counts here; without a word about it all count the same
+    const weights = refsOf(n).filter(id => anchorRect(id, new Set())).map(id => Math.min(3, Math.max(0, num(n.weights?.[id]))) || 2);
     const near = anchors.reduce((best, r, i) => (Math.abs(r.y - y) < Math.abs(anchors[best].y - y) ? i : best), 0);
     anchors.forEach((r, i) => {
       const look = strong ? ' on' : i === near ? '' : ' far';
-      lines += `<path class="tether${look}${p.el.classList.contains('fdim') ? ' fdim' : ''}" data-teth="${esc(p.id)}" data-anchor="${i}" d="${tetherD(r, x, y)}" style="stroke:${isBuddy(n) ? 'var(--buddy-green)' : pc(ab(n.by))}"/>`;
+      lines += `<path class="tether w${weights[i] || 2}${look}${sceneShows(p.id) ? ' shown' : ''}${p.el.classList.contains('fdim') ? ' fdim' : ''}" data-teth="${esc(p.id)}" data-anchor="${i}" d="${tetherD(r, x, y)}" style="stroke:${isBuddy(n) ? 'var(--buddy-green)' : pc(ab(n.by))}"/>`;
     });
   }
   sv.innerHTML = lines;

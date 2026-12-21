@@ -46,8 +46,8 @@
 .mcount { color: var(--mute); font-size: 12px; }
 .mgroup .mh button:not(.no) { min-width: 22px; min-height: 22px; } .mgroup .mh button .i { width: 13px; height: 13px; }
 .it.mref { outline: 2px solid color-mix(in srgb, var(--buddy-green) 60%, var(--line)); outline-offset: 1px; }
-.tether { fill: none; stroke-width: 1.5; stroke-dasharray: 4 4; stroke-opacity: .6; }
-.tether.far { stroke-opacity: .16; } .tether.on { stroke-opacity: 1; stroke-width: 2; }
+.tether { fill: none; stroke-width: 1.8; stroke-opacity: .6; stroke-linecap: round; } .tether.w1 { stroke-width: 1.1; } .tether.w3 { stroke-width: 3.4; }
+.tether.far { stroke-opacity: .2; } .tether.shown, .tether.on { stroke-opacity: .95; }
 .card-notes .rl .i { color: var(--pc); }
 .metamenu { width: min(330px, calc(100vw - 16px)); max-height: calc(100dvh - 90px); overflow-y: auto; }
 .fchips { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px; }

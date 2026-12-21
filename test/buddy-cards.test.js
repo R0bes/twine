@@ -193,3 +193,13 @@ test('ranges and lists in the refs of notes and topics, and what is missing is n
   joined.load(now, { add: { notes: [note('n1', [`${before.cards[1].id}-${before.cards[2].id}`])] } });
   assert.deepEqual(Object.values(joined.items()).find(x => x.type === 'meta').refs, ['c1', 'c3']);
 });
+
+test('how much a relation counts is kept, given back, and never needed', t => {
+  const b = board(t, { c1: card('a', 'eins', 1), c2: card('b', 'zwei', 2), r9: { type: 'ref', by: 'a', src: { id: 'c1' }, dst: { id: 'c2' }, kind: '' } }), ex = b.exportBoard();
+  const out = b.load(ex, { add: { links: [{ id: 'n1', src: 'K1', dst: 'K2', weight: 3, line: 'dashed' }, { id: 'n2', src: 'K2', dst: 'K1', weight: 4 }, { id: 'n4', src: 'R1', dst: 'K2' }],
+    notes: [{ id: 'n3', text: 'über die Beziehung', refs: ['R1', 'K2'], weights: { R1: 3, K2: 1 } }] } });
+  assert.deepEqual(reasons(out), { n2: 'invalid' });
+  const now = b.exportBoard(), link = now.links.find(l => l.weight);
+  assert.deepEqual([link.weight, link.line, now.links.find(l => l.id === 'R1').weight, now.notes[0].refs, now.notes[0].weights], [3, 'dashed', undefined, ['R1', 'K2'], { R1: 3, K2: 1 }]);
+  assert.ok(now.links.some(l => l.src === 'R1'), 'a relation can point to a relation');
+});

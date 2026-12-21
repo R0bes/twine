@@ -65,7 +65,7 @@ test('one tunnel for the running Twine, more boards on request, and nothing is l
   assert.equal((await c.run('status', env)).code, 1);
   const first = await c.run('start', env);
   assert.equal(first.code, 0, first.text);
-  assert.match(first.text, /antwortet mit 9 Werkzeugen[^]*verbunden/);
+  assert.match(first.text, /antwortet mit 12 Werkzeugen[^]*verbunden/);
   const [r] = c.runs();
   assert.deepEqual([r.status, r.id, r.other], [200, ID, undefined], 'its own credentials and nothing of the server');
   assert.ok(!r.args.join(' ').includes(KEY) && !r.args.join(' ').includes('twb_'), 'no secrets in the command line');

@@ -452,7 +452,9 @@ function renderNow() {
   if (cmtRefs()) renderLines(linkFrom && lastPt ? { from: linkFrom, ...lastPt } : null);
   drawHits();
   renderPicked();
+  publishPicked();
   renderSpace();
+  renderScene();
   renderCursors();
   drawMini();
   placeHlDot();

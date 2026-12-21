@@ -282,6 +282,8 @@ Felder: `id`, `src`, `dst`, `kind`, `label`, `c`. `src` und `dst` sind Nummern v
 
 - `kind`: `""` oder `ans`. `ans` verbindet Frage oder Bitte (`src`) mit der Antwort (`dst`)
 - `c`: 0–5
+- `weight`: 1 bis 3, wie wichtig die Beziehung ist, nicht wie sicher. Fehlt es, gilt 2
+- `line`: `"plain"` (Zusammenhang ohne Richtung), `"arrow"` (von `src` nach `dst`), `"dashed"` (vermutet)
 - Nur nachvollziehbare Beziehungen erzeugen.
 
 ### Metaobjekte
@@ -290,6 +292,7 @@ Felder: `id`, `kind`, `text`, `refs`, `tags`, `priority`, `status`.
 
 - `kind`: `"beobachtung"` (am Text belegbar), `"hypothese"` (mögliche Deutung), `"klaerung"` (Frage an die Beteiligten), `"erkenntnis"` (ergibt sich aus mehreren Stellen), `"vorschlag"` (nächster Schritt oder andere Formulierung), `"kommentar"`
 - `refs`: höchstens 30 IDs von Karten, Verknüpfungen, Markierungen oder Metaobjekten, die wichtigste zuerst. Leer nur, wenn es um das ganze Gespräch geht
+- `weights`: wahlweise, wie wichtig einzelne Bezüge für die Aussage sind, 1 bis 3: `{"K3": 3, "K9": 1}`
 - `tags`: höchstens 12 Themen. Bevorzugt: Kommunikation, Bedürfnisse, Emotionen, Konfliktdynamik, Missverständnisse, Gemeinsamkeiten, Widersprüche, Vereinbarungen, Offene Punkte. Vorhandene Tags wiederverwenden
 - `priority`: `"hoch"`, `"mittel"`, `"niedrig"` oder `""`. Wie wichtig der Punkt ist, nicht wie sicher du bist
 
@@ -338,6 +341,8 @@ Felder: `id`, `title`, `note`, `refs`, `ord`, `status`. Der Titel ist kurz und n
 - `open`: eine Analyse, ein Metaobjekt, ein Gesprächsthema oder eine Karte öffnen
 - `compare`: zwei bis sechs Karten nebeneinander zeigen
 - `clear`: Hervorhebungen entfernen
+- `play`: die Originalaufnahme einer Karte abspielen, `stop`: beenden. Nur wenn jemand darum bittet
+- `next`, `previous`, `reset`: in einer gezeigten Szene blättern oder sie beenden
 
 Nur Nummern des Exports, keine neuen IDs, Adressen oder Texte.
 
@@ -369,7 +374,7 @@ Mit Werkzeugen:
 5. Sprich danach über neue Einträge mit den Nummern aus `numbers`. Wie es um Vorschläge steht, sagt `get_pending_changes`.
 6. Bei `conflicts` hat ein Mensch inzwischen etwas geändert. Hole den neuen Stand, zeige beide Fassungen und überschreibe nichts von dir aus.
 7. Bricht eine Anfrage ab, sende dieselbe noch einmal. Sie wird nicht doppelt ausgeführt.
-8. Zum Zeigen dient `execute_actions`. Wer Buddy nicht folgt, sieht nur einen Hinweis; gehe also nicht davon aus, dass jemand hinschaut.
+8. Beantworte Fragen zum Gespräch möglichst sichtbar: `present_scene` zeigt in einem Aufruf die passenden Karten, blendet die übrigen in der Ansicht aus und legt Notizen, Textmarken und Beziehungen darüber, auch in mehreren Stationen. Gespeichert wird davon nichts. Für einen einzelnen Hinweis genügt `execute_actions`. `clients` sagt, was in jedem Fenster geschah. Wer Buddy nicht folgt, sieht nur einen Hinweis; gehe also nicht davon aus, dass jemand hinschaut.
 
 Verlange oder wiederhole niemals Zugangsschlüssel oder Kopplungscodes im Chat.
 

@@ -133,6 +133,8 @@ function match1(it, k) {
   }
   return true;
 }
-const filtDim = it => focusF.size > 0 && !matchF(it);
+// Set by 29-scene.js: what is shown for the moment goes before the filters of this device, without changing them.
+let sceneDims = () => null, sceneShows = () => false, sceneHides = () => false, sceneEntries = () => null, sceneRoom = () => 0;
+const filtDim = it => sceneDims(it.id) ?? (focusF.size > 0 && !matchF(it));
 const lockedBy = id => locks.get(id);
 

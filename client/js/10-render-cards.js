@@ -477,9 +477,9 @@ let proposedDrawings = () => []; // [{ pid, entries, draw }], see 27-buddy.js
 let drawingProposals = false;
 function withProposals(draw) {
   if (drawingProposals) return draw();
-  const open = proposedDrawings();
+  const open = proposedDrawings(), laid = sceneEntries();
   propOf = new Map();
-  if (!open.length) return draw();
+  if (!open.length && !laid?.size) return draw();
   const real = items, was = lookups, out = new Map(items);
   for (const { pid, entries, draw } of open) for (const { id, keys, item, set, del, gone } of draw) {
     const now = real.get(id);
@@ -490,6 +490,10 @@ function withProposals(draw) {
     else if (set) out.set(id, { ...now, ...set });
     const what = set ? Object.keys(set) : [], mine = entries.filter(e => keys.includes(e.key));
     propOf.set(id, { pid, keys, isNew: !!item, del: !!del, what, text: del || what.some(k => ['text', 'title'].includes(k)), tip: mine.map(proposalText).filter(Boolean).join(' · ').slice(0, 300) });
+  }
+  if (laid) for (const [id, item] of laid) {
+    out.set(id, item);
+    propOf.set(id, { pid: '', keys: [], isNew: true, del: false, what: [], text: true, tip: '' });
   }
   items = out;
   lookups = was && (was.get('with proposals') || was.set('with proposals', new Map()).get('with proposals'));
@@ -527,7 +531,7 @@ function hiddenRuns(flow) {
   let run = null;
   for (const it of flow) {
     // a card that is only proposed to be hidden stays in view until that is decided
-    if (!it.hidden || it.transcription || propOf.get(it.id)?.what.includes('hidden')) { run = null; continue; }
+    if (!it.hidden || it.transcription || propOf.get(it.id)?.what.includes('hidden') || sceneShows(it.id)) { run = null; continue; }
     if (!run || run.reason !== reasonOf(it)) run = { reason: reasonOf(it), ids: [], open: showHidden, last: 0, talk: 0 };
     run.ids.push(it.id);
     run.last = num(it.ord);
@@ -602,6 +606,7 @@ function drawFlow() {
     if (open && (it.role === 'abschnitt' || o > num(open.endOrd ?? open.ord))) {
       closeSec();
     }
+    if (sceneHides(it.id)) return;
     if (run && run.ids[0] === it.id) h += hiddenRunHTML(run);
     if (run && !run.open) return;
     // longer pauses get a little air, growing slowly and capped
