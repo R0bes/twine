@@ -87,13 +87,17 @@ Im selben Reiter neben dem Zugang auf **×**: Er gilt ab sofort nicht mehr. Die 
 | Werkzeug | braucht | Zweck |
 |---|---|---|
 | `get_board_info` | lesen | Boards, Modus, Größe, Linkvorlage |
+| `get_board_overview` | lesen | Abschnitte, Themen, Analysen, Fragen ohne Antwort, letzte Karten; mit `after` nur, was seit einer Kartennummer dazukam |
+| `get_board_context` | lesen | offene Fenster, dortige Auswahl und Szene, Aufnahme, offene Vorschläge |
+| `search_cards` | lesen | Karten nach Text, Person, Art, Markierung oder Bereich |
 | `get_board_exchange` | lesen | aktueller Stand, ganz oder nur `refs`; lange Boards in Teilen zu 120 Karten |
 | `get_objects` | lesen | einzelne Einträge nachladen |
 | `get_buddy_settings` | lesen | Einstellungen, mit `guide` Arbeitsweise und Aufbau der Änderungen |
 | `get_board_statistics` | lesen | gezählte Wörter und Redezeiten |
 | `preview_changes` | lesen | Änderungen prüfen, ohne zu schreiben |
-| `get_pending_changes` | lesen | Stand der eigenen Vorschläge mit vergebenen Nummern |
-| `execute_actions` | lesen | etwas auf dem Board zeigen |
+| `get_pending_changes` | lesen | Stand der eigenen Vorschläge mit vergebenen Nummern, mit `drafts` auch die Entwürfe aus Aufnahmen |
+| `execute_actions` | lesen | etwas auf dem Board zeigen, Szene weiterschalten, Originalaudio abspielen |
+| `present_scene` | lesen | eine ganze Antwort auf dem Board zeigen, ohne etwas zu speichern |
 | `submit_changes` | vorschlagen | Vorschläge einreichen |
 | `apply_changes` | direkt | eigene Ergänzungen sofort übernehmen, den Rest als Vorschlag anlegen |
 | `undo_changes` | direkt | eigene Übernahme zurücknehmen |
@@ -101,7 +105,20 @@ Im selben Reiter neben dem Zugang auf **×**: Er gilt ab sofort nicht mehr. Die 
 
 Das Format der Änderungen ist dasselbe wie beim Einfügen, siehe [buddy-exchange.md](buddy-exchange.md). Die Antwort trennt `applied`, `pending`, `conflicts` (jemand war schneller), `skipped` (nicht Teil des Exports) und `rejected` (nicht möglich). Dieselbe Einreichung noch einmal erzeugt nichts doppelt; nach einem Abbruch darf der Client sie also wiederholen.
 
-**Wer sieht, was Buddy zeigt?** `execute_actions` geht an alle offenen Fenster des Boards. Die Ansicht bewegt sich nur dort, wo **Auf diesem Gerät mitgehen** eingeschaltet ist; alle anderen bekommen einen Hinweis mit **Ansehen**. Die Antwort nennt `shownTo` und `following` und je Fenster unter `clients`, was geschah: `shown`, `partial` (ein Ziel fehlt dort), `offered` (nur der Hinweis), `failed` oder `unknown` (keine Antwort innerhalb von 1,5 Sekunden).
+**Wer sieht, was Buddy zeigt?** `execute_actions` geht an alle offenen Fenster des Boards. Die Ansicht bewegt sich nur dort, wo **Auf diesem Gerät mitgehen** eingeschaltet ist; alle anderen bekommen einen Hinweis mit **Ansehen**. Die Antwort nennt `shownTo` und `following` und je Fenster unter `clients`, was geschah: `shown`, `partial` (ein Ziel fehlt dort), `offered` (nur der Hinweis), `blocked` (der Browser spielt ohne Klick nichts ab, dort steht jetzt ein Knopf), `background` (gezeigt, aber der Tab ist verdeckt), `failed` oder `unknown` (keine Antwort innerhalb von 1,5 Sekunden).
+
+**Was sieht Buddy von selbst?** Übersicht und Suche lassen weg, was auch ein Export weglässt: Ausgeblendetes und Abschnitte der abgewählten Arten. Sie nennen nur, wie viel fehlt. Was jemand ausgewählt hat, erfährt Buddy nur von Fenstern, die mitgehen.
+
+**Was darf „direkt eintragen“?** Buddys eigene Metaobjekte, Analysen, Themen und Verknüpfungen stehen sofort da und lassen sich zurücknehmen. Alles, was eine Karte oder einen Eintrag eines Menschen ändert, löscht, ausblendet oder zusammenführt, bleibt auch dann ein Vorschlag.
+
+## Szenen
+
+`present_scene` nimmt eine oder mehrere Stationen. Jede nennt Karten oder andere Einträge (`refs`) und dazu, was nur für den Moment gilt: markierte Wörter (`marks`), Notizen (`notes`), Verbindungen mit Gewicht 1 bis 3 (`links`). `others` legt fest, ob der Rest verschwindet oder blasser wird.
+
+- Geprüft wird alles auf einmal. Fehlt ein Ziel oder kommt ein Zitat mehrfach vor, erscheint gar nichts und die Antwort nennt die Stelle.
+- Am Board ändert sich nichts. Neue Karten kommen währenddessen weiter an, die Eingabe bleibt erreichbar.
+- Menschen blättern mit der Leiste unten, Buddy mit `next`, `previous` und `reset`. Beenden (auch **Esc**) stellt Ausschnitt, Auswahl und Filter wieder her.
+- Was bleiben soll, trägt Buddy danach als Metaobjekt ein oder schlägt es vor.
 
 ## Beispiel: ein vollständiger Durchgang
 

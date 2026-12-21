@@ -1,6 +1,6 @@
 # MCP-Schnittstelle: Bestandsaufnahme für die nächste Buddy-Iteration
 
-Stand Dezember 2026. Grundlage für ein Gespräch nach den ersten Versuchen mit ChatGPT, noch nichts davon ist umgesetzt.
+Stand Dezember 2026. Aufgenommen vor den ersten Versuchen mit ChatGPT. Inzwischen umgesetzt sind der kurze Leitfaden, Suche, Übersicht, Auswahl der Menschen und „neu seit Karte …“; der aktuelle Stand der Tools steht in [buddy-connection.md](buddy-connection.md#werkzeuge). Offen sind kleine Schreib-Tools, Änderungen an älteren Karten und die Meldung über entschiedene Vorschläge.
 
 ## Tools
 

@@ -57,9 +57,44 @@ Behoben wurde ein gelegentlicher Fehlschlag in `browser-files`, der schon vorher
 - `make buddy` startet den Chat in der Konsole, ohne Schlüssel und Einrichtung. Geprüft mit Claude Code 2.1.353.
 - Verknüpfungen scheiterten, wenn Buddy sich selbst als Person angab. Jetzt gilt die Person der Karte, von der sie ausgeht, und Ablehnungen nennen das Feld.
 
+## Nachtrag: Interaktion auf dem Board
+
+Branch `feature/overnight-interaction`, ausgehend von `feature/buddy-workspace`. Anlass waren zwölf Befunde aus dem ersten Test mit ChatGPT.
+
+| Befund | Inhalt | Stand |
+|---|---|---|
+| TW-MCP-001 | Hinweis nennt Buddy statt des Anbieters | fertig |
+| 002 | Nummern an jeder Karte sichtbar | fertig |
+| 003 | Nur das Wichtige zeigen, danach zurück | fertig (Szenen) |
+| 004 | Bereiche in den Bezügen von Metaobjekten | fertig |
+| 005 | Eigene Ergänzungen ohne Bestätigung | fertig, nur im Modus „direkt eintragen“ |
+| 006 | Neues sofort zeigen | fertig |
+| 007 | Lesbare Verbindungen, drei Gewichte, Pfeile | fertig, endgültige Gestaltung offen |
+| 008 | Analysen verständlich machen | teilweise: Rundgang und Übersicht führen durch, der Rahmen auf dem Board ist geblieben |
+| 009 | Verbindungen als Bezugspunkt | fertig für Metaobjekte und Szenen; Verbindungen zwischen Verbindungen nicht begonnen |
+| 010 | Stationen für Menschen und Buddy | fertig |
+| 011 | Buddy ordnet Notizen an | teilweise: neben der Karte ohne Überdeckung, keine freie Lage |
+| 012 | Oberfläche um Buddy | teilweise: ein Eingang für alle Vorschläge, Zähler in der Leiste; Person und Gerät sind weiter doppelt zu sehen |
+
+Außerdem: Entwürfe aus der Aufnahme (orange) und Buddys Vorschläge (grün) stehen in einem Eingang, geänderte Wörter direkt auf der Karte. `make start` nimmt mit `MCP=1` und `WEB=1` beide Tunnel dazu. Neue Tools: `get_board_overview`, `get_board_context`, `search_cards`, `present_scene`.
+
+Gemessen mit erfundenen Boards, Median aus fünf bis sieben Läufen auf einem Entwicklungsrechner:
+
+| Karten | Zeichnen | Übersicht des Kontexts | Suche | ganzer Export | Szene zeigen |
+|---|---|---|---|---|---|
+| 50 | 3 ms | 1 ms | 1 ms | 1 ms | 3 ms |
+| 500 | 25 ms | 1 ms | 1 ms | 6 ms | 4 ms |
+| 2000 | 91 ms | 2 ms | 2 ms | 21 ms | 8 ms |
+
+Nicht begonnen: Transkription über MCP korrigieren, Diktat, Änderungen an älteren Karten seit einem Stand, gespeicherte Szenen.
+
+Offene Entscheidungen: Zuordnung eines Geräts zu einer Person, Gestaltung der Verbindungen, ob der Analyserahmen auf dem Board bleibt.
+
 ## Nicht geprüft
 
-- Verbindung über einen Cloudflare-Tunnel. Sie macht einen Server öffentlich und braucht eine ausdrückliche Freigabe.
+- Die neuen Tools mit ChatGPT selbst und das Abspielen echter Aufnahmen über Buddy (geprüft mit nachgebildeter Wiedergabe).
+
+- Eine echte Cloudflare-Adresse; geprüft ist der Start mit einem Ersatzprogramm. Sie macht einen Server öffentlich und braucht eine ausdrückliche Freigabe.
 - ChatGPT und Claude im Web als Client; die Anmeldung ist nur mit eigenen Tests geprüft.
 - Interface, Statistik und neue Arbeitsweisen des Prompts in einem echten Chat.
 - Echtes Smartphone (langes Drücken, Bereich am unteren Rand).

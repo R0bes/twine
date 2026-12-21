@@ -123,6 +123,51 @@ test('browser: an answer shown as a scene', { skip }, async t => {
     assert.equal(await frame.evaluate(() => byType('meta').filter(m => m.text.startsWith('Ich wünsche')).length), 1);
   });
 
+  await t.test('marked words may overlap and stand behind an emoji, and nothing is marked by guessing', async () => {
+    const marks = [{ id: 'm1', ref: no.c5, quote: 'gießt nie, wirklich', color: 1 }, { id: 'm2', ref: no.c5, quote: 'wirklich nie', color: 2 }];
+    await call('present_scene', { title: 'Wörter', stations: [{ refs: [no.c5], marks }] });
+    await frame.waitForFunction(() => document.querySelectorAll('#flow .it.k-card').length === 1);
+    const words = await frame.$eval('#flow .it[data-id="c5"] .tx', el => ({ text: el.textContent, marked: [...el.querySelectorAll('.hl')].map(e => e.textContent).join('') }));
+    assert.deepEqual([words.text.includes('🌱 gießt nie, wirklich nie.'), words.marked], [true, 'gießt nie, wirklich nie']);
+    const twice = await call('present_scene', { title: 'x', stations: [{ refs: [no.c5], marks: [{ id: 'm1', ref: no.c5, quote: 'nie' }] }] });
+    assert.match(JSON.stringify(twice), /ambiguous|several|nth/, JSON.stringify(twice));
+    assert.equal(await frame.evaluate(() => document.querySelector('#scene-bar').innerText.includes('Wörter')), true, 'a scene that is wrong replaces nothing');
+    await call('execute_actions', { actions: [{ do: 'reset' }] });
+    await frame.waitForFunction(() => document.querySelector('#scene-bar').hidden);
+  });
+
+  await t.test('Buddy plays the recording of a card, says so when the browser refuses, and never by itself again', async () => {
+    await frame.evaluate(async () => {
+      window.heard = [];
+      window.refuse = true;
+      window.Audio = class extends EventTarget {
+        play() { window.heard.push(this.src); return window.refuse ? Promise.reject(new DOMException('', 'NotAllowedError')) : Promise.resolve(); }
+        pause() {} load() {} removeAttribute() {}
+      };
+      await put('spoken', { ...newCard({ mode: 'flow', ord: 60 }), by: 'a', text: 'Erfunden gesprochen.', source: { recordingId: 'r1', wordStart: 0, wordEnd: 1 } });
+    });
+    await frame.waitForFunction(() => items.get('spoken')?.no);
+    const number = await frame.evaluate(() => noLabel(items.get('spoken'))), play = () => call('execute_actions', { actions: [{ do: 'play', refs: [number] }] });
+    const state = r => r.clients.find(c => c.follows).state;
+    assert.equal(state(await play()), 'blocked');
+    assert.match(await frame.$eval('#buddy-hint', el => el.innerText), /Aufnahme abspielen/);
+    await frame.evaluate(() => { window.refuse = false; document.querySelector('#buddy-hint [data-space="look"]').click(); });
+    await frame.waitForFunction(() => sourcePlayback?.cardId === 'spoken');
+    assert.ok(['shown', 'background'].includes(state(await call('execute_actions', { actions: [{ do: 'stop' }] }))));
+    assert.equal(await frame.evaluate(() => sourcePlayback), null);
+    assert.ok(['shown', 'background'].includes(state(await play())));
+    assert.match(JSON.stringify(await call('execute_actions', { actions: [{ do: 'play', refs: [no.c5] }] })), /no_audio/);
+    // the page comes back: what was asked for before is not done again
+    await frame.evaluate(() => { stopSourceAudio(); return del('spoken'); });
+    await frame.waitForFunction(() => !items.has('spoken'));
+    await call('present_scene', { title: 'Vor dem Neuladen', stations: [{ refs: [no.c5] }] });
+    await frame.waitForFunction(() => !document.querySelector('#scene-bar').hidden);
+    await frame.evaluate(() => { window.before = true; setTimeout(() => location.reload(), 0); });
+    await frame.waitForFunction(() => !window.before && typeof me !== 'undefined' && me && items.size > 45, { timeout: 10000 });
+    await sleep(400);
+    assert.deepEqual(await frame.evaluate(() => [sourcePlayback, document.querySelector('#scene-bar').hidden, document.querySelector('#buddy-hint').hidden]), [null, true, true]);
+  });
+
   await t.test('it fits a phone', async () => {
     await page.setViewport({ width: 390, height: 780 });
     await frame.waitForFunction(() => innerWidth === 390);

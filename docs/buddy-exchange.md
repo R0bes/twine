@@ -46,6 +46,8 @@ K-, R-, M-, A- und T-Nummern sind die dauerhaften Nummern des Boards. Nur `H…`
 `add` und `update` mit `cards`, `links`, `notes`, `topics`, dazu `delete`, `visibility`, `merge`, `actions`, `settings`, `analysis`, `integratedRounds`, `buddyState`. Version 2 mit `buddyState.insights` wird weiter gelesen.
 
 - Neue Metaobjekte einer Antwort bilden eine Analyse. `analysis: {"id":"A2"}` setzt eine frühere fort.
+- `refs` dürfen Bereiche enthalten (`"K12-K15"`). Fehlt ein Teil davon, wird der ganze Eintrag ausgelassen und das Fehlende genannt.
+- `links` kennen `weight` (1 schwach, 2 normal, 3 stark) und `line` (`plain`, `arrow`, `dashed`), Metaobjekte `weights` je Bezug, zum Beispiel `{"K12": 3}`. Das Gewicht sagt, wie wichtig die Beziehung für diese Analyse ist, nicht wie sicher sie ist.
 - Dieselbe Beobachtung mit denselben Bezügen wird nicht doppelt angelegt.
 - Dieselbe Antwort lässt sich mehrfach einlesen, ohne etwas zu verdoppeln.
 
@@ -61,7 +63,7 @@ Alles seit Version 3 Hinzugekommene ist freiwillig. Antworten ohne diese Felder 
 
 ### Aktionen
 
-`"actions": [{"do": "focus", "refs": ["K20-K31"]}]`, höchstens zehn: `focus`, `highlight`, `open`, `compare`, `clear`. Sie zeigen nur etwas, das es schon gibt, enthalten weder Text noch Adressen oder Code und werden nie gespeichert. Geprüft werden sie gegen das aktuelle Board; was es nicht gibt, wird genannt und übergangen. Eine Antwort darf auch nur aus Aktionen bestehen. Eingefügt wirken sie auf dem Gerät, das einfügt, über die direkte Verbindung nach der Regel in [buddy-connection.md](buddy-connection.md).
+`"actions": [{"do": "focus", "refs": ["K20-K31"]}]`, höchstens zehn: `focus`, `highlight`, `open`, `compare`, `clear`, für laufende Szenen und Rundgänge `next`, `previous`, `reset`, für das Originalaudio einer Karte `play` und `stop`. Sie zeigen nur etwas, das es schon gibt, enthalten weder Text noch Adressen oder Code und werden nie gespeichert. Geprüft werden sie gegen das aktuelle Board; was es nicht gibt, wird genannt und übergangen. Eine Antwort darf auch nur aus Aktionen bestehen. Eingefügt wirken sie auf dem Gerät, das einfügt, über die direkte Verbindung nach der Regel in [buddy-connection.md](buddy-connection.md).
 
 Ausgelassen wird, mit Begründung in der Vorschau:
 

@@ -62,7 +62,7 @@ test('off until somebody turns it on; read, propose, direct; revoked at once', a
   const old = await connect(read, 'legacy'), now = await connect(full, 'auto');
   assert.equal(now.c.getNegotiatedProtocolVersion?.() ?? '2026-07-28', '2026-07-28');
   assert.ok(!(await old.c.listTools()).tools.some(x => x.name === 'submit_changes'), 'a reader sees no tools for writing');
-  assert.equal((await now.c.listTools()).tools.length, 15);
+  assert.equal((await now.c.listTools()).tools.length, 16);
   assert.deepEqual((await old.call('get_board_info')).boards.map(b => [b.id, b.mode, b.counts.cards, b.counts.hidden]), [[id, 'read', 3, 1]]);
   const seen = await old.call('get_board_exchange');
   assert.deepEqual([seen.cards.map(c => c.id), seen.omitted[0].cards, seen.instructions], [['K1', 'K3'], 'K2', undefined]);
@@ -253,4 +253,32 @@ test('a scene is checked as a whole; context and search read only what is needed
   assert.deepEqual((await call('get_pending_changes', { drafts: true })).drafts, [{ by: 'b', text: 'noch nicht angenommen' }]);
   assert.equal((await call('execute_actions', { actions: [{ do: 'play', refs: ['K1'] }] })).rejected[0].reason, 'no_audio');
   assert.equal((await call('execute_actions', { actions: [{ do: 'reset' }], client: 'nobody' })).error, 'unknown_client');
+});
+
+test('an overview instead of the whole board, and nothing of what is to stay out', async t => {
+  const { srv, id, write, card, link } = await setup(t);
+  await link({ action: 'set', on: true, mode: 'read' });
+  const { token } = await link({ action: 'token', name: 'Test' });
+  const call = async (name, args = {}) => (await (await raw(srv, token, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })).json()).result.structuredContent;
+  const put = (cid, data) => write('set', 'items/' + cid, data);
+  await put('s1', card('a', '', 1, { role: 'abschnitt', title: 'Garten', endOrd: 3 }));
+  await put('c1', card('a', 'Wer gießt?', 2, { role: 'frage' }));
+  await put('c2', card('b', 'Ich gieße.', 3));
+  await put('r1', { type: 'ref', bid: id, by: 'b', src: { id: 'c2' }, dst: { id: 'c1' }, kind: 'ans', label: '' });
+  await put('s2', card('a', '', 4, { role: 'abschnitt', title: 'Technik', sect: 'technical', endOrd: 5 }));
+  await put('c3', card('a', 'Geheimwort Mikrofon', 5));
+  await put('c4', card('b', 'Und wer erntet?', 6, { role: 'frage' }));
+  await put('c5', card('a', 'Geheimwort versteckt', 7, { hidden: 'other' }));
+  await put('c6', card('a', 'Geheimwort Entwurf', 8, { draft: true }));
+  const all = await call('get_board_overview');
+  assert.ok(!JSON.stringify(all).includes('Geheimwort'), JSON.stringify(all));
+  assert.deepEqual([all.cards.total, all.sections.map(s => [s.title, s.cards]), all.questionsWithoutAnswer.cards.map(c => c.excerpt), all.leftOut.hidden, all.leftOut.inSectionsLeftOut], [3, [['Garten', 2]], ['Und wer erntet?'], 1, 2]);
+  const last = all.latest.at(-1).id;
+  assert.equal((await call('get_board_overview', { after: last })).since.total, 0);
+  assert.deepEqual((await call('get_board_overview', { after: all.latest[1].id })).since.cards.map(c => c.id), [last]);
+  assert.equal((await call('get_board_overview', { after: 'M1' })).error, 'invalid_arguments');
+  const found = await call('search_cards', { text: 'Geheimwort' });
+  assert.deepEqual([found.total, found.notSearched], [0, { inSectionsLeftOut: 2 }]);
+  const technical = JSON.parse(JSON.stringify(await call('search_cards', { text: 'Geheimwort', includeHidden: true }))).total;
+  assert.equal(technical, 1, 'only the hidden one was asked for');
 });
