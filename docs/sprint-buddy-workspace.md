@@ -51,6 +51,12 @@ Zusätzlich von Hand mit erfundenem Board: **Claude Code 2.1.19** und **Codex 0.
 
 Behoben wurde ein gelegentlicher Fehlschlag in `browser-files`, der schon vorher bestand (Klick während des Neuzeichnens).
 
+## Nachtrag aus dem ersten Praxistest
+
+- Vorschläge erscheinen auf dem Board, wie sie wären, grün umrandet und mit grünem Haken und Kreuz an Karte, Verknüpfung und Notiz. Geschrieben wird erst beim Annehmen.
+- `make buddy` startet den Chat in der Konsole, ohne Schlüssel und Einrichtung. Geprüft mit Claude Code 2.1.353.
+- Verknüpfungen scheiterten, wenn Buddy sich selbst als Person angab. Jetzt gilt die Person der Karte, von der sie ausgeht, und Ablehnungen nennen das Feld.
+
 ## Nicht geprüft
 
 - Verbindung über einen Cloudflare-Tunnel. Sie macht einen Server öffentlich und braucht eine ausdrückliche Freigabe.

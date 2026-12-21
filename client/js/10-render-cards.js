@@ -269,7 +269,8 @@ function cardHTML(it) {
   if (filtDim(it)) cls.push('fdim');
   if (it.hidden) cls.push('hid');
   if (picked.has(id)) cls.push('picked');
-  if (typeof proposalFor === 'function' && proposalFor(id)) cls.push('bprop');
+  const prop = propOf.get(id), fixed = !!prop && (prop.isNew || prop.text);
+  if (prop) cls.push('bprop', ...(prop.isNew ? ['prop-new'] : []), ...(prop.del ? ['prop-del'] : []));
   const lk = lockedBy(id);
   if (lk) cls.push('locked');
   if (own) cls.push('sel');
@@ -368,15 +369,17 @@ function cardHTML(it) {
   if (own && noLabel(it)) badges += `<button class="mini no" data-act="copyNo" data-id="${esc(id)}" title="Nummer kopieren">${noLabel(it)}</button>`;
   if (!it.draft) badges += `<button class="mini card-link-button" data-act="copyCardLink" data-id="${esc(id)}" title="${noLabel(it) ? noLabel(it) + ' · ' : ''}Direktlink kopieren" aria-label="Direktlink kopieren">${ic('link')}</button>`;
   if (own && me && !it.draft) badges += `<button class="mini" data-act="ctx" data-id="${esc(id)}" title="Mehr" aria-label="Mehr">${ic('l:ellipsis')}</button>`;
+  // a proposed entry can only be taken or left
+  if (prop?.isNew) badges = '';
   badges += speaker;
   const ttl =
-    own && me
+    own && me && !fixed
       ? `<input class="ttl-in" data-key="ptitle" data-pf="title" value="${esc(it.title === '–' ? '' : it.title)}" placeholder="" aria-label="Titel">`
       : it.title && it.title !== '–'
         ? `<span class="ttl">${esc(it.title)}</span>`
         : '<span class="ttl"></span>';
   const showTx = (it.text || '').trim() || (!it.title && !timeRole) || (own && me);
-  const body = draftSplit?.id === id ? draftSplitHTML(it) : own && me
+  const body = draftSplit?.id === id ? draftSplitHTML(it) : own && me && !fixed
         ? `<div class="tx ce" data-tx="${esc(id)}" data-key="ce:${esc(id)}" contenteditable="${CE}" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Inhalt">${textHTML(id, it)}</div>`
         : showTx
           ? `<div class="tx" data-tx="${esc(id)}">${textHTML(id, it)}</div>`
@@ -464,8 +467,44 @@ function cardHTML(it) {
     ? `<span class="lkb" data-tip="${esc(pname(lk))} bearbeitet gerade">${esc(initials(pname(lk)))}</span>`
     : '';
   const header = conversationCardHeader({ badge: icon, title: sym + ttl, between: when, controls: cat + badges });
-  return `<div class="${cls.join(' ')}" data-id="${esc(id)}" data-ord="${num(it.ord)}" style="${style}">${lkb}${tabs ? `<span class="ftabs">${tabs}</span>` : ''}${header}${side}${x}${body}${after}${it.draft ? `<div class="draft-footer">${draftAcceptHTML(id)}</div>` : ''}</div>`;
+  return `<div class="${cls.join(' ')}" data-id="${esc(id)}" data-ord="${num(it.ord)}" style="${style}">${lkb}${tabs ? `<span class="ftabs">${tabs}</span>` : ''}${header}${side}${x}${body}${after}${it.draft ? `<div class="draft-footer">${draftAcceptHTML(id)}</div>` : prop ? `<div class="draft-footer">${proposalButtons(prop)}</div>` : ''}</div>`;
 }
+/* ---- what Buddy proposes, shown as if it were there already ---- */
+/* Only while drawing: `items` stays what the board really holds, so nothing that reads or writes it can mistake a
+   proposal for a fact. */
+let propOf = new Map(); // id -> { pid, keys, isNew, del, text, what:[fields], tip }
+let proposedDrawings = () => []; // [{ pid, entries, draw }], see 27-buddy.js
+let drawingProposals = false;
+function withProposals(draw) {
+  if (drawingProposals) return draw();
+  const open = proposedDrawings();
+  propOf = new Map();
+  if (!open.length) return draw();
+  const real = items, was = lookups, out = new Map(items);
+  for (const { pid, entries, draw } of open) for (const { id, keys, item, set, del, gone } of draw) {
+    const now = real.get(id);
+    // the first answer counts, and what has changed meanwhile is worked out anew soon
+    if (propOf.has(id) || (item ? now : !now)) continue;
+    if (item) out.set(id, item);
+    else if (gone) out.delete(id);
+    else if (set) out.set(id, { ...now, ...set });
+    const what = set ? Object.keys(set) : [], mine = entries.filter(e => keys.includes(e.key));
+    propOf.set(id, { pid, keys, isNew: !!item, del: !!del, what, text: del || what.some(k => ['text', 'title'].includes(k)), tip: mine.map(proposalText).filter(Boolean).join(' · ').slice(0, 300) });
+  }
+  items = out;
+  lookups = was && (was.get('with proposals') || was.set('with proposals', new Map()).get('with proposals'));
+  drawingProposals = true;
+  try { return draw(); } finally {
+    items = real;
+    lookups = was;
+    drawingProposals = false;
+  }
+}
+const proposalButtons = ({ pid, keys, tip }) => !me || !keys.length ? '' : ['No:x:Ablehnen', 'Yes:check:Übernehmen'].map(b => {
+  const [act, icon, t] = b.split(':');
+  return `<button class="mini prop-act" data-act="prop${act}" data-pid="${esc(pid)}" data-keys="${esc(keys.join(' '))}" title="${t}${tip ? ': ' + esc(tip) : ''}" aria-label="${t}">${ic(icon)}</button>`;
+}).join('');
+
 /* ---- hidden cards ---- */
 /* They stay in their place in the flow as one narrow line per run of cards with the same reason. Opening a line shows
    the cards here and now (`peeked`), it does not lift the hiding for anybody. */
@@ -487,7 +526,8 @@ function hiddenRuns(flow) {
   runOf = new Map();
   let run = null;
   for (const it of flow) {
-    if (!it.hidden || it.transcription) { run = null; continue; }
+    // a card that is only proposed to be hidden stays in view until that is decided
+    if (!it.hidden || it.transcription || propOf.get(it.id)?.what.includes('hidden')) { run = null; continue; }
     if (!run || run.reason !== reasonOf(it)) run = { reason: reasonOf(it), ids: [], open: showHidden, last: 0, talk: 0 };
     run.ids.push(it.id);
     run.last = num(it.ord);
@@ -523,7 +563,8 @@ function hideCards(ids, reason) {
   render();
 }
 /* sections: a Zeitabschnitt holds the cards after it up to endOrd; without endOrd it is empty */
-function renderFlow() {
+const renderFlow = () => withProposals(drawFlow);
+function drawFlow() {
   const all = flowItems();
   const drafts = all.filter(it => it.draft);
   const f = all.filter(it => !it.draft);

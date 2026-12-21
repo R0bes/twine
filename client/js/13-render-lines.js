@@ -463,7 +463,8 @@ const refColor = (r, depth = 0) =>
     : r.kind === 'ans'
       ? AK[kindOf(items.get(r.src && r.src.id) || {})] || AK.frage
       : entColor(r.src && r.src.id, depth);
-function renderLines(tmp) {
+const renderLines = tmp => withProposals(() => drawLines(tmp));
+function drawLines(tmp) {
   geo = new Map();
   const rel = related(sel);
   let h = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>`;
@@ -523,24 +524,30 @@ function renderLines(tmp) {
     const al = clamp(num(r.al ?? refShow.al ?? 1), 0.15, 1) * (rfDim ? 0.12 : 1),
       ali = clamp(num(r.ali ?? refShow.ali ?? 0.4), 0, 1);
     // a line runs in full under the cards and, pale, over them
+    const prop = propOf.get(r.id), pcls = prop ? (prop.isNew ? ' prop-new' : '') + (prop.del ? ' prop-del' : '') : '';
+    if (prop) under += `<path class="prop-line" d="${g.d}"/>`;
     under += `<g class="rg${isSel ? ' rsel' : ''}" data-rid="${esc(r.id)}">`;
     if (ans)
       under += `<path d="${g.d}" fill="none" stroke="${col}" stroke-width="${sw + 6}" opacity="${op * 0.18}" stroke-linecap="round"/>`;
     under += line(op * al) + '</g>';
-    h += `<g class="rg${isSel ? ' rsel' : ''}" data-rid="${esc(r.id)}">`;
+    h += `<g class="rg${isSel ? ' rsel' : ''}${pcls}" data-rid="${esc(r.id)}">`;
     // over cards a line is pale already; the dimming for "not related to the selection" must not hide it there
     const opIn = sel && !touch ? 0.75 : op;
     h += line(opIn * al * ali);
     h += `<path data-ref="${esc(r.id)}" class="rhit" data-rid="${esc(r.id)}" d="${g.d}" fill="none" stroke="transparent" stroke-width="16" data-tip="${esc(excerpt(r.id))}"></path></g>`;
     const pr = pillRect.get(r.id);
     if (!pr) continue;
+    if (prop && me) pills += ['No:x:Ablehnen', 'Yes:check:Übernehmen'].map((b, i) => {
+      const [act, icon, t] = b.split(':');
+      return `<g class="prop-act" role="button" data-act="prop${act}" data-pid="${esc(prop.pid)}" data-keys="${esc(prop.keys.join(' '))}" transform="translate(${pr.x + pr.w + 4 + i * 25} ${pr.y})"><title>${t}${prop.tip ? ': ' + esc(prop.tip) : ''}</title><rect width="${pr.h}" height="${pr.h}" rx="${pr.h / 2}"/><g transform="translate(${pr.h / 2 - 7} ${pr.h / 2 - 7}) scale(.58)"><path d="${P[icon]}"/></g></g>`;
+    }).join('');
     const lab = r.label ? esc(r.label.length > 34 ? r.label.slice(0, 33) + '…' : r.label) : '';
     if (isSel && (pillOpen === r.id || refEdit === r.id)) continue;
     const overCard = once('card boxes', () => [...world.querySelectorAll('#flow .it')].map(wrect)).some(q => {
       return g.mx > q.x && g.mx < q.x + q.w && g.my > q.y && g.my < q.y + q.h;
     });
     pills +=
-      `<g class="pill${isSel ? ' psel' : ''}" data-rid="${esc(r.id)}" data-ref="${esc(r.id)}" opacity="${Math.max(0.25, op * al * (overCard ? Math.max(ali, 0.5) : 1))}"><rect x="${pr.x}" y="${pr.y}" width="${pr.w}" height="${pr.h}" rx="9" style="fill:color-mix(in srgb,color-mix(in srgb,${col} 13%,var(--card)) 88%,transparent);stroke:color-mix(in srgb,${col} 50%,transparent)" stroke-width="1"/>` +
+      `<g class="pill${isSel ? ' psel' : ''}${pcls}" data-rid="${esc(r.id)}" data-ref="${esc(r.id)}" opacity="${Math.max(0.25, op * al * (overCard ? Math.max(ali, 0.5) : 1))}"><rect x="${pr.x}" y="${pr.y}" width="${pr.w}" height="${pr.h}" rx="9" style="fill:color-mix(in srgb,color-mix(in srgb,${col} 13%,var(--card)) 88%,transparent);stroke:color-mix(in srgb,${col} 50%,transparent)" stroke-width="1"/>` +
       `<g transform="translate(${pr.x + 5} ${pr.y + 5}) scale(.58)" style="color:color-mix(in srgb,${col} 50%,var(--mute))" class="pgrip"><path d="${P.grip}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></g>` +
       (lab
         ? `<text x="${pr.x + 20}" y="${pr.y + 16}" font-size="12" font-weight="500" style="fill:color-mix(in srgb,${col} 55%,var(--ink))">${lab}</text>`

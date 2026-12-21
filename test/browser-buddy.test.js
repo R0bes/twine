@@ -90,6 +90,39 @@ test('browser: buddy', { skip }, async t => {
     await frame.evaluate(() => { navigator.clipboard.readText = window.realRead; document.querySelector('#pop').hidden = true; });
   });
 
+  await t.test('a proposal is taken or left on the card, the link and the note themselves', async () => {
+    const wait = f => frame.waitForFunction(f);
+    await frame.evaluate(() => { put('p1', { ...newCard({ mode: 'flow', ord: 20 }), by: 'b', text: 'Warum eigentlich' }); put('p2', { ...newCard({ mode: 'flow', ord: 21 }), by: 'a', text: 'Darum' }); });
+    await wait(() => items.get('p2')?.no);
+    const now = await exportBoard(), [a, b] = now.cards.slice(-2).map(c => c.id);
+    await paste({ format: 'twine-buddy-changes', version: 3, exchangeId: now.exchangeId, boardId: now.board.id, analysis: { title: 'Rollen' },
+      add: { links: [{ id: 'n1', by: 'buddy', src: b, dst: a, kind: 'ans', label: '' }], notes: [{ id: 'n2', kind: 'klaerung', text: 'Erfundener Hinweis', refs: [a] }] },
+      update: { cards: [{ id: a, role: 'frage' }, { id: b, role: 'antwort' }] } });
+    await press('[data-buddy="toggle"]'); // the list is not needed for it
+    await wait(() => document.querySelectorAll('#flow .it.bprop').length === 2 && document.querySelectorAll('g.prop-act').length === 2 && document.querySelector('#cmts .bprop .prop-row'));
+    await frame.evaluate(() => { sel = 'p1'; render(); });
+    assert.equal(await frame.$eval('.it[data-id="p1"]', el => el.classList.contains('r-frage')), true);
+    await frame.evaluate(() => { ensureVisible('p1'); });
+    await new Promise(r => setTimeout(r, 700)); await shot(page, 'buddy-in-place');
+    // the page as it is: nothing may lie on top of the check
+    const hit = await frame.$eval('.it[data-id="p1"] [data-act="propYes"]', el => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+    assert.equal(hit, true);
+    await (await frame.$('.it[data-id="p1"] [data-act="propYes"]')).click();
+    await wait(() => !reviewBusy && items.get('p1').role === 'frage' && !document.querySelector('.it[data-id="p1"].bprop'));
+    assert.equal(await frame.evaluate(() => items.get('p2').role), '', 'the other one is still open');
+    await press('.it[data-id="p2"] [data-act="propNo"]');
+    await wait(() => !reviewBusy && !document.querySelector('.it.bprop'));
+    assert.equal(await frame.evaluate(() => items.get('p2').role), '');
+    await frame.evaluate(() => document.querySelector('g.prop-act[data-act="propYes"]').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await wait(() => !reviewBusy && byType('ref').length === 1 && !document.querySelector('g.prop-act'));
+    assert.deepEqual(await frame.evaluate(() => { const r = byType('ref')[0]; return [r.by, r.kind, r.src.id, r.dst.id]; }), ['a', 'ans', 'p2', 'p1'], 'the link belongs to whoever it starts from');
+    await press('#cmts [data-act="propNo"]');
+    await wait(() => !reviewBusy && !document.querySelector('.bprop') && !openAnswers.length);
+    await frame.evaluate(async () => { sel = null; for (const id of [byType('ref')[0].id, 'p1', 'p2']) await del(id); });
+    await wait(() => !items.has('p1') && !items.has('p2'));
+    await press('[data-buddy="toggle"]');
+  });
+
   await t.test('proposals are decided one by one, survive a reload and can be undone', async () => {
     const answer = { format: 'twine-buddy-changes', version: 3, exchangeId: ex.exchangeId, boardId: ex.board.id, analysis: { title: 'Offene Fragen' },
       add: {
@@ -106,9 +139,24 @@ test('browser: buddy', { skip }, async t => {
     assert.equal((await entries()).length, 6);
     assert.match((await entries()).join('\n'), /K3 Beitrag Nummer 3,drei,/);
     assert.match(await frame.$eval('#buddy-review details', el => el.textContent), /M1.*bleibt unverändert/);
-    assert.equal(await frame.$$eval('.it.bprop', l => l.map(el => el.dataset.id).join()), 'c2,c5', 'what would change is marked on the board');
+    assert.equal(await frame.$$eval('.it.bprop', l => l.map(el => el.dataset.id.replace(/^x-\w+-/, '')).join()), 'c2,c5,n1', 'what would change is marked on the board');
+    // it looks as it would be, and the board itself knows nothing of it
+    const inPlace = await frame.evaluate(() => {
+      const el = document.querySelector('.it[data-id="c2"]');
+      return { asked: el.classList.contains('r-frage'), text: el.textContent.includes('Nummer drei'), real: [items.get('c2').role, items.get('c2').text.includes('3'), items.size], editable: !!document.querySelector('.bprop [contenteditable="true"]'),
+        buttons: [...el.querySelectorAll('.prop-act')].map(b => b.dataset.act), green: getComputedStyle(el.querySelector('.prop-act')).color === getComputedStyle(document.querySelector('.it[data-id="c5"] .prop-act')).color, notes: document.querySelectorAll('#cmts .bprop').length, links: document.querySelectorAll('g.prop-act').length, gone: document.querySelector('.it[data-id="c5"]').classList.contains('prop-del') };
+    });
+    assert.deepEqual(inPlace, { asked: true, text: true, real: ['', true, inPlace.real[2]], editable: false, buttons: ['propNo', 'propYes'], green: true, notes: 3, links: 2, gone: true });
     await shot(page, 'buddy-review');
     assert.equal(await frame.evaluate(() => items.get('c2').text.includes('3')), true, 'nothing is written yet');
+    const picked = await frame.evaluate(() => {
+      document.activeElement?.blur();
+      const seen = [];
+      for (let i = 0; i < 12; i++) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); seen.push(sel); }
+      sel = null; render();
+      return seen;
+    });
+    assert.ok(picked.includes('c5') && picked.every(id => !id?.startsWith('x-')), 'what is only proposed cannot be selected: ' + picked);
     await act('accept', 'Hypothese');
     await left(5);
     const note = await frame.waitForFunction(() => byType('meta').find(n => n.kind === 'hypothese' && n.no)).then(h => h.jsonValue());

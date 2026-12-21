@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help share start test format backup
+.PHONY: help share start buddy test format backup
 
 # Node loads .env itself. These targets also need settings before Node starts.
 ifneq ($(filter share backup,$(MAKECMDGOALS)),)
@@ -20,6 +20,9 @@ share: node_modules ## Server + Cloudflare tunnel, prints the public address, Ct
 
 start: node_modules ## Server on this machine, Ctrl+C stops it
 	npm start
+
+buddy: node_modules ## Chat with Buddy in this console, connected to the open board (AGENT=codex, BOARD=<address>)
+	@node scripts/buddy.js
 
 test: node_modules ## Syntax-check all JS, then run the tests
 	@printf "%s\n" server/*.js client/js/*.js test/*.js | xargs -P 8 -n 1 node --check

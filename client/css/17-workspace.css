@@ -115,3 +115,22 @@
   #compare { inset: 64px 8px auto; max-height: calc(100dvh - 76px); }
   #buddy-space:not([hidden]) ~ #pickbar { bottom: calc(52dvh + 20px); }
 }
+
+/* proposals of Buddy in place: as they would be, with a green edge until somebody decides */
+.it .prop-act, .prop-row .prop-act, .mgroup .prop-act { color: var(--buddy-green) !important; pointer-events: auto; }
+.it.bprop { position: relative; }
+.it.bprop > .draft-footer { position: absolute; right: 5px; bottom: 3px; padding: 0; }
+.it.bprop .tx { padding-right: 56px; }
+.prop-row { display: flex; justify-content: flex-end; gap: 2px; margin: 2px -5px -2px; }
+.prop-row .prop-act { min-width: 28px; min-height: 28px; display: grid; place-items: center; border-radius: 8px; } .prop-row .i { width: 15px; height: 15px; }
+.prop-row .prop-act:hover, .it .prop-act:hover { background: color-mix(in srgb, var(--buddy-green) 18%, transparent); }
+/* what is not there yet cannot be edited, dragged or chosen */
+.prop-new, .prop-new * { pointer-events: none !important; } .prop-new .prop-act, .prop-new .prop-act * { pointer-events: auto !important; }
+.it.prop-del .tx, .it.prop-del .ttl, .cb.prop-del .ctx { text-decoration: line-through; opacity: .6; }
+#cmts .cb.bprop { outline: 2px dashed var(--buddy-green); }
+.prop-line { fill: none; stroke: var(--buddy-green); stroke-width: 8; stroke-opacity: .28; stroke-linecap: round; }
+g.prop-del { stroke-dasharray: 3 7; opacity: .6; }
+g.prop-act { pointer-events: all; cursor: pointer; } g.prop-act > rect { fill: var(--buddy-bg); stroke: var(--buddy-green); }
+g.prop-act path { fill: none; stroke: var(--buddy-green); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+g.prop-act:hover > rect { fill: color-mix(in srgb, var(--buddy-green) 30%, var(--card)); }
+@media (pointer: coarse) { .prop-row .prop-act, .it.bprop .prop-act { min-width: 38px; min-height: 38px; } }

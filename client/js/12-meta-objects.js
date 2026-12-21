@@ -185,7 +185,7 @@ function tetherD(r, x, y) {
 /* ---- markup ---- */
 let metaPane = ''; // what is open in the selected note: 'kind' or 'tags'
 function noteHTML(n) {
-  const own = sel === n.id, kind = metaKind(n), [name, icon] = META_KINDS[kind], edit = own && me;
+  const prop = propOf.get(n.id), own = sel === n.id && !prop, kind = metaKind(n), [name, icon] = META_KINDS[kind], edit = own && me;
   const chip = `<span class="mi mk-${kind}" title="${name}">${ic(icon)}</span>`;
   const who = isBuddy(n) ? `${chip}<b>${name}</b><span class="from" title="Von Buddy">${ic('bot')}</span>`
     : `${chip}<b>${esc(pname(ab(n.by)))}</b>${kind === 'kommentar' ? '' : `<span class="mk">${name}</span>`}`;
@@ -199,6 +199,7 @@ function noteHTML(n) {
   if (tags.length || (edit && metaPane === 'tags'))
     h += `<div class="tags">${tags.map(t => `<span class="tag">${esc(t)}${edit && metaPane === 'tags'
       ? `<button data-act="metaTag" data-id="${esc(n.id)}" data-v="${esc(t)}" aria-label="${esc(t)} entfernen">${ic('x')}</button>` : ''}</span>`).join('')}</div>`;
+  if (prop) return h + `<div class="prop-row">${proposalButtons(prop)}</div>`;
   if (!own) return h;
   // one reply target needs no list, several references do
   const refs = refsOf(n).filter(id => items.has(id));
@@ -225,15 +226,18 @@ function noteHTML(n) {
   return h;
 }
 function groupHTML(g, count, folded) {
-  const act = (op, i, t) => `<button data-act="metaGroup" data-op="${op}" data-id="${esc(g.id)}" title="${t}" aria-label="${t}">${ic(i)}</button>`;
+  const prop = propOf.get(g.id);
+  const act = (op, i, t) => prop ? '' : `<button data-act="metaGroup" data-op="${op}" data-id="${esc(g.id)}" title="${t}" aria-label="${t}">${ic(i)}</button>`;
   return `<div class="mh">${ic('bot')}<b>${esc(g.title || 'Analyse')}</b><span class="sp"></span><span class="mcount">${count}</span>${
     noLabel(g) ? `<button class="no" data-act="copyNo" data-id="${esc(g.id)}" title="Nummer kopieren">${noLabel(g)}</button>` : ''}${
-    act('fold', folded ? 'cr' : 'cd', folded ? 'Aufklappen' : 'Einklappen')}${act('hide', 'eyeoff', 'Ausblenden')}</div>`;
+    act('fold', folded ? 'cr' : 'cd', folded ? 'Aufklappen' : 'Einklappen')}${act('hide', 'eyeoff', 'Ausblenden')}${prop ? proposalButtons(prop) : ''}</div>`;
 }
 
 const cmtAnch = new Map(); // note id -> rectangles of what it refers to, as far as it is on the board
 let noteColumns = new Map(), noteColumnsOf = null;
-function renderComments() {
+const propClass = id => { const p = propOf.get(id); return p ? ` bprop${p.isNew ? ' prop-new' : ''}${p.del ? ' prop-del' : ''}` : ''; };
+const renderComments = () => withProposals(drawComments);
+function drawComments() {
   const box = $('#cmts'), old = new Map([...box.children].filter(el => el.dataset.cmt).map(el => [el.dataset.cmt, el]));
   let count = 0;
   const finish = () => { while (box.children.length > count) box.lastChild.remove(); };
@@ -302,7 +306,7 @@ function renderComments() {
     // all of its notes count, so that the title stays where it is whatever a filter shows
     const tops = groupMembers(g.id).map(id => anchorOf({ id, ...items.get(id) })).filter(Number.isFinite);
     const b = block(g.id, num(g.ts), tops.length ? Math.min(...tops) - 44 : FY, placed(g));
-    add(b, g.id, element(g.id, 'mgroup meta-note', groupHTML(g, members.get(g.id), v.fold.includes(g.id)), 'var(--buddy-green)'));
+    add(b, g.id, element(g.id, 'mgroup meta-note' + propClass(g.id), groupHTML(g, members.get(g.id), v.fold.includes(g.id)), 'var(--buddy-green)'));
     heads.set(g.id, b);
   }
   for (const { root, replies, dim } of threads) {
@@ -312,7 +316,7 @@ function renderComments() {
     for (const n of [root, ...replies]) {
       const cards = refsOf(n).map(id => items.get(id)).filter(it => it?.type === 'card');
       const off = dim || (focusF.size > 0 && cards.length > 0 && cards.every(filtDim));
-      const el = element(n.id, `mnote${isBuddy(n) ? ' meta-note' : ''}${sel === n.id ? ' csel' : ''}${off ? ' fdim' : ''}${proposalFor(n.id) ? ' bprop' : ''}${
+      const el = element(n.id, `mnote${isBuddy(n) ? ' meta-note' : ''}${sel === n.id ? ' csel' : ''}${off ? ' fdim' : ''}${propClass(n.id)}${
         refsOf(n).includes(sel) ? ' mrel' : ''}`, noteHTML(n), isBuddy(n) ? 'var(--buddy-green)' : pc(ab(n.by)));
       if (n !== root && placed(n)) add(block(n.id, num(n.ts), 0, placed(n)), n.id, el);
       else add(b, n.id, el, n === root ? 0 : 24);

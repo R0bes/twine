@@ -274,7 +274,7 @@ document.addEventListener('keydown', e => {
   }
   if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !mod) {
     e.preventDefault();
-    const ids = [...$('#flow').querySelectorAll('.it')].map(x => x.dataset.id).filter(x => !lockedBy(x));
+    const ids = [...$('#flow').querySelectorAll('.it')].map(x => x.dataset.id).filter(x => items.has(x) && !lockedBy(x));
     if (!ids.length) return;
     let i = ids.indexOf(sel);
     i =

@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { Boards, Limiter } = require('./boards');
 const { createMcp } = require('./mcp');
+const { createLocal } = require('./local-buddy');
 const { createOauth } = require('./oauth');
 const { statistics } = require('./statistics');
 const { attachRecording, sessions } = require('./live-recording');
@@ -87,6 +88,7 @@ const readBody = req => max => new Promise((resolve, reject) => {
 });
 const oauth = createOauth({ boards, dataDir: DATA, originOf, clientIp, tokenOf, Limiter });
 const mcp = createMcp({ boards, originOf, clientIp, Limiter });
+const local = createLocal({ boards, dataDir: DATA });
 
 /* Trying a code takes a while, and all attempts take their turn one after the other: that, more than anything the
    page does, is what makes guessing slow. One attempt per address at a time, and only a short queue. */
@@ -237,6 +239,11 @@ const server = http.createServer((req, res) => {
       res.end();
     });
   }
+  if (url.pathname.startsWith('/local/'))
+    return void local.handle(req, res, url, readBody(req)).catch(() => {
+      if (!res.headersSent) res.writeHead(400);
+      res.end();
+    });
   if (url.pathname.startsWith('/api/')) {
     if (!sameOrigin(req)) {
       res.writeHead(403);
@@ -321,6 +328,7 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 function shutdown() {
+  local.leave();
   try {
     boards.persistAll();
   } catch (e) {
@@ -332,6 +340,8 @@ process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
 server.listen(PORT, HOST, () => {
+  const host = ['0.0.0.0', '::', ''].includes(HOST) ? '127.0.0.1' : HOST.includes(':') ? `[${HOST}]` : HOST;
+  try { local.announce(`http://${host}:${PORT}`); } catch (e) { console.error('make buddy ist nicht möglich:', e.code); }
   console.log(`Twine läuft auf http://${HOST}:${PORT}`);
 });
 

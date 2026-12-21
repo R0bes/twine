@@ -19,6 +19,7 @@ Browser B ─┘   HTTP: client/*, /api/*         └─ data/boards/<kind>/<id>
 | `buddy-answers.js` | offene Antworten von Buddy: annehmen, entscheiden |
 | `merge.js` | Karten verlustfrei zusammenführen |
 | `statistics.js` | Wörter und Redezeiten zählen |
+| `local-buddy.js` | Zugang für `make buddy` auf diesem Rechner (`scripts/buddy.js`) |
 | `mcp.js`, `oauth.js` | direkte Verbindung für KI-Clients, siehe [buddy-connection.md](buddy-connection.md) |
 | `buddy-settings.js` | Definition der Buddy-Einstellungen für Menü und Prompt |
 | `buddy.js`, `buddy-prompt.md` | Buddy-Austausch und der Initialprompt (einzige Quelle), siehe [buddy-exchange.md](buddy-exchange.md) |
@@ -142,6 +143,7 @@ Statische Dateien, kein Build-Schritt. Unter `/` liegt immer `start.html`: die S
 | `20…24-events-*` | Klicks, Zeichenfläche, Ziehen, Textauswahl, Eingaben |
 | `25-boards-and-data` | Board laden, Start |
 | `26-seats` | Einladen, Bestätigen, Platzwahl für Admins |
+| `10-render-cards` (`withProposals`) | offene Vorschläge an Ort und Stelle: nur während des Zeichnens stehen sie in `items`, danach gilt wieder der echte Stand |
 | `27-buddy` | Buddy-Dock, Einstellungen, Vorschläge einzeln entscheiden, Nummern finden |
 | `28-buddy-space` | Buddy-Bereich: Analysen mit Rundgang, Metaobjekte, Gesprächsthemen, direkte Verbindung, Aktionen |
 

@@ -605,6 +605,12 @@ function expand(exchange, current, changes) {
       if (typeof x.analysis === 'string') x.group = real(x.analysis);
     }
     if (type === 'ref') for (const k of ['src', 'dst']) if (typeof x[k] === 'string') x[k] = { id: real(x[k]) };
+    // A link is drawn in the colour of whoever it starts from. Buddy is nobody in the conversation.
+    if (type === 'ref' && !person(x.by)) {
+      const from = add.card.find(c => isObj(c) && own(c.id) === x.src?.id) || current.get(x.src?.id);
+      if (current.has(x.id)) delete x.by;
+      else x.by = person(from?.by) ? from.by : 'a';
+    }
     return x;
   };
   const newMark = (card, by, m) => ({ type: 'hl', id: `${card}-m${markKey(m)}`, on: card, by, ...m });
@@ -671,6 +677,9 @@ const pick = (type, src) => {
 };
 const complete = (type, it) =>
   type === 'topic' ? !!it.title : type === 'meta' ? !!it.text : type === 'card' ? person(it.by) : type === 'ref' ? person(it.by) && it.src && it.dst : person(it.by) && it.on;
+// which field is the reason that an entry cannot be taken
+const badField = (type, src) => Object.keys(src).find(k => FIELDS[type]?.[k] && !FIELDS[type][k](src[k])) ||
+  ({ topic: ['title'], meta: ['text'], card: ['by', 'ord'], ref: ['by', 'src', 'dst'], hl: ['by', 'on'] }[type] || []).find(k => src[k] === undefined) || '';
 const targets = it => (hasRefs(it.type) ? it.refs || [] : it.type === 'ref' ? [it.src.id, it.dst.id] : it.type === 'hl' ? [it.on] : []);
 
 /* What the changes file would do to the board as it is now. Nothing is written here.
@@ -681,8 +690,8 @@ function plan(exchange, current, changes, boardId) {
     conflicted = new Set(),
     added = [];
   let unchanged = 0;
-  const skip = (id, reason) => {
-    skipped.push({ id: String(id).slice(0, 64), reason });
+  const skip = (id, reason, field) => {
+    skipped.push({ id: String(id).slice(0, 64), reason, ...(field ? { field } : {}) });
     conflicted.add(id);
   };
   const touched = id => !exchange.hashes[id] || hashOf(current.get(id)) !== exchange.hashes[id];
@@ -705,7 +714,7 @@ function plan(exchange, current, changes, boardId) {
       continue;
     }
     if (!fields) {
-      skip(id, 'invalid');
+      skip(id, 'invalid', badField(old.type, raw));
       continue;
     }
     if (old.type === 'card' && (typeof old.source?.recordingId === 'string' || (old.when?.src && old.when.src === old.when.d + ' ' + old.when.tm) || (old.live && finite(old.ts) && !old.when?.d && !old.when?.tm))) {
@@ -751,7 +760,7 @@ function plan(exchange, current, changes, boardId) {
     }
     const fields = pick(type, raw);
     if (!fields || !complete(type, fields)) {
-      skip(id, 'invalid');
+      skip(id, 'invalid', badField(type, raw));
       continue;
     }
     const old = current.get(id);
@@ -800,7 +809,7 @@ function plan(exchange, current, changes, boardId) {
         v: 1
       });
     if (type === 'card' && !finite(it.ord)) {
-      skip(id, 'invalid');
+      skip(id, 'invalid', 'ord');
       continue;
     }
     if (type === 'ref') Object.assign(it, { kind: it.kind || '', label: it.label || '', v: 1 });
@@ -1060,10 +1069,29 @@ function record(d, ops, more = {}) {
   return historyId;
 }
 
+/* How open proposals look on the board, for browsers that show them in place: { id, keys } with `item` (new), `set`
+   (changed fields), `del` (to be deleted) or `gone` (taken in by another card). `keys` are the entries it belongs to. */
+const QUIET = ['v', 'hist', 'eb', 'ai', 'acc'];
+function drawing(p, seen, final) {
+  const owner = new Map(p.ops.map(o => [o.path.slice(6), o.owner]));
+  return final.ops.map(({ path, before, after, unit }) => {
+    const id = path.slice(6), it = after || before;
+    const keys = it.type === 'group' ? p.ops.filter(o => o.after?.group === id).map(o => o.owner)
+      : [owner.get(id), unit, ...seen.entries.filter(v => v.ids.includes(id)).map(v => v.key)];
+    const out = { id, keys: [...new Set(keys.filter(Boolean))] };
+    if (!before) { const { hist, ...item } = after; return { ...out, item }; }
+    if (!after) return { ...out, [unit ? 'gone' : 'del']: true };
+    const names = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(k => !QUIET.includes(k) && stable(before[k]) !== stable(after[k]));
+    return { ...out, set: Object.fromEntries(names.map(k => [k, after[k] ?? ''])) };
+  });
+}
+
 /* apply: write it, otherwise it is a preview. only: the keys of the entries that were accepted. While somebody goes
    through the proposals one by one, the rest of the answer (rounds, state) waits for the last decision: finish.
-   certain: leave out what should not happen without a person looking at it. */
-function importChanges(file, store, id, changes, apply, { only = null, finish = !only, certain = false, from = '' } = {}) {
+   certain: leave out what should not happen without a person looking at it.
+   decided: which keys of the answer are settled; the preview then also says how the board would look with the rest
+   (`draw`). */
+function importChanges(file, store, id, changes, apply, { only = null, finish = !only, certain = false, from = '', decided = null } = {}) {
   if (!isObj(changes) || changes.format !== 'twine-buddy-changes' || ![2, 3].includes(changes.version))
     return fail(400, 'bad_file');
   if (changes.boardId !== id) return fail(409, 'other_board');
@@ -1115,6 +1143,7 @@ function importChanges(file, store, id, changes, apply, { only = null, finish = 
   const { actions, rejected: rejectedActions } = readActions(changes.actions, x.real, all.next);
 
   let wanted = Array.isArray(only) ? [...only] : null;
+  if (decided) wanted = entries.map(e => e.key).filter(k => !decided(k));
   if (certain) wanted = (wanted || entries.map(e => e.key)).filter(k => !entries.find(e => e.key === k)?.unsure);
   if (wanted) {
     for (const e of special) if (e.takes?.length && wanted.includes(e.key)) wanted.push(...e.takes);
@@ -1141,6 +1170,7 @@ function importChanges(file, store, id, changes, apply, { only = null, finish = 
         return {
           id: x.names[s.id] || s.id,
           reason: s.reason,
+          ...(s.field ? { field: { sect: 'section', prio: 'priority' }[s.field] || s.field } : {}),
           about: String(it.title || it.text || it.label || x.about[s.id] || '').slice(0, 40)
         };
       }).concat(legacy.skipped, addedInsights.skipped, seen.skipped.map(s => ({ ...s, id: label(current.get(s.id)) || s.id })), joins.skipped,
@@ -1149,7 +1179,7 @@ function importChanges(file, store, id, changes, apply, { only = null, finish = 
     rounds: integrate.length,
     ...(actions.length || rejectedActions.length ? { actions, rejectedActions } : {})
   };
-  if (!apply) return out;
+  if (!apply) return decided ? { ...out, draw: drawing(p, seen, final) } : out;
   out.keys = [...new Set([...p.ops.map(o => o.owner).filter(Boolean), ...seen.entries.map(v => v.key), ...final.done.keys()])];
   if (!final.ops.length && !integrate.length && !stateChanged) return out;
 

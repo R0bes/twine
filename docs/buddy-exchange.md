@@ -74,7 +74,7 @@ Ausgelassen wird, mit Begründung in der Vorschau:
 | `not_exported` | der Eintrag war nicht im Export enthalten |
 | `merged` | die Karte ist inzwischen in einer anderen aufgegangen |
 | `not_neighbours`, `other_speaker`, `other_section`, `other_visibility`, `other_role`, `not_joinable`, `linked_together`, `too_long` | Karten lassen sich nicht zusammenführen |
-| `no_target`, `missing`, `exists`, `deleted_since`, `invalid` | Ziel oder Eintrag passt nicht |
+| `no_target`, `missing`, `exists`, `deleted_since`, `invalid` | Ziel oder Eintrag passt nicht; bei `invalid` nennt `field` das Feld |
 
 ## Einzeln entscheiden
 

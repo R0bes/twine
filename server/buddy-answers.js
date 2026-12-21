@@ -17,9 +17,9 @@ const fail = (status, error) => ({ status, error });
 
 // what is still open in an answer, against the board as it is now
 function preview(file, store, id, answer) {
-  const out = buddy.importChanges(file, store, id, answer.changes, false, { finish: true });
-  if (out.status !== 200) return out;
   const decided = k => Object.hasOwn(answer.applied, k) || Object.hasOwn(answer.rejected, k);
+  const out = buddy.importChanges(file, store, id, answer.changes, false, { finish: true, decided });
+  if (out.status !== 200) return out;
   const names = new Set([...Object.values(answer.applied), ...Object.values(answer.rejected)]);
   const entries = out.entries.filter(e => !decided(e.key));
   // the rest of an accepted merge or correction is no news

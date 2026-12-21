@@ -150,7 +150,7 @@ async function loadProposals(want) {
   if (!board) return;
   const { proposals, steps } = await api('GET', buddyPath('buddy/proposals'));
   if (cur !== board) return;
-  openAnswers = proposals.filter(p => p.preview);
+  openAnswers = Object.assign(proposals.filter(p => p.preview), { board });
   buddySteps = steps;
   const p = openAnswers.find(x => x.id === (want || review?.id)) || openAnswers[0];
   review = p ? asReview(board, p) : null;
@@ -232,6 +232,25 @@ function buddyNews(m) {
   }
 }
 
+/* ---- the same proposals in place, each with its own check and cross ---- */
+proposedDrawings = () => (cur && openAnswers.board === cur ? openAnswers.map(p => ({ pid: p.id, entries: p.preview.entries, draw: p.preview.draw || [] })) : []);
+// what a proposal does, in a few words
+function proposalText(e) {
+  if (e.type === 'visibility') return `${e.action === 'hide' ? 'Ausblenden' : 'Einblenden'}${e.count > 1 ? ` (${e.count} Karten zusammen)` : ''}`;
+  if (e.type === 'merge') return 'Zusammengeführt aus ' + e.id;
+  if (e.action === 'delete') return 'Löschen';
+  if (e.action === 'add') return 'Neu';
+  return e.changes.map(c => `${FIELD_NAMES[c.field] || c.field}: ${String(fieldText(c.field, c.before) || '–').slice(0, 120)} → ${String(fieldText(c.field, c.after) || '–').slice(0, 120)}`).join(' · ');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act="propYes"],[data-act="propNo"]');
+  if (!b || reviewBusy) return;
+  const p = openAnswers.find(x => x.id === b.dataset.pid);
+  if (!p) return;
+  review = asReview(cur, p);
+  decide(b.dataset.keys.split(' '), b.dataset.act === 'propYes').catch(buddyFail);
+});
+
 const ENTRY_TYPES = { card: 'Karte', ref: 'Referenz', meta: 'Metaobjekt', topic: 'Gesprächsthema', visibility: 'Sichtbarkeit', merge: 'Zusammenführen' };
 const FIELD_NAMES = { title: 'Titel', role: 'Art', kind: 'Art', flags: 'Markierungen', by: 'Sprecher', tags: 'Tags', prio: 'Priorität', refs: 'Bezüge', group: 'Analyse',
   label: 'Beschriftung', when: 'Zeit', ord: 'Reihenfolge', endOrd: 'Ende', color: 'Farbe', c: 'Farbe', src: 'Von', dst: 'Zu', mark: 'Textmarke', bi: 'Beidseitig', status: 'Stand', note: 'Notiz', sect: 'Abschnittsart' };
@@ -311,7 +330,7 @@ function renderReview() {
   setMarkup(el, `<header>${ic('bot')}<b>${esc(review.title || 'Vorschläge')}</b><span class="dim">${
     [['add', 'neu'], ['update', 'geändert'], ['delete', 'gelöscht'], ['hide', 'ausblenden'], ['show', 'einblenden'], ['merge', 'zusammenführen']].map(([a, t]) => count(a) && `${count(a)} ${t}`).filter(Boolean).join(' · ')}</span><span class="sp"></span>${openAnswers.length > 1 ? `<span class="dim">${at + 1}/${openAnswers.length}</span>${bicon('nextAnswer', 'cr', 'Nächste Antwort')}` : ''}${bicon('close', 'x', 'Später entscheiden')}</header>
     <ul>${entries.slice(0, MAX).map(entryHTML).join('')}${entries.length > MAX ? `<li class="dim">… und ${entries.length - MAX} weitere</li>` : ''}${nothing ? '<li class="dim">Nichts zu übernehmen.</li>' : ''}</ul>
-    ${skipped.length ? `<details><summary>${skipped.length} ausgelassen</summary>${skipped.slice(0, 50).map(s => `<p><b>${esc(s.id)}</b> ${esc(s.about || '')} <span class="dim">${SKIPPED[s.reason] || esc(s.reason)}</span></p>`).join('')}</details>` : ''}
+    ${skipped.length ? `<details><summary>${skipped.length} ausgelassen</summary>${skipped.slice(0, 50).map(s => `<p><b>${esc(s.id)}</b> ${esc(s.about || '')} <span class="dim">${SKIPPED[s.reason] || esc(s.reason)}${s.field ? ` (${esc(s.field)})` : ''}</span></p>`).join('')}</details>` : ''}
     <footer>${bb('rejectAll', nothing ? 'Schließen' : 'Alle ablehnen')}<span class="sp"></span>${nothing ? '' : bb('acceptAll', `${ic('doublecheck')} ${entries.length ? 'Alle übernehmen' : 'Übernehmen'}`)}</footer>`);
 }
 

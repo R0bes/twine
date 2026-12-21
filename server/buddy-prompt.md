@@ -278,7 +278,7 @@ Keine neuen Gesprächsbeiträge erzeugen. Neue Abschnittskarten sind bei aktivie
 
 ### Verknüpfungen
 
-Felder: `id`, `by`, `src`, `dst`, `kind`, `label`, `c`.
+Felder: `id`, `src`, `dst`, `kind`, `label`, `c`. `src` und `dst` sind Nummern von Karten, Markierungen oder Verknüpfungen, zum Beispiel `{"id":"n1","src":"K3","dst":"K4","kind":"ans"}`.
 
 - `kind`: `""` oder `ans`. `ans` verbindet Frage oder Bitte (`src`) mit der Antwort (`dst`)
 - `c`: 0–5

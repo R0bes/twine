@@ -186,3 +186,23 @@ test('signing in: registration, consent, PKCE, refresh, pairing code, revocation
   await fetch(meta.revocation_endpoint, { method: 'POST', body: new URLSearchParams({ token: read.refresh_token }) });
   assert.equal((await raw(srv, read.access_token, list)).status, 401);
 });
+
+test('a link needs no speaker, and what is refused says which field is wrong', async t => {
+  const { srv, write, card, link, api, id } = await setup(t);
+  await write('set', 'items/c1', card('b', 'Kommst du?', 1));
+  await write('set', 'items/c2', card('a', 'Ja', 2));
+  await link({ action: 'set', on: true });
+  const { token } = await link({ action: 'token', write: true });
+  const call = async (name, args) => JSON.parse((await (await raw(srv, token, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })).json()).result.content[0].text);
+  const ex = await call('get_board_exchange', {});
+  const add = { links: [{ id: 'n1', by: 'buddy', src: 'K1', dst: 'K2', kind: 'ans', label: '' }, { id: 'n2', src: 'K2', dst: 'K1' }, { id: 'n3', src: 'K1', dst: 'K2', kind: 'antwort' }],
+    notes: [{ id: 'n4', kind: 'hypothese', text: 'x', refs: ['K1'], priority: 'sehr' }], cards: [{ id: 'n5', by: 'buddy', text: 'y', ord: 3 }] };
+  const changes = { format: 'twine-buddy-changes', version: 3, exchangeId: ex.exchangeId, boardId: ex.board.id, add, update: { cards: [{ id: 'K1', role: 'frage', title: 'Treffen' }] } };
+  const sent = await call('submit_changes', { changes });
+  assert.deepEqual(sent.rejected.map(r => [r.id, r.field]).sort(), [['n3', 'kind'], ['n4', 'priority'], ['n5', 'by']]);
+  // the browser gets what the board would look like, without anything being written
+  const [{ preview }] = (await api('GET', `boards/${id}/buddy/proposals`)).proposals;
+  const drawn = Object.fromEntries(preview.draw.map(d => [d.id.replace(/^x-\w+-/, ''), d]));
+  assert.deepEqual([drawn.n1.item.by, drawn.n2.item.by, drawn.c1.set, drawn.c1.keys], ['b', 'a', { role: 'frage', title: 'Treffen' }, ['c1']]);
+  assert.deepEqual((await api('GET', `boards/${id}/export`)).items.map(x => [x.id, x.role]), [['c1', ''], ['c2', '']]);
+});

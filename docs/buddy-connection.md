@@ -4,7 +4,23 @@ Ein KI-Client kann Twine über das Model Context Protocol (MCP) selbst lesen und
 
 **Was dabei nach außen geht:** Der verbundene Client liest die Gesprächstexte des freigegebenen Boards und schickt sie an seinen Anbieter. Audio, Stimmprofile, Rohtranskripte und andere Boards bekommt er nicht.
 
+## Auf diesem Rechner: `make buddy`
+
+```sh
+make buddy                                   # Claude Code, sonst Codex
+make buddy AGENT=codex
+make buddy BOARD='http://127.0.0.1:8787/?b=…' # ein bestimmtes Board
+```
+
+Der Befehl nimmt das laufende Twine oder startet eines, solange der Chat offen ist. Er verbindet sich mit dem Board, das im Browser offen ist; sind es mehrere, fragt er nach. Schlüssel und Einrichtung sind nicht nötig. Claude bekommt dabei nur die Werkzeuge von Twine, keine Dateien und keine Shell. Codex behält seine eigenen, im Modus „nur lesen“.
+
+- Der Zugang gilt für dieses eine Board, steht dort unter **Zugänge** als „Konsole“ und endet mit dem Chat, spätestens nach 24 Stunden. War die direkte Verbindung vorher aus, ist sie danach wieder aus.
+- Was Buddy darf, bestimmt der Modus des Boards, ab Werk „Vorschlagen“.
+- Der Server legt dafür `local.json` in das Datenverzeichnis, lesbar nur für den eigenen Nutzer, mit einem Schlüssel, der bei jedem Start neu ist. Anfragen über einen Tunnel oder Proxy und von Webseiten werden abgelehnt.
+
 ## Einschalten
+
+Für andere Clients:
 
 1. Im Board das grüne Dock öffnen, **Buddy-Bereich**, Reiter mit dem Stecker.
 2. **Direkte Verbindung** einschalten.
