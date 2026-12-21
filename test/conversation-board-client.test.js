@@ -38,6 +38,7 @@ function renderer() {
     people = { a: {n: 'Robin', c: '#a7207b'}, b: {n: 'Koa', c: '#254bb2'} };
     let spk = null, hvKeep = null, refFocus = null, roleOpen = false, histOpen = null, cmOpen = false, whenOpen = {};
     const LIST = /^not a list$/;
+    const proposalFor = () => null;
     const sourceAudioButton = () => '<button data-act="sourceAudio">audio</button>';
     function syncTranscriptionCard() {}
     function apply() {}

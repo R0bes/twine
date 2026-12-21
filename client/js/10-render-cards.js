@@ -275,6 +275,7 @@ function cardHTML(it) {
   if (it.draft) cls.push('draft');
   if (!timeRole && flagsOf(it).length) cls.push('hasfl');
   if (filtDim(it)) cls.push('fdim');
+  if (typeof proposalFor === 'function' && proposalFor(id)) cls.push('bprop');
   const lk = lockedBy(id);
   if (lk) cls.push('locked');
   if (own) cls.push('sel');

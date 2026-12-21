@@ -243,10 +243,11 @@ function removeRound(file, rid) {
 
 const itemsOf = store => new Map(store.query('items').map(x => [x.id, x.data]));
 // Proposals from a recording are not part of the conversation until somebody accepts them.
+// The section that holds a recording together is a technical one, nobody sees it on the board.
 const withoutDrafts = items => {
   const draft = id => !!items.get(id)?.draft || !!items.get(items.get(id)?.on)?.draft;
   const ofDraft = it => [it.on, it.src?.id, it.dst?.id].some(draft) || (it.refs?.length > 0 && it.refs.every(draft));
-  return new Map([...items].filter(([, it]) => !it.draft && !ofDraft(it)));
+  return new Map([...items].filter(([, it]) => !it.draft && it.transcription !== true && !ofDraft(it)));
 };
 
 // empty values are left out of the exchange
@@ -877,6 +878,8 @@ function historyStep(file, store, id, action) {
     // Do not overwrite another editor's changes.
     if (op[expected] ? now && hashOf(now) === hashOf(op[expected]) : !now) {
       restore.push([op.path, op[dest]]);
+      // as it is now, with the number and the place it got meanwhile, in case the step is taken again
+      if (now) op[expected] = now;
       changed.push(op);
     }
   }

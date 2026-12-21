@@ -16,6 +16,8 @@ const KINDS = ['kommentar', 'beobachtung', 'hypothese', 'klaerung', 'erkenntnis'
 const PRIOS = ['', 'hoch', 'mittel', 'niedrig'];
 const MAX_NO = 1e6;
 
+// Proposals are not part of the conversation yet, and the section that holds a recording together is never seen.
+const unnumbered = d => !!d.draft || d.transcription === true;
 const label = it => (PREFIX[it?.type] && Number.isInteger(it.no) ? PREFIX[it.type] + it.no : '');
 
 // Comments (cmt) and the first Buddy notes (cardIds) from before the common model. Id, text, author, time and a
@@ -46,7 +48,7 @@ function upgradeDocs(docs, seq) {
   const items = [...docs].filter(([p, d]) => p.startsWith('items/') && PREFIX[d.type]);
   for (const [, d] of items) if (Number.isInteger(d.no)) seq[d.type] = Math.max(seq[d.type] || 0, d.no);
   // in the order in which people read them, so that the first numbers mean something
-  const open = items.filter(([, d]) => !d.no && !d.draft)
+  const open = items.filter(([, d]) => !d.no && !unnumbered(d))
     .sort(([, a], [, b]) => (a.ord ?? a.ts ?? 0) - (b.ord ?? b.ts ?? 0));
   for (const [p, d] of open) docs.set(p, { ...d, no: (seq[d.type] = (seq[d.type] || 0) + 1) });
   return changed || open.length > 0;
@@ -57,7 +59,7 @@ function numbered(doc, before, seq, taken) {
   if (!PREFIX[doc?.type]) return doc;
   if (before?.type === doc.type && before.no) return doc.no === before.no ? doc : { ...doc, no: before.no };
   const { no, ...rest } = doc;
-  if (doc.draft) return no === undefined ? doc : rest;
+  if (unnumbered(doc)) return no === undefined ? doc : rest;
   // something that was deleted comes back, or a board is imported
   if (Number.isInteger(no) && no > 0 && no <= MAX_NO && !taken(doc.type, no)) {
     seq[doc.type] = Math.max(seq[doc.type] || 0, no);

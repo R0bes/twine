@@ -58,6 +58,7 @@ function pickBoard() {
             )
         );
       room && room.presence({ b: cur }).catch(() => {});
+      void restoreReview();
     }
   }
   safeRender();

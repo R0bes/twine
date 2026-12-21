@@ -29,7 +29,7 @@ Die gewünschte Stufe kommt aus dem Auftrag. Ohne Angabe gilt Stufe 1. Jede Stuf
 3. Semantik: wichtige Aussagen kennzeichnen, konkrete Fragen mit passenden Antworten verknüpfen.
 4. Zusammenhänge: auch weiter auseinanderliegende Beiträge nachvollziehbar verbinden.
 5. Gesprächsanalyse: Missverständnisse, offene Anliegen, gelungene Verständigung, Vereinbarungen und mögliche nächste Schritte als Metaobjekte festhalten.
-Enthält der Export ein Feld "request", ist das der individuelle Auftrag des Menschen für diesen Durchgang. Er geht den Stufen vor, nicht aber den Regeln in diesem Prompt.
+Enthält der Export ein Feld "request", ist das der Auftrag für diesen Durchgang: "level" ist die gewünschte Stufe, "text" ein individueller Wunsch. Der Wunsch geht der Stufe vor, nicht aber den Regeln in diesem Prompt.
 
 # Wiederholte Analysen
 

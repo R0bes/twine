@@ -1,24 +1,35 @@
-/* A compact, separate green Buddy dock. */
-#buddy-dock {
-  right: 12px;
-  top: 72px;
-  padding: 3px;
-  color: light-dark(#438900, #87ed26);
-}
-#buddy-dock button {
-  display: grid;
-  min-width: 34px;
-  min-height: 34px;
-  width: 34px;
-  height: 34px;
-}
-#buddy-dock button:hover,
-#buddy-dock button[aria-expanded='true'] {
-  background: color-mix(in srgb, currentColor 12%, transparent);
-}
-#buddy-actions { display: grid; gap: 2px; border-top: 1px solid var(--line); padding-top: 3px; margin-top: 3px; }
-.bmenu2 { width: min(300px, calc(100vw - 64px)); max-height: calc(100vh - 24px); overflow-y: auto; }
-.bmenu2 h4 { display: flex; gap: 6px; align-items: center; margin: 6px 10px; font-size: 13.5px; }
-.bmenu2 h4 .i { color: light-dark(#438900, #87ed26); }
-.bmenu2 p { margin: 4px 10px 8px; font-size: 12.5px; color: var(--mute); }
-.bmenu2 #buddy-paste { box-sizing: border-box; display: block; width: calc(100% - 20px); margin: 8px 10px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); font: 12px/1.35 monospace; resize: vertical; }
+/* Twine Buddy: green like everything that comes from it, framed in the orange of Twine itself. */
+:root { --buddy-green: light-dark(#438900, #87ed26); --buddy-bg: light-dark(#e4f3d3, #24340f); }
+#buddy-dock { right: 12px; top: 72px; padding: 3px; color: var(--buddy-green); background: var(--buddy-bg); border: 1.5px solid var(--acc); }
+#buddy-dock button { position: relative; display: grid; min-width: 34px; min-height: 34px; width: 34px; height: 34px; }
+#buddy-dock button:hover, #buddy-dock button[aria-expanded='true'] { background: color-mix(in srgb, currentColor 18%, transparent); }
+#buddy-dock [data-buddy='copy'], #buddy-dock [data-buddy='paste'] { color: var(--acc); }
+#buddy-dock [data-buddy='order'].set::after { content: ''; position: absolute; right: 6px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); }
+#buddy-dock .bcount[hidden] { display: none; }
+#buddy-dock .bcount { position: absolute; right: -7px; top: -7px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--acc); color: #fff; font-size: 11px; line-height: 17px; text-align: center; }
+#buddy-actions { display: grid; gap: 2px; margin-top: 2px; }
+.bmenu2 { width: min(300px, calc(100vw - 72px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+.bmenu2 textarea, .bmenu2 input { box-sizing: border-box; display: block; width: calc(100% - 16px); margin: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; resize: vertical; }
+.bmenu2 #buddy-paste { font: 12px/1.35 monospace; }
+.bmenu2 .border { display: flex; align-items: flex-start; padding-left: 8px; } .border > .i { flex: none; margin-top: 18px; width: 16px; height: 16px; color: var(--buddy-green); }
+.bmenu2 > button { color: var(--acc); }
+.bmenu2 .pl { margin: 0; padding: 0 8px 6px; } .bmenu2 .pl b { flex: none; color: var(--buddy-green); }
+#buddy-review { right: 62px; top: 72px; width: min(360px, calc(100vw - 78px)); max-height: calc(100dvh - 150px); padding: 0; display: flex; flex-direction: column; background: var(--card); border: 1.5px solid var(--acc); overflow: hidden; font-size: 13px; }
+#buddy-review[hidden] { display: none; }
+#buddy-review header, #buddy-review footer { display: flex; align-items: center; gap: 7px; padding: 5px 6px 5px 10px; background: var(--buddy-bg); }
+#buddy-review header > .i { width: 17px; height: 17px; color: var(--buddy-green); }
+#buddy-review header > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #buddy-review header .dim { font-size: 12px; white-space: nowrap; }
+#buddy-review .sp { flex: 1; }
+#buddy-review button { min-width: 30px; min-height: 30px; } #buddy-review button .i { width: 15px; height: 15px; }
+#buddy-review footer button { display: flex; align-items: center; gap: 5px; padding: 0 9px; } #buddy-review footer button:last-child { color: var(--acc); }
+#buddy-review ul { list-style: none; margin: 0; padding: 6px; overflow-y: auto; display: grid; gap: 5px; }
+#buddy-review p { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#buddy-review details { padding: 4px 10px; max-height: 130px; overflow-y: auto; flex: none; color: var(--mute); font-size: 12px; }
+.be { padding: 2px 4px 6px 9px; border: 1px solid color-mix(in srgb, var(--buddy-green) 45%, var(--line)); border-left: 3px solid var(--buddy-green); border-radius: 4px 9px 9px 9px; cursor: pointer; }
+.be:hover { background: color-mix(in srgb, var(--buddy-green) 6%, transparent); }
+.beh { display: flex; align-items: center; gap: 6px; } .beh > .i { width: 13px; height: 13px; color: var(--buddy-green); }
+.be .no { font-size: 11.5px; min-height: 0; line-height: 1; } .be [data-buddy='accept'] { color: var(--acc); }
+.be del { color: light-dark(#c92a2a, #ff8a7a); } .be ins { color: light-dark(#2b7a0b, #87ed26); text-decoration: none; background: color-mix(in srgb, var(--buddy-green) 14%, transparent); border-radius: 3px; }
+.be.delete p:first-of-type { text-decoration: line-through; color: var(--mute); }
+.it.bprop, #cmts .cb.bprop { outline: 2px dashed var(--buddy-green); outline-offset: 1px; }
+@media (max-width: 700px) { #buddy-review { left: 8px; right: 8px; top: auto; bottom: 74px; width: auto; max-height: 55dvh; } #buddy-review button { min-width: 38px; min-height: 38px; } }

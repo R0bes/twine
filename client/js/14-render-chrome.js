@@ -13,6 +13,7 @@ function renderTools() {
     `<button data-act="metam" class="${metaView().off || metaFiltered(metaView()) || metaView().hide.length ? 'on' : ''}" data-tip="Kommentare und Analysen" aria-label="Kommentare und Analysen">${ic('commentlayout')}</button>` +
     (me ? `<button class="participant-trigger" data-act="participants" data-tip="Gesprächsteilnehmende" aria-label="Gesprächsteilnehmende">${['a', 'b'].map(p => participantAvatar(p)).join('')}</button>` : ''));
   $('#buddy-dock').hidden = !me;
+  if (typeof renderReview === 'function') renderReview();
   vp.className = linkFrom || tool === 'ref' ? 'mk' : 'pan';
   vp.classList.toggle('redit', !!(me && sel && refEdit === sel));
   applyPanMode();

@@ -118,7 +118,11 @@ async function stepBuddyHistory(from, to, action) {
     }
   } finally {
     buddyHistoryBusy = false;
-    if (cur === board) { editingId = null; render(); }
+    if (cur === board) {
+      editingId = null;
+      render();
+      refreshReview().catch(() => {});
+    }
   }
 }
 function doUndo() {

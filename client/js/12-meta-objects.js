@@ -271,7 +271,7 @@ function renderComments() {
     for (const n of [root, ...replies]) {
       const cards = refsOf(n).map(id => items.get(id)).filter(it => it?.type === 'card');
       const off = dim || (focusF.size > 0 && cards.length > 0 && cards.every(filtDim));
-      const el = element(n.id, `mnote${isBuddy(n) ? ' meta-note' : ''}${sel === n.id ? ' csel' : ''}${off ? ' fdim' : ''}${
+      const el = element(n.id, `mnote${isBuddy(n) ? ' meta-note' : ''}${sel === n.id ? ' csel' : ''}${off ? ' fdim' : ''}${proposalFor(n.id) ? ' bprop' : ''}${
         refsOf(n).includes(sel) ? ' mrel' : ''}`, noteHTML(n), isBuddy(n) ? 'var(--buddy-green)' : pc(ab(n.by)));
       if (n !== root && placed(n)) add(block(n.id, num(n.ts), 0, placed(n)), n.id, el);
       else add(b, n.id, el, n === root ? 0 : 24);

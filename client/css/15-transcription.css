@@ -261,4 +261,3 @@ body.shared #now-card { outline: 2px solid var(--acc); outline-offset: 3px; bord
 .revision-footer .mini { min-width: 24px; min-height: 24px; color: var(--mute); opacity: .8; }
 .revision-footer .mini .i { width: 14px; height: 14px; }
 .revision-footer .mini:hover, .revision-footer .mini.on { opacity: 1; }
-:root { --buddy-green: light-dark(#438900, #87ed26); }

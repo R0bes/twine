@@ -28,6 +28,7 @@ const items = store => Object.fromEntries(store.query('items').map(x => [x.id, x
 test('comments and first Buddy notes become meta objects without losing anything', t => {
   const old = {
     'items/c2': card('b', 'zwei', 2), 'items/c1': card('a', 'eins', 1), 'items/d': card('a', 'Vorschlag', 3, { draft: true }),
+    'items/sec': card('a', '', 0, { role: 'abschnitt', transcription: true }),
     'items/x': { type: 'cmt', bid: 'abc', on: 'c1', by: 'b', text: 'Notiz', ts: 5, px: 700, py: 90 },
     'items/y': { type: 'cmt', bid: 'abc', on: 'x', by: 'a', text: 'Antwort', ts: 6 },
     'items/z': { type: 'meta', bid: 'abc', origin: 'buddy', text: 'Beobachtung', cardIds: ['c1', 'c2'], ts: 7 },
@@ -36,11 +37,14 @@ test('comments and first Buddy notes become meta objects without losing anything
   const b = board(t, old), now = items(b.store);
   assert.deepEqual(now.x, { bid: 'abc', by: 'b', text: 'Notiz', ts: 5, px: 700, py: 90, type: 'meta', origin: 'human', kind: 'kommentar', refs: ['c1'], no: 1 });
   assert.deepEqual([now.y.refs, now.y.no, now.z.refs, now.z.kind, now.z.no], [['x'], 2, ['c1', 'c2'], 'beobachtung', 3]);
+  assert.equal(now.sec.no, undefined, 'the hidden section of a recording has no number');
+  delete now.sec;
   assert.deepEqual([now.c1.no, now.c2.no, now.d.no, now.r.no], [1, 2, undefined, 1], 'numbered in reading order, proposals later');
   assert.deepEqual(now.r.dst, { id: 'x' }, 'references keep their target');
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(b.data, 'pre-meta', 'abc.json.v2'))).docs, old, 'the original stays');
   b.store.persist();
-  assert.deepEqual(items(b.open()), now, 'the second start changes nothing');
+  const { sec, ...second } = items(b.open());
+  assert.deepEqual(second, now, 'the second start changes nothing');
   // a browser that still runs the old page
   b.store.write('set', 'items/late', { type: 'cmt', bid: 'abc', on: 'c2', by: 'a', text: 'spät', ts: 9 });
   assert.deepEqual([b.store.get('items/late').type, b.store.get('items/late').refs], ['meta', ['c2']]);
