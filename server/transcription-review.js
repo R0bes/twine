@@ -118,9 +118,11 @@ function cardTimings(state, store) {
     if (!Number.isFinite(start)) continue;
     const input = inputs.findLast(i => i.wordStart <= source.wordStart);
     const elapsedMs = Math.max(0, Math.round(start * 1000));
+    // Where the words are inside their own recording; elapsedMs counts through all recordings of the board.
+    const sourceMs = Math.max(0, Math.round((start - (input?.audioStart ?? 0)) * 1000));
     const ts = Number.isFinite(input?.recordedAt) ?
       Math.round(input.recordedAt + (start - input.audioStart) * 1000) : null;
-    out[source.wordStart + '-' + source.wordEnd] = { elapsedMs, ts, input: input?.wordStart ?? 0 };
+    out[source.wordStart + '-' + source.wordEnd] = { elapsedMs, sourceMs, ts, input: input?.wordStart ?? 0 };
   }
   return out;
 }
@@ -136,6 +138,8 @@ function transcriptionView(state, { busy = false, recording = false, store = nul
     total: state.words.length, covered, raw: state.words.slice(covered, covered + 45).map(w => w[1]).join(' '),
     transcript: transcriptText(state.words),
     mode: state.mode, source: state.source, fileName: state.fileName,
+    ...(state.inputs ? { inputs: state.inputs.map(({ id, source, fileName, wordStart, audioStart, audioEnd, recordedAt, speakers }) =>
+      ({ id, source, fileName, wordStart, audioStart, audioEnd, recordedAt, speakers })) } : {}),
     ...(statements ? { sampleRate: state.sampleRate, detected: !!state.detected,
       unassignedText: transcriptText(state.words.slice(statements.at(-1)?.end ?? 0)) } : {}),
     error: state.error, busy, recording, revision: state.revision, metrics: state.metrics,

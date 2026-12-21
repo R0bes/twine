@@ -199,9 +199,9 @@ test('source timings distinguish recording dates from elapsed audio and follow s
   s.batch([['items/a', { source: { recordingId: 'r', wordStart: 0, wordEnd: 1 } }],
     ['items/b', { source: { recordingId: 'r', wordStart: 2, wordEnd: 2 } }]]);
   assert.deepEqual(cardTimings(state, s), {
-    '0-1': { elapsedMs: 0, ts: null, input: 0 },
-    '2-2': { elapsedMs: 10500, ts: recordedAt + 500, input: 2 }
+    '0-1': { elapsedMs: 0, sourceMs: 0, ts: null, input: 0 },
+    '2-2': { elapsedMs: 10500, sourceMs: 500, ts: recordedAt + 500, input: 2 }
   });
   s.batch([['items/a', { source: { recordingId: 'r', wordStart: 1, wordEnd: 1 } }]]);
-  assert.deepEqual(cardTimings(state, s)['1-1'], { elapsedMs: 3000, ts: null, input: 0 });
+  assert.deepEqual(cardTimings(state, s)['1-1'], { elapsedMs: 3000, sourceMs: 3000, ts: null, input: 0 });
 });

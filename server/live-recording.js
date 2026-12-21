@@ -25,7 +25,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
   }
   let settings, buffer, rawOnly = false;
   let stream, fd, state, finished = false, processing = null, ending = false;
-  let timeOffset = 0, wordOffset = 0, knownVoices = {}, order, publishError = null;
+  let timeOffset = 0, wordOffset = 0, byteOffset = 0, knownVoices = {}, order, publishError = null, cancelled = false;
   const save = () => {
     fs.writeFileSync(file + '.tmp', JSON.stringify(state), { mode: 0o600 });
     fs.renameSync(file + '.tmp', file);
@@ -42,7 +42,13 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
   }
   function speakersDetected(event) {
     if (finished) return;
-    order ||= state.source === 'file' ? recognizeSpeakers(event.voices, knownVoices) : speakerOrder(knownVoices);
+    if (!order && state.source === 'file') {
+      const found = recognizeSpeakers(event.voices, knownVoices);
+      order = found.order;
+      // The speaker numbers of a file mean nothing outside of it. Tell people when only their order was assumed.
+      state.inputs.at(-1).speakers = found.sure ? 'recognized' : 'assumed';
+    }
+    order ||= speakerOrder(knownVoices);
     if (assignSpeakers(state, event, order)) {
       state.revision++;
       save();
@@ -102,15 +108,36 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
     })().finally(() => { processing = null; });
     return processing;
   }
+  // A file that failed or was cancelled leaves nothing behind, so it can be tried again in the same place.
+  function rollBack() {
+    fs.ftruncateSync(fd, byteOffset);
+    fs.closeSync(fd);
+    fd = undefined;
+    if (previous) {
+      state = { ...previous, revision: state.revision + 1, recording: false };
+      save();
+    } else {
+      for (const leftover of [file, audio]) fs.rmSync(leftover, { force: true });
+      state = null;
+    }
+  }
   async function finish(error = null) {
     if (finished) return;
     finished = true;
+    if (cancelled) error = null;
     clearTimeout(startTimer);
     clearTimeout(processTimer);
     clearInterval(keepAlive);
     try {
+      if (rawOnly && state?.source === 'file' && fd !== undefined && (error || cancelled) &&
+          state.words.length === wordOffset) {
+        rollBack();
+        send({ type: 'end', error, cancelled });
+        return;
+      }
       if (fd !== undefined) { fs.closeSync(fd); fd = undefined; }
       if (state) {
+        if (state.inputs) state.inputs.at(-1).audioEnd = state.audioBytes / (2 * state.sampleRate);
         await processing?.catch(() => { state.error = 'Reconstruction failed'; });
         if (!rawOnly) {
           if (!error) await kick(true).catch(() => { state.error = 'Reconstruction failed'; });
@@ -133,7 +160,11 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
   const keepAlive = setInterval(() => ws.ping?.(), 25000).unref();
   ws.on('error', () => { if (stream) stream.abort(); else void finish('Browser error'); });
   ws.on('close', () => {
-    if (stream && !ending && !finished) {
+    if (stream && !ending && !finished && state?.source === 'file') {
+      // Only a part of the file has arrived.
+      cancelled = true;
+      stream.abort();
+    } else if (stream && !ending && !finished) {
       ending = true;
       try { stream.end(); } catch { stream.abort(); }
     } else if (!stream) void finish('Browser disconnected');
@@ -173,6 +204,7 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
           words: [], cards: [], revision: 0 };
         const audioBytes = fs.fstatSync(fd).size;
         wordOffset = base.words.length;
+        byteOffset = audioBytes;
         timeOffset = audioBytes / (2 * msg.sampleRate);
         state = { ...base, revision: base.revision + (previous ? 1 : 0),
           error: null, recording: true, sampleRate: msg.sampleRate, audioBytes,
@@ -190,7 +222,9 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
           if (!base.inputs && Number.isFinite(base.clock)) inputs.push({
             wordStart: base.clockFrom ?? 0, audioStart: 0, recordedAt: base.clock
           });
-          inputs.push({ wordStart: wordOffset, audioStart: timeOffset,
+          inputs.push({ id: typeof msg.inputId === 'string' && /^[\w-]{1,64}$/.test(msg.inputId) ? msg.inputId : crypto.randomUUID(),
+            source: msg.source, ...(state.fileName ? { fileName: state.fileName } : {}),
+            wordStart: wordOffset, audioStart: timeOffset,
             recordedAt: msg.source === 'file' && Number.isSafeInteger(msg.recordedAt) &&
               msg.recordedAt >= 0 && msg.recordedAt < 8640000000000000 ? msg.recordedAt : null });
           state.inputs = inputs;
@@ -235,6 +269,9 @@ function attachRecording(ws, { file, boardId, authorized, participants, connect 
           state.revision++;
           save();
         }
+      } else if (msg.type === 'cancel' && stream && state?.source === 'file') {
+        cancelled = true;
+        stream.abort();
       } else if (msg.type === 'end' && stream && !ending) {
         ending = true; stream.end();
       } else throw new Error('Invalid recording command');

@@ -311,7 +311,7 @@ function cardHTML(it) {
     btip += q === 'open' ? ' · offen' : ' · beantwortet';
   }
   if (it.draft) btip += ' · automatisch erkannter Vorschlag';
-  else if (it.source?.recordingId) btip += ' · aus einer Aufnahme';
+  else if (it.source?.recordingId) btip += ' · aus ' + (inputOf(it)?.fileName ? `„${inputOf(it).fileName}“` : 'einer Aufnahme');
   const badge = (x = '') => `<span class="ab${bcls}" style="--rk:${AK[kd]}" data-tip="${esc(btip)}"${x}>${icN(bic)}</span>`;
   let icon = '';
   icon = own && me ? '' : badge(` data-artopen="${esc(id)}"`);
@@ -534,7 +534,7 @@ function renderFlow() {
   });
   if (open) closeSec();
   if (drafts.length) {
-    h += `<div class="draft-area" aria-label="Vorschläge">${draftToolbar('top')}${drafts.map((it, i) => (i ? draftMergeButton(drafts[i - 1], it) : '') + cardHTML(it)).join('')}${draftToolbar('bottom')}</div>`;
+    h += `<div class="draft-area" aria-label="Vorschläge">${draftToolbar('top')}${drafts.map((it, i) => draftInputHeader(drafts[i - 1], it) + (i ? draftMergeButton(drafts[i - 1], it) : '') + cardHTML(it)).join('')}${draftToolbar('bottom')}</div>`;
   }
   h += nowCard;
   morph($('#flow'), h);

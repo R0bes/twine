@@ -7,12 +7,15 @@ const trPath = v => 'boards/' + encodeURIComponent(v.board) + '/transcription';
 function syncTranscriptionCard() {
   if (!cur || !me) return;
   if (tr?.board !== cur) {
-    tr?.capture?.stop();
+    // A file that is complete on the server is finished there; the rest is dropped with the queue.
+    if (tr?.capture?.cancel) tr.capture.cancel({ keepComplete: true });
+    else tr?.capture?.stop();
     tr?.sampling?.cancel();
     if (trPoll) clearInterval(trPoll);
     const v = tr = { board: cur, state: null, capture: null, loaded: false, fetching: false,
-      notice: '', last: null, queue: [],
-      voices: null, voiceSetup: false, pendingFile: null, sampling: null, durations: {}, timings: {}, pendingRecordedAt: null };
+      notice: '', last: null,
+      queue: [], held: '', // recordings waiting for their turn; held: why the first one waits for a person
+      voices: null, voiceSetup: false, sampling: null, durations: {}, timings: {} };
     void refreshTranscription(v);
     trPoll = setInterval(() => {
       if (tr === v && cur === v.board) void refreshTranscription(v);
@@ -39,7 +42,9 @@ async function refreshTranscription(v) {
       v.capture.pending = v.capture.pending.filter(word => word[0] >= v.state.total);
     if (state && v.last && state.total >= v.last.total) v.last = null;
     paintTranscription();
-    if (!v.capture && !state?.recording && v.queue.length) { const next = v.queue.shift(); void startRawTranscription(next.file, next.recordedAt); }
+    const waiting = v.queue.length;
+    startNextInput(v);
+    if (v.queue.length !== waiting) paintTranscription();
   } catch (e) {
     if (tr === v && !v.loaded) toast('Transkription konnte nicht geladen werden.', 3000, true);
   } finally { v.fetching = false; }
@@ -62,7 +67,7 @@ function renderTranscriptionCard() {
 
       <div class="tc-progress" role="status" hidden><span class="tc-spinner">${ic('spinner')}</span><span class="tc-progress-text"></span></div>
       <div class="tx tc-text"><span class="tc-final"></span><span class="tc-partial"></span></div>
-      <div class="tc-input-controls"><button class="mini tc-recorder-open" data-tr-action="recorder" aria-label="Aufnahmeansicht" title="Aufnahmeansicht" hidden>${ic('i_wichtig')}</button><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
+      <div class="tc-input-controls"><button class="mini tc-recorder-open" data-tr-action="recorder" aria-label="Aufnahmeansicht" title="Aufnahmeansicht" hidden>${ic('i_wichtig')}</button><button class="mini tc-cancel" data-tr-action="cancel" aria-label="Transkription abbrechen" title="Transkription abbrechen" hidden>${ic('x')}</button><button class="mini tc-stop" data-tr-action="stop" aria-label="Transkription beenden" title="Transkription beenden">${ic('stopq')}</button></div>
       <div class="tc-queue" role="status" hidden></div>
     </article>`;
     const controls = host.querySelector('.tc-input-controls');
@@ -132,9 +137,10 @@ function renderTranscriptionCard() {
   host.querySelector('.tc-recorder-open').hidden = !(c?.showBoard && !c.stopping && recorderScreen.matches);
   stop.disabled = !!c?.stopping;
   host.querySelector('.tc-voices-open').hidden = !me || recording || !tr.voices || tr.voiceSetup;
-  const queue = host.querySelector('.tc-queue');
-  queue.hidden = !tr.queue.length;
-  queue.textContent = tr.queue.length + (tr.queue.length === 1 ? ' Audioeingabe wartet.' : ' Audioeingaben warten.');
+  const cancel = host.querySelector('.tc-cancel');
+  cancel.hidden = !(fileBusy && c);
+  cancel.disabled = !!c?.cancelled;
+  const queueChanged = renderInputQueue(host.querySelector('.tc-queue'));
   let textChanged = false;
   const raw = host.querySelector('.tc-raw');
   const showRaw = (recording && isLive) || !!text || !!partial;
@@ -160,11 +166,46 @@ function renderTranscriptionCard() {
   const noticeChanged = notice.textContent !== noticeText;
   notice.textContent = noticeText;
   notice.hidden = !notice.textContent;
-  return changed || voicesChanged || textChanged || statusChanged || noticeChanged || rawVisibilityChanged;
+  return changed || voicesChanged || queueChanged || textChanged || statusChanged || noticeChanged || rawVisibilityChanged;
+}
+
+// Files and recordings that wait for their turn. A failed file holds the queue, so the order of the conversation stays.
+function renderInputQueue(el) {
+  const waiting = tr.voiceSetup === 'start' && !tr.held ? tr.queue.slice(1) : tr.queue;
+  const html = (tr.held ? `<div class="tc-held">${ic('broken')}<span>${esc(tr.held)}</span><button class="mini" data-tr-action="queue-retry">Erneut versuchen</button><button class="mini" data-tr-action="queue-skip">Überspringen</button></div>` : '') +
+    (waiting.length ? `<ol>${waiting.map(item => {
+      const start = inputStart(item);
+      return `<li><span>${esc(item.file ? item.file.name : 'Mikrofonaufnahme')}</span>${start != null ? `<span class="dim">${esc(dayLbl(new Date(start)))} ${clockText(start)}</span>` : ''}<button class="mini" data-tr-action="queue-remove" data-id="${esc(item.id)}" title="Aus der Warteschlange nehmen" aria-label="Aus der Warteschlange nehmen">${ic('x')}</button></li>`;
+    }).join('')}</ol>` : '');
+  if (el.dataset.view === html) return false;
+  el.dataset.view = html;
+  el.innerHTML = html;
+  el.hidden = !html;
+  return true;
+}
+/* A file of an import knows its neighbours: its start is worked out when needed, because decoding may show that a
+   file before it is a little longer or shorter than its header said. */
+const inputStart = item => item.batch ? planAudioImport(item.batch)[item.batch.indexOf(item)].start : null;
+function startNextInput(v) {
+  // The connection broke after the whole file had arrived: the server finished it on its own.
+  while (!v.capture && !v.state?.recording && v.state?.inputs?.some(input => input.id === v.queue[0]?.id)) {
+    v.queue.shift();
+    v.held = '';
+  }
+  if (tr !== v || !v.loaded || v.capture || v.sampling || v.voiceSetup || v.held || v.state?.recording || !v.queue.length) return;
+  void startRawTranscription(v.queue.shift());
+}
+function queueAction(action, id) {
+  if (action === 'queue-remove') tr.queue = tr.queue.filter(item => item.id !== id);
+  if (action === 'queue-skip') tr.queue.shift();
+  if (action !== 'queue-remove' || !tr.queue.length) tr.held = '';
+  tr.notice = '';
+  startNextInput(tr);
+  paintTranscription();
 }
 
 // "Who is who": a short sample per person, so cards carry the right name from the first sentence on.
-const VOICE_SAMPLE_SECONDS = 6;
+let VOICE_SAMPLE_SECONDS = 6;
 const personLabel = p => pname(p) === '?' ? 'Person ' + p.toUpperCase() : pname(p);
 
 function renderVoiceSetup(panel) {
@@ -193,7 +234,7 @@ function renderVoiceSetup(panel) {
       ${button('voice-sample', ic('mic') + (voices[p] ? ' Neu aufnehmen' : ' Aufnehmen'), `data-person="${p}" aria-label="Stimmprobe von ${esc(setupName(p))} aufnehmen"${sampling ? ' disabled' : ''}`)}
     </div>`).join('')}
     <div class="tc-voice-actions">
-      ${voiceSetup === 'start' ? button('voices-start', tr.pendingFile ? 'Transkription starten' : 'Aufnahme starten', sampling ? 'disabled' : '') : ''}
+      ${voiceSetup === 'start' ? button('voices-start', tr.queue[0]?.file ? 'Transkription starten' : 'Aufnahme starten', sampling ? 'disabled' : '') : ''}
       ${known ? button('voices-delete', 'Stimmprofile löschen', sampling ? 'disabled' : '') : ''}
       ${button('voices-close', voiceSetup === 'start' ? 'Abbrechen' : 'Schließen')}
     </div>`;
@@ -274,10 +315,11 @@ async function voiceAction(button) {
     try { v.voices = (await api('DELETE', 'boards/' + encodeURIComponent(v.board) + '/voices')).voices; }
     catch { toast('Stimmprofile konnten nicht gelöscht werden.', 3000, true); }
   } else {
+    const starting = v.voiceSetup === 'start';
     if (action === 'voices-close') v.sampling?.cancel();
     v.voiceSetup = action === 'voices' ? 'manage' : false;
-    if (action === 'voices-start') { const file = v.pendingFile, recordedAt = v.pendingRecordedAt; v.pendingFile = null; v.pendingRecordedAt = null; void startRawTranscription(file, recordedAt); }
-    if (action === 'voices-close') { v.pendingFile = null; v.pendingRecordedAt = null; }
+    if (action === 'voices-close' && starting) v.queue = [];
+    startNextInput(v);
   }
   if (tr === v) paintTranscription();
 }
@@ -290,38 +332,9 @@ function paintTranscription() {
   renderRecorder();
 }
 
-function chooseRecordingStart(file) {
-  if (!file || !me || !tr) return;
-  if (!file.size || file.size > AUDIO_QUOTA) return toast('Audiodatei ist leer oder zu groß.', 4000, true);
-  const board = cur;
-  const dialog = document.createElement('dialog');
-  dialog.className = 'recording-start';
-  dialog.innerHTML = `<form><div class="recording-start-head">${ic('audiofile')}<strong>Aufnahmebeginn</strong><button type="button" class="recording-cancel" title="Abbrechen" aria-label="Abbrechen">${ic('x')}</button></div><div class="recording-filename">${esc(file.name)}</div>
-    <input type="datetime-local" step="1" aria-label="Aufnahmebeginn (optional)" name="recordedAt">
-    <small>Optional · ohne Angabe läuft die Zeitachse relativ zur Audiodauer.</small>
-    <button class="recording-continue" type="submit" title="Weiter" aria-label="Weiter">${ic('check')}</button></form>`;
-  document.body.append(dialog);
-  dialog.addEventListener('close', () => dialog.remove(), { once: true });
-  dialog.querySelector('.recording-cancel').onclick = () => dialog.close();
-  dialog.querySelector('form').onsubmit = e => {
-    e.preventDefault();
-    const value = dialog.querySelector('input').value;
-    const recordedAt = value ? new Date(value).getTime() : null;
-    if (value && !Number.isFinite(recordedAt)) return;
-    dialog.close();
-    if (cur === board) queueRawInput(file, recordedAt);
-  };
-  dialog.showModal();
-}
-
 function selectAudioFile() {
   syncTranscriptionCard();
-  if (!tr || !me) return;
-  const input = Object.assign(document.createElement('input'), {
-    type: 'file', accept: 'audio/*,.wav,.mp3,.m4a,.mp4,.ogg,.opus,.flac,.aac,.webm'
-  });
-  input.onchange = () => { if (input.files?.[0]) chooseRecordingStart(input.files[0]); };
-  input.click();
+  if (tr && me) chooseAudioFiles(openAudioImport);
 }
 
 for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) document.addEventListener(type, e => {
@@ -338,14 +351,15 @@ for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) document.addE
     e.dataTransfer.dropEffect = 'copy';
     now.classList.add('audio-drop');
   } else if (type === 'drop') {
-    if (e.dataTransfer.files.length !== 1) return toast('Bitte eine Audiodatei auswählen.', 3000, true);
-    chooseRecordingStart(e.dataTransfer.files[0]);
+    if (e.dataTransfer.files.length) openAudioImport(e.dataTransfer.files);
   }
 });
 document.addEventListener('click', e => {
   const button = e.target.closest('[data-tr-action]');
   if (!button) return;
   if (button.dataset.trAction === 'stop') tr?.capture?.stop();
+  else if (button.dataset.trAction === 'cancel') tr?.capture?.cancel?.();
+  else if (button.dataset.trAction.startsWith('queue')) queueAction(button.dataset.trAction, button.dataset.id);
   else if (button.dataset.trAction.startsWith('voice')) void voiceAction(button);
   else if (button.dataset.trAction === 'mark') markRecording(button);
   else if (button.dataset.trAction.startsWith('recorder')) {
@@ -356,20 +370,19 @@ document.addEventListener('click', e => {
 
 const MIC_AUDIO = { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 const FILE_SAMPLE_RATE = 16000, AUDIO_QUOTA = 512 * 1024 * 1024;
-function queueRawInput(file = null, recordedAt = null) {
+const queueRawInput = () => enqueueInputs([{ id: uid(), file: null }]);
+const queueAudioFiles = entries => enqueueInputs(entries.map(entry => Object.assign(entry, { batch: entries })));
+function enqueueInputs(inputs) {
   syncTranscriptionCard();
   if (!tr || !me) return;
   if (!tr.loaded) return toast('Bitte warten, bis das Board geladen ist.', 2000, true);
-  if (file && (!file.size || file.size > AUDIO_QUOTA)) return toast('Audiodatei ist leer oder zu groß.', 4000, true);
-  if (tr.capture || tr.state?.recording || tr.queue.length) {
-    tr.queue.push({ file, recordedAt });
-    paintTranscription();
-  } else if (!tr.state && tr.voices && (!(tr.voices.a && tr.voices.b) || ['a', 'b'].some(p => personLabel(p) === DEFAULT_PEOPLE[p].n))) {
-    tr.pendingFile = file;
-    tr.pendingRecordedAt = recordedAt;
+  const idle = !tr.capture && !tr.state?.recording && !tr.queue.length;
+  tr.queue.push(...inputs);
+  // The first recording of a board asks who is who. Nothing starts before that is settled.
+  if (idle && !tr.state && tr.voices && (!(tr.voices.a && tr.voices.b) || ['a', 'b'].some(p => personLabel(p) === DEFAULT_PEOPLE[p].n)))
     tr.voiceSetup = 'start';
-    paintTranscription();
-  } else void startRawTranscription(file, recordedAt);
+  startNextInput(tr);
+  paintTranscription();
 }
 
 const trWait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -385,7 +398,8 @@ function filePcmChunk(decoded, start, end) {
   return chunk;
 }
 
-async function startRawTranscription(file = null, recordedAt = null) {
+async function startRawTranscription(input = { id: uid(), file: null }) {
+  const { file } = input;
   syncTranscriptionCard();
   if (!tr || tr.capture || tr.sampling || tr.state?.recording || !me) return;
   if (!tr.loaded) return toast('Bitte warten, bis das Board geladen ist.', 2000, true);
@@ -397,7 +411,7 @@ async function startRawTranscription(file = null, recordedAt = null) {
   const v = tr;
   const capture = { source: file ? 'file' : 'microphone', fileName: file?.name,
     status: file ? 'Audiodatei wird vorbereitet …' : 'Mikrofon wird vorbereitet …',
-    partial: '', pending: [], count: v.state?.total ?? 0, stopping: false };
+    partial: '', pending: [], count: v.state?.total ?? 0, stopping: false, working: !!file };
   v.capture = capture;
   v.voiceSetup = false;
   v.notice = '';
@@ -420,11 +434,17 @@ async function startRawTranscription(file = null, recordedAt = null) {
     window.removeEventListener('beforeunload', onLeaving);
     await releaseAudio();
     socket?.close();
-    if (ready) v.last = { mode: 'raw', source: capture.source, fileName: capture.fileName,
+    if (ready && !(file && (failed || capture.cancelled))) v.last = { mode: 'raw', source: capture.source, fileName: capture.fileName,
       pending: capture.pending, total: capture.count, error: failed ? message : null };
     v.capture = null;
     v.notice = message;
-    if (failed && !ready && !v.state) toast(message, 6000, true);
+    if (file && (failed || capture.cancelled)) {
+      // It keeps its place: later files would otherwise end up before it.
+      v.queue.unshift(input);
+      v.held = capture.cancelled ? `„${file.name}“ wurde abgebrochen.` : `„${file.name}“: ${message}`;
+      v.notice = '';
+      v.last = null;
+    } else if (failed && !ready && !v.state) toast(message, 6000, true);
     update();
     if (tr === v) void refreshTranscription(v);
     window.removeEventListener('pagehide', onLeave);
@@ -465,7 +485,8 @@ async function startRawTranscription(file = null, recordedAt = null) {
       if (cleaned || stopped) void lock.release(); else wake = lock;
     }).catch(() => {});
   }
-  const onLeaving = e => { if (!stopped && !cleaned) e.preventDefault(); };
+  const onLeaving = e => { if ((!stopped && !cleaned) || v.queue.length) e.preventDefault(); };
+  if (file) window.addEventListener('beforeunload', onLeaving);
   capture.stop = () => {
     if (stopped || cleaned) return;
     stopped = true;
@@ -473,10 +494,21 @@ async function startRawTranscription(file = null, recordedAt = null) {
     capture.status = 'Transkription wird abgeschlossen …';
     update();
     if (!ready) return void cleanup('Transkription abgebrochen.');
-    if (file) return sendEnd();
     if (!node) return sendEnd();
     node.port.postMessage('stop');
     timer = setTimeout(() => fail('Audioabschluss nicht bestätigt.'), 3000);
+  };
+  // Nothing of a cancelled file stays, unlike a stopped microphone recording. keepComplete leaves a file alone that
+  // the server already has as a whole.
+  if (file) capture.cancel = ({ keepComplete = false } = {}) => {
+    if (cleaned || capture.cancelled || (keepComplete && endSent)) return;
+    stopped = capture.cancelled = capture.stopping = true;
+    capture.status = 'Wird abgebrochen …';
+    if (!ready || socket?.readyState !== WebSocket.OPEN) return void cleanup();
+    socket.send(JSON.stringify({ type: 'cancel' }));
+    clearTimeout(timer);
+    timer = setTimeout(() => void cleanup(), 5000);
+    update();
   };
   async function uploadFile() {
     const step = 64 * 1024;
@@ -499,6 +531,7 @@ async function startRawTranscription(file = null, recordedAt = null) {
       context = new AudioContext({ sampleRate: v.state?.sampleRate || FILE_SAMPLE_RATE });
       decoded = await context.decodeAudioData(await file.arrayBuffer());
       if (cleaned) return;
+      input.duration = decoded.duration * 1000;
       if (!decoded.length || decoded.length * 2 > AUDIO_QUOTA) throw new Error('Dekodierte Audiodatei ist leer oder zu groß.');
       await context.close();
       if (cleaned) return;
@@ -516,7 +549,7 @@ async function startRawTranscription(file = null, recordedAt = null) {
     socket = new WebSocket(url);
     timer = setTimeout(() => fail('Keine Aufnahmeverbindung.'), 45000);
     socket.onopen = () => socket.send(JSON.stringify({ type: 'start', mode: 'raw',
-      source: capture.source, fileName: capture.fileName, recordedAt: file ? recordedAt : undefined, sampleRate: file ? decoded.sampleRate : context.sampleRate }));
+      source: capture.source, fileName: capture.fileName, inputId: input.id, recordedAt: file ? inputStart(input) ?? undefined : undefined, sampleRate: file ? decoded.sampleRate : context.sampleRate }));
     socket.onerror = () => fail('Aufnahmeverbindung fehlgeschlagen.');
     socket.onclose = ({ code }) => fail(code === 4009 ? 'Es gibt bereits eine Aufnahme oder Transkription.' : 'Aufnahmeverbindung beendet. Bitte Transkription prüfen.');
     socket.onmessage = ({ data }) => {
@@ -568,6 +601,7 @@ async function startRawTranscription(file = null, recordedAt = null) {
       } else if (event.type === 'speakers') {
         if (tr === v) void refreshTranscription(v);
       } else if (event.type === 'end') {
+        if (event.cancelled) capture.cancelled = true;
         void cleanup(event.error ? 'Transkription beendet: ' + event.error : '', !!event.error);
       } else if (event.type === 'error') fail(event.error || 'Aufnahmefehler.');
     };

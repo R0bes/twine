@@ -39,7 +39,7 @@ async function setup(t) {
   });
   await new Promise(resolve => model.listen(0, '127.0.0.1', resolve));
   const files = [];
-  const mock = { fileSpeakers: [], fileGate: null, fileRequests: 0 };
+  const mock = { fileSpeakers: [], fileGate: null, fileRequests: 0, refuseFiles: 0 };
   let voiceSamples = 0;
   const audiopsyHttp = http.createServer(async (req, res) => {
     assert.equal(req.method, 'POST');
@@ -65,6 +65,10 @@ async function setup(t) {
     if (++mock.fileRequests === 1) {
       res.writeHead(503).end();
       return;
+    }
+    if (mock.refuseFiles) {
+      mock.refuseFiles--;
+      return res.writeHead(400, { 'content-type': 'application/json' }).end('{"detail":"unreadable"}');
     }
     files.push(wav.subarray(44));
     await mock.fileGate;

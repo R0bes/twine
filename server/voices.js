@@ -46,10 +46,12 @@ function swapVoices(file) {
 const speakerOrder = voices => [...PEOPLE.filter(p => voices[p]), ...PEOPLE.filter(p => !voices[p])];
 
 // A file is transcribed without known voices; its speakers are recognized afterwards.
+// `sure` says whether at least one voice was really recognized, or the order is only assumed.
 function recognizeSpeakers(heard, voices) {
-  const score = order => order.reduce((sum, person, i) =>
-    sum + (voices[person] && validVoice(heard?.[i]) ? similarity(heard[i], voices[person]) : 0), 0);
-  return score(['b', 'a']) > score(['a', 'b']) ? ['b', 'a'] : ['a', 'b'];
+  const match = (person, i) => voices[person] && validVoice(heard?.[i]) ? similarity(heard[i], voices[person]) : 0;
+  const score = order => order.reduce((sum, person, i) => sum + match(person, i), 0);
+  const order = score(['b', 'a']) > score(['a', 'b']) ? ['b', 'a'] : ['a', 'b'];
+  return { order, sure: order.some((person, i) => match(person, i) >= SAME_PERSON) };
 }
 
 // Remembers people without a sample, so the next recording of the board keeps the assignment.

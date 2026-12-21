@@ -220,6 +220,8 @@ $('#brand').addEventListener('click', e => {
   e.preventDefault();
   const cl = document.body.classList;
   if (cl.contains('leaving')) return;
+  if ((tr?.capture || tr?.queue.length) &&
+      !confirm('Es läuft oder wartet noch eine Transkription. Board trotzdem verlassen?')) return;
   titleHome();
   cl.add('arriving', 'leaving', 'entering', 'titlebig');
   card.go('pill');

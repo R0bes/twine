@@ -114,7 +114,12 @@ function applyDraftSplit() {
   render();
 }
 
-const joinable = (a, b) => !!(me && a?.draft && b?.draft &&
+// The recording a card comes from. All recordings of a board are numbered through; each knows its first word.
+const recordingInputs = () => typeof tr !== 'undefined' && tr?.board === cur && tr.state?.inputs || [];
+const inputOf = it => it?.source?.recordingId === (typeof tr !== 'undefined' && tr?.state?.id)
+  ? recordingInputs().findLast(input => input.wordStart <= it.source.wordStart) : undefined;
+// Neighbours from different recordings stay apart: together they would have no single stretch of audio.
+const joinable = (a, b) => !!(me && a?.draft && b?.draft && inputOf(a) === inputOf(b) &&
   typeof a.source?.recordingId === 'string' && a.source.recordingId === b.source?.recordingId && a.source.wordEnd + 1 === b.source.wordStart);
 const draftToolbar = position => me ? `<div class="draft-toolbar" data-id="toolbar-${position}">
   <button class="mini" data-act="draftSwap" title="Sprecher tauschen" aria-label="Sprecher tauschen">${ic('swap')}</button>
@@ -122,6 +127,15 @@ const draftToolbar = position => me ? `<div class="draft-toolbar" data-id="toolb
 </div>` : '';
 const draftMergeButton = (a, b) => joinable(a, b)
   ? `<div class="draft-join" data-id="${esc(b.id)}"><button class="mini join" data-act="draftMerge" data-id="${esc(b.id)}" data-into="${esc(a.id)}" aria-label="Vorschläge zusammenführen" title="Vorschläge zusammenführen">${ic('merge')}</button></div>` : '';
+
+// With several recordings the proposals say where they come from, and their speakers can be swapped file by file.
+function draftInputHeader(previous, it) {
+  const input = inputOf(it);
+  if (!me || !input || recordingInputs().length < 2 || (previous && inputOf(previous) === input)) return '';
+  const unsure = input.source === 'file' && input.speakers === 'assumed';
+  return `<div class="draft-input" data-id="input-${esc(input.id || input.wordStart)}">${ic(input.source === 'file' ? 'audiofile' : 'mic')}<span class="x">${esc(input.fileName || 'Mikrofonaufnahme')}</span>${
+    unsure ? '<span class="warn">Stimmen nicht sicher erkannt</span>' : ''}<button class="mini" data-act="draftSwapInput" data-id="${esc(it.id)}" title="Sprecher dieser Aufnahme tauschen" aria-label="Sprecher dieser Aufnahme tauschen">${ic('swap')}</button></div>`;
+}
 
 function mergeDrafts(intoId, id) {
   const a = items.get(intoId), b = items.get(id);
@@ -151,13 +165,14 @@ function acceptDrafts(ids) {
   render();
 }
 
-async function swapDraftSpeakers() {
+async function swapDraftSpeakers(input = null) {
   if (!needMe()) return;
   begin();
-  for (const it of draftCards()) bump(it.id, { by: other(ab(it.by)) });
+  for (const it of draftCards()) if (!input || inputOf(it) === input) bump(it.id, { by: other(ab(it.by)) });
   commit();
   render();
-  if (!tr?.state?.detected) return;
+  // The stored voices were learned from the first recording; a mistake in a later one does not concern them.
+  if (!tr?.state?.detected || (input && input !== recordingInputs()[0])) return;
   try { await api('POST', trPath(tr), { action: 'swap-voices' }); }
   catch { toast('Die Stimmen konnten nicht getauscht werden.', 4000, true); }
 }
@@ -166,6 +181,7 @@ function draftAction(action, { id, into }) {
   if (action === 'draftAccept') acceptDrafts([id]);
   else if (action === 'draftAcceptAll') acceptDrafts(draftCards().map(it => it.id));
   else if (action === 'draftSwap') void swapDraftSpeakers();
+  else if (action === 'draftSwapInput') void swapDraftSpeakers(inputOf(items.get(id)));
   else if (action === 'draftSplit') startDraftSplit(id);
   else if (action === 'draftSplitApply') applyDraftSplit();
   else if (action === 'draftMerge') mergeDrafts(into, id);

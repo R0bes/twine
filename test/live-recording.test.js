@@ -364,3 +364,62 @@ test('a full board keeps the recording and reports it', async t => {
   assert.equal(f.read().words.length, 3);
   assert.match(f.read().error, /could not be stored/);
 });
+
+const pcm = Buffer.alloc(16000 * 2); // one second
+async function sendFile(f, { inputId, fileName, recordedAt, words = [], fail, cancel, leave }) {
+  f.ws = new Browser();
+  const closed = once(f.ws, 'close');
+  f.start({ mode: 'raw', source: 'file', sampleRate: 16000, inputId, fileName, recordedAt });
+  f.ws.emit('message', pcm, true);
+  if (leave) f.ws.close();
+  else if (cancel) f.ws.command('cancel');
+  else if (fail) f.events.emit('failure', fail);
+  else {
+    f.events.emit('final', { type: 'final', words });
+    f.ws.command('end');
+  }
+  await closed;
+  f.events.removeAllListeners();
+  return f.ws.messages.at(-1);
+}
+
+test('several files keep their own identity, place and time in one conversation', async t => {
+  const f = fixture(t), day = Date.UTC(2026, 11, 20, 22, 59, 59);
+  await sendFile(f, { inputId: 'one', fileName: 'one.m4a', recordedAt: day, words: [[0, 'Hello.', 0.2, 0.6, 1]] });
+  await sendFile(f, { inputId: 'two', fileName: 'two.m4a', recordedAt: day + 61000, words: [[0, 'Again.', 0.1, 0.4, 1]] });
+  const state = f.read();
+  assert.deepEqual(state.inputs.map(({ id, fileName, wordStart, audioStart, audioEnd, recordedAt }) =>
+    [id, fileName, wordStart, audioStart, audioEnd, recordedAt]),
+  [['one', 'one.m4a', 0, 0, 1, day], ['two', 'two.m4a', 1, 1, 2, day + 61000]]);
+  const { cardTimings } = require('../server/transcription-review');
+  assert.deepEqual(cardTimings(state, f.store), {
+    '0-0': { elapsedMs: 200, sourceMs: 200, ts: day + 200, input: 0 },
+    '1-1': { elapsedMs: 1100, sourceMs: 100, ts: day + 61100, input: 1 }
+  });
+});
+
+test('a failed, cancelled or half-sent file leaves nothing behind and can be tried again', async t => {
+  const f = fixture(t);
+  assert.deepEqual(await sendFile(f, { inputId: 'bad', fail: 'HTTP 503' }), { type: 'end', error: 'HTTP 503', cancelled: false });
+  assert.ok(!fs.existsSync(f.file) && !fs.existsSync(f.audio), 'a first file that fails does not occupy the board');
+  await sendFile(f, { inputId: 'one', words: [[0, 'Hello.', 0, 0.5, 1]] });
+  const revision = f.read().revision;
+  for (const how of [{ fail: 'HTTP 503' }, { cancel: true }, { leave: true }]) {
+    await sendFile(f, { inputId: 'two', ...how });
+    assert.deepEqual(f.read().inputs.map(input => input.id), ['one']);
+    assert.equal(f.read().recording, false);
+    assert.equal(fs.statSync(f.audio).size, pcm.length);
+  }
+  assert.ok(f.read().revision > revision, 'browsers notice the change');
+  await sendFile(f, { inputId: 'two', words: [[0, 'Again.', 0, 0.5, 1]] });
+  assert.deepEqual(f.read().inputs.map(input => [input.id, input.audioStart]), [['one', 0], ['two', 1]]);
+  assert.equal(f.drafts().length, 2);
+});
+
+test('speaker numbers of a file are only trusted when a voice was recognized', () => {
+  const { recognizeSpeakers } = require('../server/voices');
+  const voice = i => Array.from({ length: 192 }, (_, k) => +(k === i));
+  assert.deepEqual(recognizeSpeakers([voice(1), voice(0)], { a: voice(0), b: voice(1) }), { order: ['b', 'a'], sure: true });
+  assert.deepEqual(recognizeSpeakers([voice(5), voice(6)], { a: voice(0), b: voice(1) }), { order: ['a', 'b'], sure: false });
+  assert.deepEqual(recognizeSpeakers([voice(5)], {}), { order: ['a', 'b'], sure: false });
+});

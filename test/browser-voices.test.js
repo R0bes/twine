@@ -9,6 +9,7 @@ test('browser: voices', { skip }, async t => {
   await t.test('voice samples name the speakers, and cards appear while recording', { timeout: 60000 }, async () => {
     const { page, frame } = await rawBoard('Samples');
     const index = streams.length;
+    await frame.evaluate(() => { VOICE_SAMPLE_SECONDS = 1; });
     await frame.click('#now-card [data-act="mic"]');
     for (const person of ['a', 'b']) {
       await frame.waitForSelector(`[data-tr-action="voice-sample"][data-person="${person}"]:not([disabled])`, { visible: true });

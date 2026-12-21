@@ -11,6 +11,7 @@ test('browser: files', { skip }, async t => {
     const index = files.length;
     const [chooser] = await Promise.all([page.waitForFileChooser(), frame.click('#now-card [data-act="audiofile"]')]);
     await chooser.accept([fixture]);
+    await frame.waitForSelector('.recording-start .recording-continue:not([disabled])');
     await frame.click('.recording-start .recording-continue');
     await frame.waitForSelector('[data-tr-action="voices-start"]', { visible: true });
     assert.equal(await frame.$eval('.tc-person-name[data-person="a"]', el => el.value), 'File');
@@ -75,8 +76,13 @@ test('browser: files', { skip }, async t => {
       page.waitForFileChooser(), reopened.click('#now-card [data-act="audiofile"]')
     ]);
     await nextFile.accept([fixture]);
-    await reopened.waitForSelector('.recording-start input', { visible: true });
-    await reopened.$eval('.recording-start input', el => { el.value = '2026-12-20T20:00:00'; });
+    // The board's own pickers set the beginning; they open inside the dialog.
+    await reopened.waitForSelector('.recording-start .recording-continue:not([disabled])');
+    assert.equal(await reopened.$('.recording-start input'), null, 'no native date or time field');
+    await reopened.click('.recording-start [data-ai="time"]');
+    await reopened.waitForSelector('dialog #clock [data-m="s"]', { visible: true });
+    await page.keyboard.press('Enter');
+    await reopened.waitForFunction(() => /12:00:00/.test(document.querySelector('.ai-row [data-ai="time"]').textContent));
     await reopened.click('.recording-start .recording-continue');
     await reopened.waitForFunction(() => !tr.capture && !tr.state.recording &&
       tr.state.total === 6 && draftCards().length === 1);
@@ -98,6 +104,7 @@ test('browser: files', { skip }, async t => {
       el.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
       el.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
     }, Array.from(wave));
+    await frame.waitForSelector('.recording-start .recording-continue:not([disabled])');
     await frame.click('.recording-start .recording-continue');
     await frame.waitForSelector('[data-tr-action="voices-start"]', { visible: true });
     await frame.click('[data-tr-action="voices-start"]');
@@ -108,7 +115,7 @@ test('browser: files', { skip }, async t => {
     mock.fileSpeakers = [0, 1, 1];
     let release;
     mock.fileGate = new Promise(resolve => { release = resolve; });
-    await frame.evaluate(bytes => queueRawInput(new File([new Uint8Array(bytes)], 'speech.wav')), Array.from(wave));
+    await frame.evaluate(bytes => queueAudioFiles([{ id: 'f', file: new File([new Uint8Array(bytes)], 'speech.wav'), start: null, duration: 3000 }]), Array.from(wave));
     await frame.waitForSelector('[data-tr-action="voices-start"]', { visible: true });
     await frame.click('[data-tr-action="voices-start"]');
     await frame.waitForSelector('.tc-raw .tc-progress.working .tc-spinner', { visible: true });

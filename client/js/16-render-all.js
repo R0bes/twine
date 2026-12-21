@@ -86,19 +86,22 @@ function recUpdate() {
   }
 }
 /* time picker: big clock, first the hour, then the minutes (like on a phone alarm) */
-function openClock(init, ap0, cb, had = true) {
+// inside a modal dialog the pickers must belong to it, or they would open behind it
+const pickerHost = () => [...document.querySelectorAll('dialog[open]')].at(-1) || document.body;
+// options: seconds adds a third dial, approx: false hides the "about" switch
+function openClock(init, ap0, cb, had = true, { seconds = false, approx = true } = {}) {
   if (typeof ap0 === 'function') {
     cb = ap0;
     ap0 = false;
   }
   let ap = !!ap0;
-  let [H, M] = (init || '12:00').split(':').map(Number);
+  let [H, M, S = 0] = (init || '12:00').split(':').map(Number);
   if (isNaN(H)) H = 12;
   if (isNaN(M)) M = 0;
   let mode = 'h';
   const ov = document.createElement('div');
   ov.id = 'clock';
-  document.body.appendChild(ov);
+  pickerHost().appendChild(ov);
   const R0 = 104,
     R1 = 70,
     C = 130;
@@ -111,16 +114,16 @@ function openClock(init, ap0, cb, had = true) {
         nums.push([i === 12 ? 0 : i + 12, R1, a]);
       }
     } else for (let i = 0; i < 60; i += 5) nums.push([i, R0, (i / 60) * Math.PI * 2]);
-    const val = mode === 'h' ? H : M,
+    const val = mode === 'h' ? H : mode === 'm' ? M : S,
       isIn = mode === 'h' && (H === 0 || H > 12),
-      ang = mode === 'h' ? ((H % 12) / 12) * Math.PI * 2 : (M / 60) * Math.PI * 2,
+      ang = mode === 'h' ? ((H % 12) / 12) * Math.PI * 2 : (val / 60) * Math.PI * 2,
       rr = isIn ? R1 : R0,
       hx = C + Math.sin(ang) * rr,
       hy = C - Math.cos(ang) * rr;
-    ov.innerHTML = `<div class="ck-card"><div class="cal-top"><button class="ap${ap ? ' on' : ''}" data-ap="1" aria-pressed="${ap}" aria-label="ungefähr">~</button><div class="ck-head"><button data-m="h" class="${mode === 'h' ? 'on' : ''}">${String(H).padStart(2, '0')}</button>:<button data-m="m" class="${mode === 'm' ? 'on' : ''}">${String(M).padStart(2, '0')}</button></div><button class="cok" data-ok="1" aria-label="Übernehmen">${ic('check')}</button></div>
+    ov.innerHTML = `<div class="ck-card"><div class="cal-top"><button type="button" class="ap${ap ? ' on' : ''}" data-ap="1" aria-pressed="${ap}" aria-label="ungefähr"${approx ? '' : ' hidden'}>~</button><div class="ck-head"><button type="button" data-m="h" class="${mode === 'h' ? 'on' : ''}">${String(H).padStart(2, '0')}</button>:<button type="button" data-m="m" class="${mode === 'm' ? 'on' : ''}">${String(M).padStart(2, '0')}</button>${seconds ? `:<button type="button" data-m="s" class="${mode === 's' ? 'on' : ''}">${String(S).padStart(2, '0')}</button>` : ''}</div><button type="button" class="cok" data-ok="1" aria-label="Übernehmen">${ic('check')}</button></div>
    <svg class="ck-dial" viewBox="0 0 260 260" width="260" height="260"><circle cx="${C}" cy="${C}" r="126" class="ck-face"/><line x1="${C}" y1="${C}" x2="${hx}" y2="${hy}" class="ck-hand"/><circle cx="${C}" cy="${C}" r="4" class="ck-dot"/><circle cx="${hx}" cy="${hy}" r="17" class="ck-sel"/>
-   ${nums.map(([n, r, a]) => `<text x="${C + Math.sin(a) * r}" y="${C - Math.cos(a) * r + 5}" class="${r === R1 ? 'in' : ''}${n === val ? ' on' : ''}">${mode === 'm' ? String(n).padStart(2, '0') : n}</text>`).join('')}</svg>
-   <div class="ck-bot"><button class="cdel" data-clr="1" aria-label="Uhrzeit entfernen"${had ? '' : ' disabled'}>${ic('trash')}</button><span class="sp"></span><button data-x="0" aria-label="Abbrechen">${ic('x')}</button></div>
+   ${nums.map(([n, r, a]) => `<text x="${C + Math.sin(a) * r}" y="${C - Math.cos(a) * r + 5}" class="${r === R1 ? 'in' : ''}${n === val ? ' on' : ''}">${mode === 'h' ? n : String(n).padStart(2, '0')}</text>`).join('')}</svg>
+   <div class="ck-bot"><button type="button" class="cdel" data-clr="1" aria-label="Uhrzeit entfernen"${had ? '' : ' disabled'}>${ic('trash')}</button><span class="sp"></span><button type="button" data-x="0" aria-label="Abbrechen">${ic('x')}</button></div>
    </div>`;
   };
   const pick = (e, final) => {
@@ -142,8 +145,14 @@ function openClock(init, ap0, cb, had = true) {
         setTimeout(draw, 150);
       }
     } else {
-      M = Math.round((a / (Math.PI * 2)) * 60) % 60;
+      const n = Math.round((a / (Math.PI * 2)) * 60) % 60;
+      if (mode === 'm') M = n;
+      else S = n;
       draw();
+      if (final && mode === 'm' && seconds) {
+        mode = 's';
+        setTimeout(draw, 150);
+      }
     }
   };
   let dn = false;
@@ -151,13 +160,15 @@ function openClock(init, ap0, cb, had = true) {
   const close = commit => {
     ov.remove();
     removeEventListener('keydown', kd, true);
-    if (commit) cb(clr ? '' : String(H).padStart(2, '0') + ':' + String(M).padStart(2, '0'), ap);
+    if (commit) cb(clr ? '' : String(H).padStart(2, '0') + ':' + String(M).padStart(2, '0') + (seconds ? ':' + String(S).padStart(2, '0') : ''), ap);
   };
   const kd = e => {
     if (e.key === 'Escape') {
+      e.preventDefault();
       e.stopPropagation();
       close(false);
     } else if (e.key === 'Enter') {
+      e.preventDefault();
       e.stopPropagation();
       close(true);
     }
@@ -217,7 +228,7 @@ const fmtD = d => {
         .toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' })
         .replace(',', '');
 };
-function openCal(init, ap0, cb) {
+function openCal(init, ap0, cb, { approx = true } = {}) {
   let ap = !!ap0,
     selD = init || '',
     v = new Date((init || iso(new Date())) + 'T12:00');
@@ -229,7 +240,7 @@ function openCal(init, ap0, cb) {
   const ov = document.createElement('div');
   ov.id = 'clock';
   ov.className = 'cal';
-  document.body.appendChild(ov);
+  pickerHost().appendChild(ov);
   const today = iso(new Date()),
     MN = [...Array(12)].map((_, i) => new Date(2000, i, 15).toLocaleDateString('de-DE', { month: 'short' }));
   const draw = () => {
@@ -243,20 +254,20 @@ function openCal(init, ap0, cb) {
       for (let i = 0; i < off; i++) cells.push('<i></i>');
       for (let d = 1; d <= n; d++) {
         const k = iso(new Date(Y, Mo, d, 12));
-        cells.push(`<button data-d="${k}" class="${k === selD ? 'on' : ''}${k === today ? ' td' : ''}">${d}</button>`);
+        cells.push(`<button type="button" data-d="${k}" class="${k === selD ? 'on' : ''}${k === today ? ' td' : ''}">${d}</button>`);
       }
-      nav = `<button class="cv" data-v="m">${first.toLocaleDateString('de-DE', { month: 'long' })}</button><button class="cv" data-v="y">${Y}</button>`;
+      nav = `<button type="button" class="cv" data-v="m">${first.toLocaleDateString('de-DE', { month: 'long' })}</button><button type="button" class="cv" data-v="y">${Y}</button>`;
       body = `<div class="cal-g">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(x => `<em>${x}</em>`).join('')}${cells.join('')}</div>`;
     } else if (view === 'm') {
-      nav = `<button class="cv" data-v="y">${Y}</button>`;
-      body = `<div class="cal-m">${MN.map((m, i) => `<button data-mo="${i}" class="${i === Mo ? 'on' : ''}">${m}</button>`).join('')}</div>`;
+      nav = `<button type="button" class="cv" data-v="y">${Y}</button>`;
+      body = `<div class="cal-m">${MN.map((m, i) => `<button type="button" data-mo="${i}" class="${i === Mo ? 'on' : ''}">${m}</button>`).join('')}</div>`;
     } else {
       nav = `<span class="cv">${Y0} – ${Y0 + 11}</span>`;
-      body = `<div class="cal-m">${[...Array(12)].map((_, i) => `<button data-y="${Y0 + i}" class="${Y0 + i === Y ? 'on' : ''}${Y0 + i === new Date().getFullYear() ? ' td' : ''}">${Y0 + i}</button>`).join('')}</div>`;
+      body = `<div class="cal-m">${[...Array(12)].map((_, i) => `<button type="button" data-y="${Y0 + i}" class="${Y0 + i === Y ? 'on' : ''}${Y0 + i === new Date().getFullYear() ? ' td' : ''}">${Y0 + i}</button>`).join('')}</div>`;
     }
     const sd = new Date(selD + 'T12:00');
-    ov.innerHTML = `<div class="ck-card"><div class="cal-top"><button class="ap${ap ? ' on' : ''}" data-ap="1" aria-pressed="${ap}" aria-label="ungefähr"${selD ? '' : ' disabled'}>~</button><div class="ck-head cal-h"><span>${selD && !isNaN(sd) ? sd.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(',', '') : '–'}</span></div><button class="cok" data-ok="1" aria-label="Übernehmen">${ic('check')}</button></div>
-   <div class="cal-nav"><button data-n="-1" aria-label="zurück">${ic('cl')}</button><span class="cvs">${nav}</span><button data-n="1" aria-label="weiter">${ic('cr')}</button></div>${body}<div class="ck-bot"><button class="cdel" data-clr="1" aria-label="Datum entfernen"${init ? '' : ' disabled'}>${ic('trash')}</button><span class="sp"></span><button data-x="0" aria-label="Abbrechen">${ic('x')}</button></div></div>`;
+    ov.innerHTML = `<div class="ck-card"><div class="cal-top"><button type="button" class="ap${ap ? ' on' : ''}" data-ap="1" aria-pressed="${ap}" aria-label="ungefähr"${selD ? '' : ' disabled'}${approx ? '' : ' hidden'}>~</button><div class="ck-head cal-h"><span>${selD && !isNaN(sd) ? sd.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(',', '') : '–'}</span></div><button type="button" class="cok" data-ok="1" aria-label="Übernehmen">${ic('check')}</button></div>
+   <div class="cal-nav"><button type="button" data-n="-1" aria-label="zurück">${ic('cl')}</button><span class="cvs">${nav}</span><button type="button" data-n="1" aria-label="weiter">${ic('cr')}</button></div>${body}<div class="ck-bot"><button type="button" class="cdel" data-clr="1" aria-label="Datum entfernen"${init ? '' : ' disabled'}>${ic('trash')}</button><span class="sp"></span><button type="button" data-x="0" aria-label="Abbrechen">${ic('x')}</button></div></div>`;
   };
   const close = commit => {
     ov.remove();
@@ -265,9 +276,11 @@ function openCal(init, ap0, cb) {
   };
   const kd = e => {
     if (e.key === 'Escape') {
+      e.preventDefault();
       e.stopPropagation();
       close(false);
     } else if (e.key === 'Enter') {
+      e.preventDefault();
       e.stopPropagation();
       close(true);
     }
