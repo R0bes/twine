@@ -16,11 +16,11 @@ Remote-Checkpoint und Sprint dokumentiert. Lokale Änderungen und Teststatus vor
 
 Maßgeblicher Detailplan: [Prototype Sprint](prototype-live-reconstruction.md).
 
-- AP01 Live Audio & Transcription
+- AP01 Live Audio & Transcription — **funktional abgeschlossen laut Owner-Praxistest am 20.12.2026**; formale CI-/Smartphone-Abnahme nicht unabhängig verifiziert.
 - AP02 Ollama Reconstruction
 - AP03 Transcript Replay (kleines Entwicklungsskript)
-- AP04 Transcription Buffer (kontinuierlich, keine verpflichtenden Runden)
-- AP05 Human Review & Card Promotion
+- AP04 Transcription Buffer & Input Card (kontinuierlich, keine verpflichtenden Runden; nächste Priorität, siehe Testfeedback unten)
+- AP05 Human Review & Card Promotion (einheitliche Karten, Annahme statt Zustimmung; nächste Priorität)
 - AP06 Audio Source & Playback (Originalaufnahme, 500 ms Puffer)
 - AP07 Experiment Controls
 - AP08 Practical Evaluation
@@ -33,7 +33,7 @@ Ollama ist lokale Rekonstruktionshilfe, nicht Buddy. Orange für native Twine-Fu
 - AP10 Mobile View: Kartenproportionen, Touch, Einfüge-Buttons.
 - AP11 Multi-Device Access: parallele Anmeldung, Gerätezuordnung, QR-Code, Check-in.
 - AP12 Recording Controller: reduzierte Smartphone-Ansicht, Display aktiv, Schutz vor versehentlichem Stoppen. **Umgesetzt**, mit echtem Smartphone noch zu erproben.
-- AP13 Shared Screen Mode: Gemeinsam/Ich, explizite Bestätigung durch beide, keine automatische inhaltliche Zustimmung. **Umgesetzt**, im echten Gespräch noch zu erproben.
+- AP13 Shared Screen Mode & Collaboration: bestehende Implementierung an vertrauensbasierte gemeinsame Bearbeitung anpassen; keine Karten-Ownership oder gegenseitige Zustimmung. Teilnehmer und Benutzeridentität trennen; Board-Zugangsschutz erhalten.
 - AP14 Presence & Waiting States: Beitritt, Wartezustand, Verlassen, Verbindungsabbruch.
 - AP15 Question Status: beantwortete und offene Fragen korrekt darstellen.
 
@@ -41,7 +41,7 @@ Ollama ist lokale Rekonstruktionshilfe, nicht Buddy. Orange für native Twine-Fu
 
 - AP16 Card Creation: Kartentyp direkt auswählen.
 - AP17 Keyboard Shortcuts.
-- AP18 Menu Design: Menüs und Werkzeugleisten konsolidieren.
+- AP18 Menu Design: Menüs und Werkzeugleisten konsolidieren; Gesprächsteilnehmer-Verwaltung und Identity-Profil klar trennen.
 - AP19 Emoji Picker: vorhandenen lokal eingebundenen Picker nutzen; Einfügen an Cursorposition.
 - AP20 Tags & Filters: Themen, Sprecher, Kartentypen, Kommunikationsebenen, Status.
 
@@ -54,7 +54,7 @@ Ollama ist lokale Rekonstruktionshilfe, nicht Buddy. Orange für native Twine-Fu
 - AP25 Annotations: Wahrnehmung, Intention, Kontext; bevorzugt aus gesprochenen Folgebeiträgen.
 - AP26 Progressive Consolidation: extrahierte Informationen bestätigen, vollständig konsolidierte Quellkarten ausblendbar machen, nicht löschen.
 - AP27 Insight Objects: Beobachtungen, Hypothesen, Diskrepanzen, Klärungsfragen, Gemeinsamkeiten, Handlungsvorschläge; Quellen und Revisionen erhalten.
-- AP28 Buddy Integration: selektive Analyseaufträge, Prompt-Integration, KI-Provenienz, unabhängige Bestätigung; Transkriptionsbestätigung, Interpretationsbestätigung und inhaltliche Zustimmung getrennt.
+- AP28 Buddy Integration: selektive Analyseaufträge, Prompt-Integration, KI-Provenienz, unabhängige Bestätigung; Transkriptionsannahme und Prüfung von Interpretationen unterscheiden; keine verpflichtende inhaltliche Zustimmung als Kartenstatus.
 - AP29 Audio Finalization: bestätigte Karten als Clips mit Puffer, Überlappungen zulassen, keine Pausen innerhalb des Beitrags entfernen; Original erst nach technischer Validierung und expliziter Freigabe bzw. ausdrücklich gewählter Aufbewahrungsregel löschen. Nicht zugeordnete Audiobereiche berücksichtigen.
 - AP30 Alternative Views: offene Punkte, Themen, Perspektiven, Glossar, Erkenntnisverlauf.
 
@@ -70,6 +70,35 @@ Speech first, implicit context, progressive consolidation. Vier getrennte Ebenen
 ## Nicht weiter verfolgen
 
 Admin-Zugang als eigenes Entwicklungsziel entfällt (lokaler Betrieb). Bestehende Implementierung vorerst unangetastet lassen; Board-Zugangsschutz bei Cloudflare-Freigabe bleibt erforderlich.
+
+## Testfeedback und nächste Priorität – 20.12.2026
+
+Owner-Praxistest: kurze Aufnahme mit zwei unterschiedlichen Stimmen wurde sehr gut erkannt; die aktuelle Darstellung und Grundfunktion gefallen. AP01 funktional abgeschlossen, AP08 begonnen. Keine unabhängige CI- oder vollständige End-to-End-Abnahme daraus ableiten. AP02–AP08 bleiben bis zur jeweiligen Abnahme offen; bestehende Implementierungen auf main und Prototypenbranches vor Änderungen abgleichen. Audiopsy-Diarisierung ist der primäre Sprecherpfad; Ollama optional für Verbesserungen, nicht Voraussetzung für Kartenerstellung.
+
+### AP04 – Input & Timeline (zuerst)
+
+- Jetzt-Indikator auf Höhe der einzigen permanenten Eingabekarte, auch während Aufnahme.
+- Orangenen Gesamtrahmen und durchgehende orange Abschnittskante um erzeugte Gesprächskarten entfernen.
+- Eingabekarte mit orangefarbener linker Kante und orangefarbenem Sendebutton; Text, Mikrofon und Dateiimport erhalten.
+- Manuelle Texteingabe: zwei farbige Sprecher-Icons, ausgewähltes Icon eindeutig sichtbar, kein redundanter Text „Sprecher: Person A“. Letzte Auswahl beibehalten; Audio nutzt weiterhin automatische Sprechererkennung.
+- Erzeugte Karten sofort eigenständig mit tatsächlichem Zeitpunkt in die reguläre Timeline einordnen.
+
+### AP05 – Annahme und Kartenmodell (direkt danach)
+
+- Automatisch erzeugte Karten sind normale Gesprächskarten mit temporärem Vorschlagsstatus; dezente orange Markierung bis zur Einzel- oder Sammelannahme.
+- Nach Annahme nur Vorschlagsmarkierung entfernen; Sprecher, Text, Zeitpunkt, Audioquelle und Kartenidentität erhalten.
+- Annahme ist Qualitätskontrolle, keine inhaltliche Zustimmung und erfordert keine Zustimmung beider Personen.
+- Split/Merge, Korrekturen und Audio-Playback erhalten; keine Änderung der funktionierenden Transkriptionspipeline ohne konkreten Bedarf.
+
+### AP13 / AP18 – Participants, Identity & Collaboration
+
+- Gesprächsteilnehmer (Name, Farbe, Stimmprofil) unabhängig von Benutzer-/Geräteidentität verwalten; getrennte, konsistente Menüs.
+- Standardteilnehmer mit A/B statt P/P kennzeichnen; bei individuellen Namen unterscheidbare Initialen verwenden.
+- Karten-Ownership und gegenseitige Zustimmung aus Datenmodell und UI entfernen; Sprecherzuordnung bleibt. Gleichberechtigte Bearbeitung durch zugangsberechtigte Nutzer, auch am gemeinsamen Bildschirm oder bei Aufarbeitung fremder Gespräche.
+- Bestehende Daten kompatibel migrieren, Audioquellen und menschliche Korrekturen erhalten; Board-Zugangsschutz bleibt bestehen.
+- AP11/AP14 auf verbleibende Geräte- und Präsenzanforderungen prüfen, keine zusätzlichen Zustimmungsmechanismen einführen.
+
+Reihenfolge: AP04/AP05 zuerst, danach AP13/AP18 als zusammenhängender Umbau, anschließend verbleibende A-Abnahmen und praktische Erprobung nach Bedarf. Keine Umnummerierung.
 
 ## Pflege
 
