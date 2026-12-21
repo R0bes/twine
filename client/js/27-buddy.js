@@ -40,7 +40,7 @@ dock.innerHTML = `<button data-buddy="toggle" aria-label="Twine Buddy" title="Tw
     ['paste', 'paste', 'Buddy-Antwort einfügen'], ['find', 'search', 'Nummer aus dem Chat finden']].map(x => bicon(...x)).join('')}</div>`;
 
 /* ---- the order that goes along with the next export; kept per board on this device ---- */
-const BUDDY_LEVELS = ['Fehler', 'Struktur', 'Semantik', 'Bezüge', 'Analyse'];
+const BUDDY_LEVELS = ['Korrektur', 'Struktur', 'Semantik', 'Kontext', 'Reflexion'];
 function buddyOrder() {
   try { return { level: 0, text: '', ...JSON.parse(lsG('tw-buddy-order-' + cur) || '{}') }; } catch (e) { return { level: 0, text: '' }; }
 }

@@ -11,8 +11,8 @@ test('reusable prompt does not allocate an exchange and every board copy has a c
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'board.buddy.json');
   const prompt = buddy.status(file).instructions;
-  assert.match(prompt, /Arbeitsstufen/);
-  assert.match(prompt, /Gesprächsanalyse/);
+  assert.match(prompt, /^# Twine Buddy/);
+  assert.match(prompt, /interaktiven Twine-Buddy-Interface\.$/);
   assert.equal(fs.existsSync(file), false);
   const store = {
     query: () => [
@@ -31,7 +31,13 @@ test('reusable prompt does not allocate an exchange and every board copy has a c
   const { KINDS, PRIOS } = require('../server/meta-objects');
   for (const word of [...KINDS, ...PRIOS.filter(Boolean), 'exchangeId', 'boardId', 'analysis', 'integratedRounds', 'buddyState', 'request'])
     assert.ok(prompt.includes(`"${word}"`), word);
-  assert.match(prompt, /"version":3/);
+  for (const word of ['wichtig', 'schluessel', 'merken', 'klaeren', 'lastCard']) assert.ok(prompt.includes(word), word);
+  // the reply shown in the prompt is valid and is accepted as it stands
+  const example = JSON.parse(prompt.match(/```json\n([\s\S]*?)```/)[1]);
+  assert.equal(example.version, 3);
+  const res = buddy.importChanges(file, store, 'board', { ...example, boardId: 'board', exchangeId: second.exchangeId }, false);
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.skipped, []);
   assert.doesNotMatch(prompt, /<!--/);
 });
 

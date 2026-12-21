@@ -49,7 +49,7 @@ test('browser: buddy', { skip }, async t => {
     assert.deepEqual(ex.request, { level: 5, text: 'Achte auf offene Fragen.' });
     assert.deepEqual([ex.cards[2].id, ex.notes[0].id, ex.notes[0].refs], ['K3', 'M1', ['K1']]);
     await press('[data-buddy="prompt"]');
-    await frame.waitForFunction(() => window.copied.at(-1).startsWith('Du bist Twine Buddy'));
+    await frame.waitForFunction(() => window.copied.at(-1).startsWith('# Twine Buddy'));
   });
 
   await t.test('proposals are decided one by one, survive a reload and can be undone', async () => {

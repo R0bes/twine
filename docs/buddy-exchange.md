@@ -2,9 +2,11 @@
 
 Buddy ist ein externer Chat. Twine ruft keine KI-Schnittstelle auf; Menschen kopieren den Export hinein und die Antwort zurück.
 
-**Initialprompt:** Die einzige Quelle ist [`server/buddy-prompt.md`](../server/buddy-prompt.md). Der Server liest sie beim Start, der Knopf im Dock kopiert sie, jeder Export enthält sie als `instructions`. Nach einer Änderung Twine neu starten. `test/buddy-prompt.test.js` prüft, dass der Prompt die Werte nennt, die der Import annimmt.
+**Initialprompt:** Die einzige Quelle ist [`server/buddy-prompt.md`](../server/buddy-prompt.md). Der Server liest sie beim Start, der Knopf im Dock kopiert sie. „Board kopieren“ lässt sie weg, weil sie nur einmal je Chat gebraucht wird. Nach einer Änderung Twine neu starten. `test/buddy-prompt.test.js` prüft, dass der Prompt die Werte nennt, die der Import annimmt, und dass sein Beispiel eine gültige Antwort ist.
 
-**Herkunft:** Grundlage sind die Anweisungen, die bis Dezember 2026 fest in `server/buddy.js` standen. Eine spätere, außerhalb des Repositorys überarbeitete Fassung wurde am 21.12.2026 gesucht und nicht gefunden. Der Prompt ist also eine Weiterentwicklung und nicht diese Fassung.
+Der Prompt lässt den Chat ein eigenes Interface aufbauen: Level, Funktionen mit Intensität, Umfang und Ausgabe. Diese Einstellungen leben im Chat, Twine kennt sie nicht. Ein in Twine angegebener Auftrag (`request`) ergänzt sie; seine Stufe gilt nur ohne Konfiguration aus dem Interface. Für „Neue Beiträge“ merkt sich Buddy die höchste verarbeitete Kartennummer als `buddy.state.lastCard`.
+
+**Herkunft:** Interface, Verhalten und Verarbeitungsregeln stammen aus der überarbeiteten Fassung vom 21.12.2026. Sie beschrieb noch Austausch-Version 2; der Protokollteil wurde auf Version 3 umgestellt (Metaobjekte statt `buddyState.insights`, dauerhafte Nummern, Analysen, `klaeren`).
 
 ## Export (`twine-buddy-exchange`, Version 3)
 
