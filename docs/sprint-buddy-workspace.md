@@ -1,0 +1,75 @@
+# Buddy-Bereich, Navigation und direkte Verbindung
+
+Beginn 21.12.2026, Branch `feature/buddy-workspace`. Vorgänger: [Übernahme und Metaobjekte](sprint-2026-12-21.md). Die AP-Nummern gelten nur für diesen Sprint.
+
+Ziel: Twine soll zwei Menschen helfen, einander besser zu verstehen, mit weniger Aufwand beim Auswerten. Die vertrauensbasierte Zusammenarbeit bleibt; es gibt weiterhin keinen Besitz an Karten und keine gegenseitige Zustimmung.
+
+## Stand
+
+| AP | Inhalt | Stand |
+|---|---|---|
+| 01 | Einheitliche Navigation, Links auf jeden Eintrag | fertig |
+| 02 | Buddy-Bereich mit Analysen, Metaobjekten, Themen, Verbindung | fertig |
+| 03 | Icons und Farben je Art, Anordnung langer Boards, Kartenzähler | fertig |
+| 04 | Aktionen, Vergleich | fertig |
+| 05 | Stand, Gesprächsthemen, Aufträge an Buddy, gemeinsames Durchgehen | fertig |
+| 06 | Ausblenden, Abschnittsarten, Zusammenführen, Teilexporte | fertig |
+| 07 | Direkte Verbindung (MCP) | fertig, Tunnel und ChatGPT nicht geprüft |
+| 08 | Gesprächsstatistik | fertig, Darstellung im Chat nicht geprüft |
+| 09 | Initialprompt | fertig, Abnahme mit echtem Chat offen |
+| 10 | Tests, Dokumentation | fertig bis auf die offenen Abnahmen |
+
+## Entscheidungen
+
+- **Ein Weg zu jeder Stelle.** Links im Text, Adressen, Listen, Vorschläge und Buddys Aktionen benutzen dieselbe Funktion. Sie zeigt auch Ausgeblendetes, ändert aber nie das Board.
+- **Ausblenden und Filtern sind getrennt.** Ausblenden gilt für alle, steht beim Board und lässt sich zurücknehmen. Filter und vorübergehendes Anzeigen gelten nur auf dem Gerät.
+- **Buddy beurteilt nicht, was zählt.** Gründe wie „Nicht relevant“ und alles, wobei Buddy unsicher ist, entscheidet immer ein Mensch, auch bei direktem Schreiben.
+- **Gesprächsthemen sind ein eigener Typ**, kein Metaobjekt: Sie sagen nichts aus, sie haben eine Reihenfolge und verweisen nur.
+- **„Besprochen“ heißt nicht „einig“.** Der Stand beschreibt den Ablauf, nicht das Ergebnis.
+- **Offene Antworten liegen beim Board** statt im Browser. Nur so sehen beide Personen Vorschläge, die über die direkte Verbindung kommen.
+- **Ein Protokoll für beide Wege.** Die direkte Verbindung benutzt Format, Prüfung und Rückgängig des Einfügens.
+- **Zugang je Board, ab Werk aus.** Vorgabe ist Vorschlagen. Tokens stehen nur als Hash auf der Platte.
+- **OAuth im eigenen Server** mit dem Nötigsten (Registrierung, PKCE, Erneuerung, Widerruf), weil Chat-Clients keine festen Schlüssel annehmen.
+- **Statistik zählt der Server**, nicht das Sprachmodell. Unter 80 % Abdeckung durch Zeitstempel gibt es keine Redezeit.
+
+## Verträglichkeit
+
+Keine Umstellung. Alle neuen Felder sind freiwillig (siehe [architektur.md](architektur.md)), Boarddateien bleiben bei Version 3, der Austausch bei Version 3; Version 2 wird weiter gelesen. Ein älterer Twine-Server zeigt Gesprächsthemen nicht an und ausgeblendete Karten wieder an. Antworten, die im Browser lagen, zieht Twine beim Öffnen um.
+
+Geprüft an Kopien aller 15 lokalen Boards: Export, leere Antwort, Statistik; kein Eintrag verändert.
+
+## Teststand
+
+`make test`: 192 Tests, alle bestanden. Neu:
+
+- `browser-navigation`: Board mit 720 erfundenen Karten und 90 Metaobjekten; Anordnung ohne Überdeckung, kein Springen beim Filtern, Bereiche, Zurück, Ausblenden, Zusammenführen, Vergleich
+- `browser-workspace`: Rundgang, Suche, gespeicherte Filter, Thema durchgehen, Teilexport, Links nach dem Neuladen, schmaler Bildschirm
+- `browser-connection`: offizieller MCP-Client und zwei offene Fenster; Vorschlagen, Entscheiden, direkt Eintragen, Konflikt, Wiederholung, Aktionen, Widerruf, danach Einfügen
+- `buddy-cards`, `statistics`, `mcp`: Regeln, Rechte und Anmeldung auf dem Server
+
+Zusätzlich von Hand mit erfundenem Board: **Claude Code 2.1.19** und **Codex 0.172.0** haben den Stand geholt, eine Hypothese vorgeschlagen und auf eine Karte gezeigt.
+
+Behoben wurde ein gelegentlicher Fehlschlag in `browser-files`, der schon vorher bestand (Klick während des Neuzeichnens).
+
+## Nicht geprüft
+
+- Verbindung über einen Cloudflare-Tunnel. Sie macht einen Server öffentlich und braucht eine ausdrückliche Freigabe.
+- ChatGPT und Claude im Web als Client; die Anmeldung ist nur mit eigenen Tests geprüft.
+- Interface, Statistik und neue Arbeitsweisen des Prompts in einem echten Chat.
+- Echtes Smartphone (langes Drücken, Bereich am unteren Rand).
+- Nutzen für ein echtes Gespräch.
+
+## Bekannte Grenzen
+
+- Metaobjekte und Themen haben keinen Änderungsverlauf. Rückgängig funktioniert.
+- Gespeicherte Filter gelten je Gerät und Board.
+- Große Boards schickt der Server bei jeder Änderung vollständig an alle Fenster.
+- Buddy meldet sich nicht von selbst; der Client muss den Stand der Vorschläge abfragen.
+
+## Nächster Praxistest
+
+1. Ein vorhandenes langes Gespräch öffnen, Metagespräche und Transkriptionsreview als Abschnittsart setzen und ausblenden.
+2. **Buddy fragen** an einem Abschnitt, der euch beschäftigt, Antwort einfügen, Vorschläge entscheiden.
+3. Mit der zweiten Person den Rundgang durch die Analyse machen und zwei Themen vormerken.
+4. Ein Thema gemeinsam durchgehen und das Ergebnis festhalten.
+5. Dabei notieren: Was half beim Verstehen? Was war zu viel? Wo habt ihr gesucht?

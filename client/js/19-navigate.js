@@ -367,6 +367,8 @@ vp.addEventListener('pointermove', () => { if (moved) clearTimeout(pressT); }, t
 vp.addEventListener('pointerdown', e => {
   if (e.button !== 0 || linkFrom || !(e.shiftKey || pickMode)) return;
   const el = e.target.closest('#flow .it'), id = el?.dataset.id;
+  // Shift extends the selection of the text that is being written
+  if (e.target.closest('[contenteditable],textarea,input')?.contains(document.activeElement)) return;
   if (!id || (e.target.closest('button,[contenteditable],textarea,input') && !e.shiftKey) || !isTalk(items.get(id) || {})) return;
   e.preventDefault();
   e.stopPropagation();

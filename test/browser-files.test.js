@@ -70,6 +70,8 @@ test('browser: files', { skip }, async t => {
     await reopened.click('.draft-join .join');
     await reopened.waitForFunction(() => draftCards().length === 1);
     assert.deepEqual(await texts(reopened), ['a:First Second Third']);
+    // the joined card is drawn once more when the server has answered
+    await reopened.waitForFunction(() => !unanswered.size);
     await reopened.click('[data-act="draftAccept"]');
     await reopened.waitForFunction(() => !draftCards().length && document.querySelector('.it:not(.draft) .card-speaker'));
     const [nextFile] = await Promise.all([

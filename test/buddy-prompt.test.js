@@ -32,6 +32,14 @@ test('reusable prompt does not allocate an exchange and every board copy has a c
   for (const word of [...KINDS, ...PRIOS.filter(Boolean), 'exchangeId', 'boardId', 'analysis', 'integratedRounds', 'buddyState', 'settings'])
     assert.ok(prompt.includes(`"${word}"`), word);
   for (const word of ['wichtig', 'schluessel', 'merken', 'klaeren', 'lastCard']) assert.ok(prompt.includes(word), word);
+  const { STATUSES, HIDDEN, SECTIONS } = require('../server/meta-objects'), { ACTIONS } = require('../server/buddy-refs');
+  for (const word of [...STATUSES, ...HIDDEN, ...SECTIONS, 'visibility', 'merge', 'actions', 'topics', 'unsure']) assert.ok(prompt.includes(`"${word}"`), word);
+  for (const word of [...ACTIONS, 'statistics', 'omitted', 'scope', 'task', 'leaveOut']) assert.ok(prompt.includes('`' + word), word);
+  // every tool it speaks of exists, and what it says about the answer is what the answer is called
+  const { TOOLS } = require('../server/mcp'), tools = new Set(TOOLS.map(x => x.name));
+  for (const [name] of prompt.matchAll(/\b(?:get|submit|apply|preview|execute|update|undo)_[a-z_]+/g)) assert.ok(tools.has(name), name);
+  // all blocks of JSON can be read
+  for (const [, json] of prompt.matchAll(/```json\n([\s\S]*?)```/g)) assert.doesNotThrow(() => JSON.parse(json));
   // the reply shown in the prompt is valid and is accepted as it stands
   const example = JSON.parse(prompt.match(/```json\n([\s\S]*?)```/)[1]);
   assert.doesNotMatch(prompt, /\{\{/, 'all placeholders are filled in');

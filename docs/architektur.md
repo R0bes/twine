@@ -15,6 +15,11 @@ Browser B ─┘   HTTP: client/*, /api/*         └─ data/boards/<kind>/<id>
 | `store.js` | Dokumentspeicher eines Boards: Pfad → JSON-Objekt, verzögertes atomares Schreiben |
 | `hub.js` | Protokoll eines Boards: Abonnements, Schreibvorgänge, Präsenz |
 | `meta-objects.js` | Modell der Metaobjekte und Analysen, Umstellung alter Kommentare, dauerhafte Nummern |
+| `buddy-refs.js` | Nummern und Bereiche auflösen, Aktionen prüfen |
+| `buddy-answers.js` | offene Antworten von Buddy: annehmen, entscheiden |
+| `merge.js` | Karten verlustfrei zusammenführen |
+| `statistics.js` | Wörter und Redezeiten zählen |
+| `mcp.js`, `oauth.js` | direkte Verbindung für KI-Clients, siehe [buddy-connection.md](buddy-connection.md) |
 | `buddy-settings.js` | Definition der Buddy-Einstellungen für Menü und Prompt |
 | `buddy.js`, `buddy-prompt.md` | Buddy-Austausch und der Initialprompt (einzige Quelle), siehe [buddy-exchange.md](buddy-exchange.md) |
 | `live-recording.js` | Aufnahme und Datei-Transkription eines Boards, Abbruch ohne Rest |
@@ -31,6 +36,7 @@ Einzige Abhängigkeit: `ws`. Konfiguration über Umgebungsvariablen; `make` lies
 | `TWINE_ADMIN` | leer | Admin-Passwort für dauerhafte Boards |
 | `TWINE_TITLE_MODEL` | leer | Ollama-Modell, das nach der Aufnahme Titel für längere Kartenvorschläge vorschlägt, z. B. `qwen3.5:9b` |
 | `TWINE_BOUNDARY_MODEL` | leer | Ollama-Modell, das nach der Aufnahme zu Unrecht getrennte Kartenvorschläge zusammenführt (`OLLAMA_URL` für eine andere Adresse) |
+| `TWINE_URL` | aus der Anfrage | öffentliche Adresse für Links und Anmeldung, z. B. `https://twine.example.org` |
 | `TWINE_TRUST_PROXY` | aus | `1` hinter einem Reverse Proxy (Client-IP, `Secure`-Cookie) |
 | `TWINE_TTL_DAYS`, `TWINE_MAX_MB`, `TWINE_MAX_BOARDS`, `TWINE_CREATE_PER_HOUR` | 7, 2, 200, 10 | Grenzen für kleine Boards |
 
@@ -39,7 +45,7 @@ Einzige Abhängigkeit: `ws`. Konfiguration über Umgebungsvariablen; `make` lies
 | Pfad | Inhalt |
 |---|---|
 | `boards/<id>` | `{ title, date, ts }` |
-| `items/<id>` | Karte (`card`), Referenz (`ref`), Textmarkierung (`hl`), Metaobjekt (`meta`), Analyse (`group`) – mit `bid` (Board) |
+| `items/<id>` | Karte (`card`), Referenz (`ref`), Textmarkierung (`hl`), Metaobjekt (`meta`), Analyse (`group`), Gesprächsthema (`topic`) – mit `bid` (Board) |
 | `meta/people` | `{ a:{n,c,t}, b:{n,c,t} }` – Name, Farbe, Zeitpunkt der letzten Änderung |
 
 Andere Pfade lehnt der Server ab. `update` führt verschachtelte Objekte zusammen (z. B. `acc`), alles andere wird ersetzt.
@@ -49,11 +55,24 @@ Andere Pfade lehnt der Server ab. `update` führt verschachtelte Objekte zusamme
 ```
 meta   { origin:'human'|'buddy', by?, kind, text, refs:[id], tags:[…], prio:''|'hoch'|'mittel'|'niedrig', group?, ts, px?, py? }
 group  { origin:'buddy', title, ts, px?, py? }
+topic  { title, note, refs:[id], ord, status, origin, by?, ts }
 ```
 
 `px`/`py` gibt es nur, wenn jemand das Objekt von Hand platziert hat. Alle anderen Positionen berechnet der Client bei jedem Aufbau (`layoutNotes`), sie werden nie gespeichert.
 
-Der Server vergibt beim Schreiben jedem angenommenen Eintrag eine Nummer (`no`): K Karte, R Referenz, M Metaobjekt, A Analyse. Sie lässt sich von außen nicht ändern und wird nie neu vergeben; der höchste Stand liegt als `seq` in der Boarddatei. Vorschläge aus Aufnahmen bekommen sie erst mit der Annahme.
+Freiwillige Felder, ohne Umstellung bestehender Boards:
+
+| Feld | an | Bedeutung |
+|---|---|---|
+| `status` | `meta`, `topic` | `open` (auch wenn es fehlt), `discussing`, `discussed`, `archived` |
+| `hidden` | `card` | Grund der Ausblendung; fehlt es, ist die Karte sichtbar |
+| `sect` | Abschnittskarte | Art des Abschnitts; fehlt sie, ist es Gespräch |
+| `merged` | `card` | frühere Karten mit Nummer und Zeit |
+| `source.more` | `card` | weitere Stellen der Aufnahme nach dem Zusammenführen |
+
+Ein **Gesprächsthema** ist ein eigener Typ und kein Metaobjekt: Es sagt nichts über das Gespräch aus, sondern was noch besprochen werden soll, und hat eine Reihenfolge. Es verweist nur und kopiert keine Inhalte.
+
+Der Server vergibt beim Schreiben jedem angenommenen Eintrag eine Nummer (`no`): K Karte, R Referenz, M Metaobjekt, A Analyse, T Gesprächsthema. Sie lässt sich von außen nicht ändern und wird nie neu vergeben; der höchste Stand liegt als `seq` in der Boarddatei. Vorschläge aus Aufnahmen bekommen sie erst mit der Annahme.
 
 **Umstellung:** Beim ersten Öffnen werden `cmt` (`on`) und ältere Buddy-Notizen (`cardIds`) zu `meta` mit `refs`. ID, Text, Person, Zeit und eine von Hand gewählte Position bleiben. Die Datei von vorher liegt unverändert in `data/pre-meta/<id>.json.v2`. Boarddateien haben danach `version: 3`; ein älterer Twine-Server kennt sie nicht.
 
@@ -83,6 +102,8 @@ Server → Client
   { t:'ack',  id, ok, error? }
   { t:'seat', seat, kind, seats, invites, joined }   eigener Platz und eigene Einladungen
   { t:'peers', peers:[{id,presence}] }
+  { t:'buddy', proposals|settings|link:true }   etwas davon neu laden
+  { t:'buddy', actions, name }          etwas zeigen, wird nicht gespeichert
 ```
 
 Jede Änderung schickt allen betroffenen Abonnements den neuen Stand. Bei zwei Personen und einigen hundert Einträgen ist das einfacher und robuster als Diffs.
@@ -117,10 +138,16 @@ Statische Dateien, kein Build-Schritt. Unter `/` liegt immer `start.html`: die S
 | `16-render-all` | Gesamtaufbau, Datums- und Uhrzeit-Picker |
 | `17-view` | Zoom, Verschieben, Sichtbereich |
 | `18-actions` | Anlegen, Live-Einträge, Antworten |
+| `19-navigate` | der eine Weg zu einer Stelle (`goTo`), Zurück, Hervorheben, Mehrfachauswahl, Kontextmenü, Vergleich, Kartenzähler |
 | `20…24-events-*` | Klicks, Zeichenfläche, Ziehen, Textauswahl, Eingaben |
 | `25-boards-and-data` | Board laden, Start |
 | `26-seats` | Einladen, Bestätigen, Platzwahl für Admins |
 | `27-buddy` | Buddy-Dock, Einstellungen, Vorschläge einzeln entscheiden, Nummern finden |
+| `28-buddy-space` | Buddy-Bereich: Analysen mit Rundgang, Metaobjekte, Gesprächsthemen, direkte Verbindung, Aktionen |
+
+### Navigation
+
+`goTo(ids)` führt zu Karten, Metaobjekten, Referenzen, Analysen, Abschnitten, Themen und mehreren zugleich. Es zeigt Ausgeblendetes und Weggefiltertes auf diesem Gerät, ohne am Board etwas zu ändern, zoomt nur so weit wie nötig, rechnet offene Bereiche heraus und merkt sich die vorige Stelle. Links haben die Form `/?b=<board>&c=K12`, auch `c=K12-K20`, `c=M7`, `c=A2`, `c=T1`. Sie enthalten weder Zugang noch Inhalte.
 
 CSS liegt in `client/css/` in Kaskadenreihenfolge (Basis → Leisten → Karten → Zustände).
 

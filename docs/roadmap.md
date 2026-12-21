@@ -1,6 +1,6 @@
 # Twine – Roadmap
 
-Arbeitsstand vom 21.12.2026: [Übernahme und Metaobjekte](sprint-2026-12-21.md). Vorgänger: [Conversation Board Refactoring Sprint](conversation-board-sprint.md).
+Aktueller Sprint: [Buddy-Bereich, Navigation und direkte Verbindung](sprint-buddy-workspace.md). Davor: [Übernahme und Metaobjekte](sprint-2026-12-21.md). Vorgänger: [Conversation Board Refactoring Sprint](conversation-board-sprint.md).
 
 ## Entwicklungsmodus
 
@@ -50,15 +50,19 @@ Ollama ist lokale Rekonstruktionshilfe, nicht Buddy. Orange für native Twine-Fu
 - AP21 Session Rhythm: Ziele, optionale Zeitrahmen, Slots, Pausen; kein erzwungener Aufnahmestopp.
 - AP22 Live Bookmarks: Smartphone (**umgesetzt**: Wichtig, Frage) und gesprochene Hinweise (offen).
 - AP23 Interaction Timeline: während Aufnahme sichtbare Karten, Fokus, gespeicherte Änderungen, Bestätigung, Playback; keine kleinteilige Maus-/Tastaturüberwachung. Geräte serverseitig zeitlich korrelieren.
-- AP24 Communication Layers: Gespräch, Meta-Gespräch, Buddy-Kontext.
+- AP24 Communication Layers: Gespräch, Meta-Gespräch, Buddy-Kontext. **Teilweise umgesetzt**: Abschnittsarten.
 - AP25 Annotations: Wahrnehmung, Intention, Kontext; bevorzugt aus gesprochenen Folgebeiträgen.
-- AP26 Progressive Consolidation: extrahierte Informationen bestätigen, vollständig konsolidierte Quellkarten ausblendbar machen, nicht löschen.
+- AP26 Progressive Consolidation: extrahierte Informationen bestätigen, vollständig konsolidierte Quellkarten ausblendbar machen, nicht löschen. **Teilweise umgesetzt**: Ausblenden und verlustfreies Zusammenführen.
 - AP27 Insight Objects: Beobachtungen, Hypothesen, Diskrepanzen, Klärungsfragen, Gemeinsamkeiten, Handlungsvorschläge; Quellen und Revisionen erhalten. **Umgesetzt** als Metaobjekte; Revisionen fehlen.
 - AP28 Buddy Integration: selektive Analyseaufträge, Prompt-Integration, KI-Provenienz, unabhängige Bestätigung; Transkriptionsannahme und Prüfung von Interpretationen unterscheiden; keine verpflichtende inhaltliche Zustimmung als Kartenstatus. **Umgesetzt**: Auftrag im Export, Herkunft, einzelne Annahme, Analysen.
 - AP29 Audio Finalization: bestätigte Karten als Clips mit Puffer, Überlappungen zulassen, keine Pausen innerhalb des Beitrags entfernen; Original erst nach technischer Validierung und expliziter Freigabe bzw. ausdrücklich gewählter Aufbewahrungsregel löschen. Nicht zugeordnete Audiobereiche berücksichtigen.
-- AP30 Alternative Views: offene Punkte, Themen, Perspektiven, Glossar, Erkenntnisverlauf. Filter nach Art und Tag sind die Grundlage dafür.
+- AP30 Alternative Views: offene Punkte, Themen, Perspektiven, Glossar, Erkenntnisverlauf. Filter nach Art und Tag sind die Grundlage dafür. **Teilweise umgesetzt**: Gesprächsthemen, Rundgang durch Analysen, gespeicherte Filter.
 
-Speech first, implicit context, progressive consolidation. Vier getrennte Ebenen: Quelldaten, rekonstruiertes Gespräch, gemeinsame Reflexion, Erkenntnisse. Buddy bleibt zunächst manueller Exchange, keine eigene Agentenruntime.
+Speech first, implicit context, progressive consolidation. Vier getrennte Ebenen: Quelldaten, rekonstruiertes Gespräch, gemeinsame Reflexion, Erkenntnisse. Buddy bleibt ein externer Chat, über die Zwischenablage oder die freiwillige direkte Verbindung; keine eigene Agentenruntime.
+
+### Später: Begleitung laufender Gespräche
+
+Vier Arten, unabhängig vom KI-Level: **Auf Anfrage** (heutiger Stand), **Begleitend** (hält Themen und Vereinbarungen fest, meldet sich nicht), **Hinweisend** (kleine Hinweise am Rand, etwa auf eine unbeantwortete Frage), **Moderierend** (führt durch vorbereitete Themen, achtet auf Redeanteile und Pausen). Voraussetzung sind die praktische Erprobung der direkten Verbindung und eine klare Zustimmung beider Personen je Gespräch.
 
 ## E – NEMA Integration
 

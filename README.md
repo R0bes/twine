@@ -33,19 +33,27 @@ Jedes Board ist eine Datei in `data/boards/` (beim Beenden und kurz nach jeder �
 
 ### Kommentare und Analysen
 
-Kommentare und Buddys Beobachtungen sind **Metaobjekte**: Sie stehen neben den Karten, auf die sie sich beziehen, und sind nie Teil des Gesprächs. Jedes hat eine Art (Kommentar, Beobachtung, Hypothese, Klärungsfrage, Erkenntnis, Handlungsvorschlag), auf Wunsch Tags und eine Priorität. Sie ordnen sich selbst an; was du verschiebst, bleibt liegen. Das Icon neben dem Filter blendet nach Art, Tag, Priorität, Herkunft oder Analyse aus, ohne etwas zu löschen.
+Kommentare und Buddys Beobachtungen sind **Metaobjekte**: Sie stehen neben den Karten, auf die sie sich beziehen, und sind nie Teil des Gesprächs. Jedes hat eine Art (Kommentar, Beobachtung, Hypothese, Klärungsfrage, Erkenntnis, Handlungsvorschlag), auf Wunsch Tags und eine Priorität. Sie ordnen sich selbst an; was du verschiebst, bleibt liegen. Der **Buddy-Bereich** im grünen Dock listet sie, filtert nach Art, Tag, Priorität, Herkunft, Analyse, Abschnitt oder Stand und führt Schritt für Schritt durch eine Analyse.
 
-Karten, Referenzen, Metaobjekte und Analysen tragen dauerhafte Nummern: K12, R3, M7, A2.
+Karten, Referenzen, Metaobjekte, Analysen und Gesprächsthemen tragen dauerhafte Nummern: K12, R3, M7, A2, T1. Jede lässt sich als Link kopieren, der genau dorthin führt.
+
+### Ordnung in langen Gesprächen
+
+- **Ausblenden:** Rechtsklick, langes Drücken oder **⋯** an einer Karte. Mit Umschalt+Klick wählst du mehrere. Ausgeblendetes bleibt als schmale Zeile an seinem Platz und lässt sich jederzeit ansehen oder wieder einblenden. Gelöscht wird nichts.
+- **Abschnittsarten** wie Metagespräch, Transkriptionsreview oder Pause kommen nicht in Analysen, solange du es nicht anders einstellst.
+- **Zusammenführen** verbindet aufeinanderfolgende Beiträge derselben Person ohne Verlust.
+- **Kartenzähler:** Oben steht, wie viele Karten es gibt und wie viele davon zu sehen sind. Ein Klick zeigt, warum.
+- **Gesprächsthemen:** Karten, Abschnitte und Metaobjekte lassen sich vormerken, ordnen und gemeinsam in sieben kurzen Schritten durchgehen.
 
 ### Twine Buddy
 
-Buddy ist eine externe KI-Konversation; Twine sendet nichts von selbst. Das grüne Dock im Board hilft beim Austausch über die Zwischenablage:
+Buddy ist eine externe KI-Konversation; Twine sendet nichts von selbst. Wer das Kopieren sparen will, verbindet einen KI-Client wie Claude oder Codex [direkt](docs/buddy-connection.md); das ist ab Werk aus. Das grüne Dock im Board hilft beim Austausch über die Zwischenablage:
 
 1. **Initialprompt kopieren** und einmal in den Chat einfügen. Buddy zeigt dort eine Oberfläche für Level, Funktionen, Umfang und Ausgabe.
 2. **Board kopieren** und in das Feld dieser Oberfläche einfügen. Die **Buddy-Einstellungen** sind in Twine und im Chat dieselben: Sie reisen mit jedem Export mit und kommen mit Buddys Antwort zurück.
 3. Buddys Antwort kopieren und in Twine auf **Einfügen** klicken; sie wird direkt aus der Zwischenablage gelesen. Jeder Vorschlag lässt sich einzeln übernehmen oder ablehnen, Änderungen werden im Text gezeigt, jeder Schritt lässt sich zurücknehmen.
 
-Für jeden weiteren Durchgang braucht Buddy einen frischen Export. Seit dem Export bearbeitete Einträge und Kommentare von Menschen werden nie überschrieben. Nummern aus dem Chat findet die Lupe im Dock. Der Initialprompt steht in [`server/buddy-prompt.md`](server/buddy-prompt.md), das Format beschreibt [`docs/buddy-exchange.md`](docs/buddy-exchange.md).
+Für jeden weiteren Durchgang braucht Buddy einen frischen Export. Seit dem Export bearbeitete Einträge und Kommentare von Menschen werden nie überschrieben. Nummern aus dem Chat findet die Lupe im Dock. Zu einer einzelnen Stelle fragst du über ihr Menü unter **Buddy fragen**; dann geht nur diese Stelle mit wenigen Nachbarkarten mit. Mit Level 5 zählt die optionale **Gesprächsstatistik** Wörter und Redezeiten; sie erscheint im Chat, nicht auf dem Board. Der Initialprompt steht in [`server/buddy-prompt.md`](server/buddy-prompt.md), das Format beschreibt [`docs/buddy-exchange.md`](docs/buddy-exchange.md).
 
 ## Entwicklung
 

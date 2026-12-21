@@ -1,0 +1,117 @@
+# Buddy direkt verbinden
+
+Ein KI-Client kann Twine über das Model Context Protocol (MCP) selbst lesen und Vorschläge eintragen, ohne Kopieren und Einfügen. Die Verbindung ist freiwillig, ab Werk aus und gilt je Board. Der Weg über die Zwischenablage funktioniert unabhängig davon weiter.
+
+**Was dabei nach außen geht:** Der verbundene Client liest die Gesprächstexte des freigegebenen Boards und schickt sie an seinen Anbieter. Audio, Stimmprofile, Rohtranskripte und andere Boards bekommt er nicht.
+
+## Einschalten
+
+1. Im Board das grüne Dock öffnen, **Buddy-Bereich**, Reiter mit dem Stecker.
+2. **Direkte Verbindung** einschalten.
+3. Festlegen, was Buddy darf:
+
+| Modus | Bedeutung |
+|---|---|
+| Nur lesen | Board, Einträge und Statistik lesen, etwas auf dem Board zeigen |
+| Vorschlagen (Vorgabe) | zusätzlich Änderungen vorschlagen. Ihr entscheidet einzeln |
+| Direkt eintragen | zusätzlich selbst übernehmen. Unsichere Ausblendungen bleiben Vorschläge, jeder Schritt lässt sich zurücknehmen |
+
+4. Einen Zugang anlegen:
+   - **Kopplungscode** für Clients, die sich im Browser anmelden (OAuth). Er gilt zehn Minuten und einmal. Ist derselbe Browser schon mit dem Board verbunden, ist er nicht nötig.
+   - **Schlüssel** für Clients mit festem Bearer-Token. Er wird nur einmal gezeigt.
+
+Die Adresse des Endpunkts steht im selben Reiter: `<Adresse von Twine>/mcp`.
+
+Ein Schlüssel bekommt Schreibrecht, wenn der Modus beim Anlegen nicht „Nur lesen“ war. Es gilt immer das Kleinere von Zugang und Modus; auf „Nur lesen“ umzustellen wirkt sofort für alle.
+
+## Clients
+
+Stand der Angaben: Dezember 2026.
+
+**Claude Code** (geprüft mit 2.1.19)
+
+```sh
+claude mcp add --transport http twine http://127.0.0.1:8787/mcp --header "Authorization: Bearer $TWINE_TOKEN"
+claude mcp list
+```
+
+**Codex** (geprüft mit 0.172.0), in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.twine]
+url = "http://127.0.0.1:8787/mcp"
+bearer_token_env_var = "TWINE_TOKEN"
+```
+
+Ohne Schlüssel meldet `codex mcp login twine` sich über den Browser an.
+
+**Claude (Web, Desktop, Mobil):** Einstellungen → Connectors → eigenen Connector mit der öffentlichen Adresse hinzufügen, dann im Browser zustimmen. Die Anfragen kommen von Anthropics Servern, deshalb braucht es eine öffentliche HTTPS-Adresse. In der kostenlosen Fassung ist ein eigener Connector möglich, in Team und Enterprise legt ihn eine verantwortliche Person an.
+
+**ChatGPT:** Eigene MCP-Server gibt es laut [OpenAI](https://help.openai.com/en/articles/12584461) nur in Business, Enterprise und Edu, nur im Web und nicht auf Mobilgeräten. Feste Schlüssel nimmt ChatGPT nicht an, es braucht die Anmeldung über OAuth und eine öffentliche HTTPS-Adresse. Twine bietet den nötigen Ablauf (Registrierung, PKCE, Erneuerung), **mit ChatGPT selbst ist er nicht geprüft**. Mit Plus oder Pro bleibt der Weg über die Zwischenablage. Eine Automatisierung des Browsers ist bewusst kein Ersatz.
+
+**Andere Clients:** Streamable HTTP, Protokoll `2026-07-28` (zustandslos) und die älteren Versionen mit `initialize`. Nur `POST`, Antworten als JSON.
+
+## Von außen erreichbar
+
+`make share` startet Twine mit einem Cloudflare-Tunnel; die Adresse für den Client ist `https://….trycloudflare.com/mcp`. Sie ändert sich bei jedem Start. Bei einer festen eigenen Domain setze `TWINE_URL=https://twine.example.org`, damit Links und Anmeldung diese Adresse nennen.
+
+Auch mit Tunnel gilt:
+
+- Ohne eingeschaltete Verbindung antwortet `/mcp` mit 404. Es gibt keinen offenen Export.
+- Ein Zugang öffnet nur die Boards, die jemand bei der Zustimmung ausgewählt hat.
+- Tokens stehen nur als Hash auf der Platte (`<board>.access.json`), nie in Exporten, Prompts, Links oder Logs.
+- Anfragen sind begrenzt: 120 je Minute und Zugang, falsche Tokens 30 je Viertelstunde und Adresse.
+
+## Zurückziehen
+
+Im selben Reiter neben dem Zugang auf **×**: Er gilt ab sofort nicht mehr. Die Verbindung auszuschalten sperrt alle. Was Buddy eingetragen hat, steht unter **Letzte Schritte** und lässt sich dort zurücknehmen; inzwischen von Hand Bearbeitetes bleibt.
+
+## Werkzeuge
+
+| Werkzeug | braucht | Zweck |
+|---|---|---|
+| `get_board_info` | lesen | Boards, Modus, Größe, Linkvorlage |
+| `get_board_exchange` | lesen | aktueller Stand, ganz oder nur `refs`; lange Boards in Teilen zu 120 Karten |
+| `get_objects` | lesen | einzelne Einträge nachladen |
+| `get_buddy_settings` | lesen | Einstellungen, mit `guide` der ganze Leitfaden |
+| `get_board_statistics` | lesen | gezählte Wörter und Redezeiten |
+| `preview_changes` | lesen | Änderungen prüfen, ohne zu schreiben |
+| `get_pending_changes` | lesen | Stand der eigenen Vorschläge mit vergebenen Nummern |
+| `execute_actions` | lesen | etwas auf dem Board zeigen |
+| `submit_changes` | vorschlagen | Vorschläge einreichen |
+| `apply_changes` | direkt | sofort übernehmen |
+| `undo_changes` | direkt | eigene Übernahme zurücknehmen |
+| `update_buddy_settings` | direkt | Buddy-Einstellungen ändern (nicht Modus und Rechte) |
+
+Das Format der Änderungen ist dasselbe wie beim Einfügen, siehe [buddy-exchange.md](buddy-exchange.md). Die Antwort trennt `applied`, `pending`, `conflicts` (jemand war schneller), `skipped` (nicht Teil des Exports) und `rejected` (nicht möglich). Dieselbe Einreichung noch einmal erzeugt nichts doppelt; nach einem Abbruch darf der Client sie also wiederholen.
+
+**Wer sieht, was Buddy zeigt?** `execute_actions` geht an alle offenen Fenster des Boards. Die Ansicht bewegt sich nur dort, wo **Auf diesem Gerät mitgehen** eingeschaltet ist; alle anderen bekommen einen Hinweis mit **Ansehen**. Die Antwort nennt `shownTo` und `following`.
+
+## Beispiel: ein vollständiger Durchgang
+
+1. Mensch im Chat: „Schau dir K20 bis K31 an und schlag etwas zum Klären vor.“
+2. `get_board_info` → `mode: "propose"`
+3. `get_board_exchange {"refs":["K20-K31"]}` → `exchangeId`, Karten, `omitted`
+4. `submit_changes` mit einer Klärungsfrage zu K24 → `proposal`, `pending: ["n1"]`
+5. `execute_actions {"actions":[{"do":"focus","refs":["K24"]}]}`
+6. In allen offenen Fenstern erscheint die Zahl am Dock; jemand übernimmt den Vorschlag.
+7. `get_pending_changes` → `applied: ["n1"]`, `numbers: {"n1":"M7"}`. Ab jetzt spricht Buddy von M7.
+
+## Wenn etwas nicht geht
+
+| Beobachtung | Ursache |
+|---|---|
+| 404 auf `/mcp` | Auf keinem Board ist die Verbindung eingeschaltet, oder die Adresse stimmt nicht |
+| 401 | Schlüssel falsch, widerrufen oder abgelaufen. Neu anlegen oder neu anmelden |
+| 403 | Anfrage aus einer fremden Webseite |
+| 429 | zu viele Anfragen oder Fehlversuche, später noch einmal |
+| `not_allowed` | Der Modus oder der Zugang erlaubt das nicht |
+| `unknown_exchange` | Der Stand ist zu alt (die letzten 20 gelten). Neu holen |
+| Anmeldung nennt die falsche Adresse | `TWINE_URL` setzen, hinter einem Proxy auch `TWINE_TRUST_PROXY=1` |
+
+Schnelltest ohne Client:
+
+```sh
+curl -s http://127.0.0.1:8787/mcp -H "Authorization: Bearer $TWINE_TOKEN" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
