@@ -1,6 +1,11 @@
 'use strict';
 const crypto = require('node:crypto');
 const { rawStatements } = require('./transcription-section');
+const { segments } = require('./merge');
+
+// every part of the recording that a card stands for
+const partsOf = (state, store) => store.query('items').flatMap(({ data }) => segments(data.source))
+  .filter(source => source.recordingId === state.id);
 
 // Promotion records human review of the transcription.
 function promoteContribution(store, boardId, recordingId, contribution) {
@@ -97,8 +102,7 @@ function reviewContributions(state, store, boardId, body) {
 // How long the speech behind each card is, by its word range: cards are divided and joined on the board.
 function cardDurations(state, store) {
   const out = {};
-  for (const { data: { source } } of store.query('items')) {
-    if (source?.recordingId !== state.id) continue;
+  for (const source of partsOf(state, store)) {
     const words = state.words.slice(source.wordStart, source.wordEnd + 1);
     if (!words.length) continue;
     const seconds = words.reduce((end, w) => Math.max(end, w[3]), 0) - words[0][2];
@@ -112,8 +116,7 @@ function cardTimings(state, store) {
   const out = {};
   const inputs = state.inputs || (Number.isFinite(state.clock) ?
     [{ wordStart: state.clockFrom ?? 0, audioStart: 0, recordedAt: state.clock }] : []);
-  for (const { data: { source } } of store.query('items')) {
-    if (source?.recordingId !== state.id) continue;
+  for (const source of partsOf(state, store)) {
     const start = state.words[source.wordStart]?.[2];
     if (!Number.isFinite(start)) continue;
     const input = inputs.findLast(i => i.wordStart <= source.wordStart);

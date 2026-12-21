@@ -10,7 +10,10 @@ dotenv.config({ path: path.join(__dirname, '..', '.env'), quiet: true });
 
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
-const { Boards } = require('./boards');
+const { Boards, Limiter } = require('./boards');
+const { createMcp } = require('./mcp');
+const { createOauth } = require('./oauth');
+const { statistics } = require('./statistics');
 const { attachRecording, sessions } = require('./live-recording');
 const { transcription, active } = require('./transcription-api');
 const { voicesView, voiceSample } = require('./voices');
@@ -64,6 +67,26 @@ const sameOrigin = req => {
     return false;
   }
 };
+
+// The address of this Twine as the outside sees it. Behind a tunnel or proxy the browser speaks https, we do not.
+const PUBLIC = (process.env.TWINE_URL || '').trim().replace(/\/+$/, '');
+const originOf = req => {
+  if (PUBLIC) return PUBLIC;
+  const host = /^[A-Za-z0-9.:[\]-]+$/.test(req.headers.host || '') ? req.headers.host : `127.0.0.1:${PORT}`;
+  return `${String(req.headers['x-forwarded-proto']).split(',')[0].trim() === 'https' ? 'https' : 'http'}://${host}`;
+};
+const readBody = req => max => new Promise((resolve, reject) => {
+  const chunks = [];
+  let size = 0;
+  req.on('data', c => {
+    chunks.push(c);
+    if ((size += c.length) > max) { req.destroy(); reject(new Error('too large')); }
+  });
+  req.on('end', () => resolve(Buffer.concat(chunks).toString()));
+  req.on('error', reject);
+});
+const oauth = createOauth({ boards, dataDir: DATA, originOf, clientIp, tokenOf, Limiter });
+const mcp = createMcp({ boards, originOf, clientIp, Limiter });
 
 /* Trying a code takes a while, and all attempts take their turn one after the other: that, more than anything the
    page does, is what makes guessing slow. One attempt per address at a time, and only a short queue. */
@@ -124,10 +147,13 @@ async function api(req, res, url, body) {
       : voiceSample(file, m, body, { exists: () => !!boards.seat(id, token) || boards.adminOf(id, token) }));
   else if (what === 'boards' && sub === 'buddy' && !iid && m === 'GET')
     out = boards.buddy(id, token, (file, store, b) => b.status(file));
-  else if (what === 'boards' && sub === 'buddy' && iid === 'settings' && m === 'POST')
+  else if (what === 'boards' && sub === 'buddy' && iid === 'settings' && m === 'POST') {
     out = boards.buddy(id, token, (file, store, b) => b.changeSettings(file, body.settings, 'answered' in body ? body.answered : null));
-  else if (what === 'boards' && sub === 'buddy' && iid === 'export' && m === 'GET')
-    out = boards.buddy(id, token, (file, store, b) => b.exportBoard(file, store, id));
+    if (out.changed) boards.tell(id, { t: 'buddy', settings: true });
+  }
+  else if (what === 'boards' && sub === 'buddy' && iid === 'export' && ['GET', 'POST'].includes(m))
+    out = boards.buddy(id, token, (file, store, b) => b.exportBoard(file, store, id, { origin: originOf(req),
+      ...(m === 'POST' ? { refs: body.refs, task: body.task, context: body.context, hidden: body.hidden } : {}) }));
   else if (what === 'boards' && sub === 'buddy' && iid === 'import' && m === 'POST')
     out = boards.buddy(id, token, (file, store, b) =>
       b.importChanges(file, store, id, body.changes, body.apply === true, {
@@ -135,6 +161,22 @@ async function api(req, res, url, body) {
         ...('finish' in body ? { finish: body.finish === true } : {})
       })
     );
+  else if (what === 'boards' && sub === 'buddy' && iid === 'proposals' && m === 'GET')
+    out = boards.buddy(id, token, (file, store, b, a) => ({ ...a.list(file, store, id), steps: a.steps(file).steps }));
+  else if (what === 'boards' && sub === 'buddy' && iid === 'proposals' && m === 'POST') {
+    out = boards.buddy(id, token, (file, store, b, a) => a.submit(file, store, id, body.changes));
+    if (out.status === 200) boards.tell(id, { t: 'buddy', proposals: true });
+  }
+  else if (what === 'boards' && sub === 'buddy' && iid === 'decide' && m === 'POST') {
+    out = boards.buddy(id, token, (file, store, b, a) => a.decide(file, store, id, body.id, { accept: body.accept, reject: body.reject, close: body.close === true }));
+    if (out.status === 200) boards.tell(id, { t: 'buddy', proposals: true });
+  }
+  else if (what === 'boards' && sub === 'buddy' && iid === 'link' && m === 'GET') out = { ...boards.linkView(id, token), url: originOf(req) + '/mcp' };
+  else if (what === 'boards' && sub === 'buddy' && iid === 'link' && m === 'POST') out = { ...boards.changeLink(id, token, body), url: originOf(req) + '/mcp' };
+  else if (what === 'boards' && sub === 'merge' && !iid && m === 'POST')
+    out = boards.buddy(id, token, (file, store, b) => b.mergeCards(file, store, body.ids));
+  else if (what === 'boards' && sub === 'statistics' && !iid && m === 'GET')
+    out = boards.buddy(id, token, (file, store) => ({ status: 200, ...statistics(file, store, { sections: true }) }));
   else if (what === 'boards' && sub === 'buddy' && iid === 'history' && m === 'POST')
     out = boards.buddy(id, token, (file, store, b) => b.historyStep(file, store, body.id, body.action));
   else if (what === 'boards' && sub === 'buddy' && iid === 'undo' && m === 'POST')
@@ -183,12 +225,22 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/plain' });
     return res.end('ok');
   }
+  if (url.pathname === '/mcp' || url.pathname.startsWith('/oauth/') || url.pathname.startsWith('/.well-known/oauth-')) {
+    const run = url.pathname === '/mcp' ? mcp : oauth;
+    return void run(req, res, url, readBody(req)).then(done => {
+      if (!done) { res.writeHead(404); res.end(); }
+    }).catch(e => {
+      console.error('buddy link', e.code || e.name);
+      if (!res.headersSent) res.writeHead(400);
+      res.end();
+    });
+  }
   if (url.pathname.startsWith('/api/')) {
     if (!sameOrigin(req)) {
       res.writeHead(403);
       return res.end();
     }
-    const large = /^\/api\/(import|boards\/[a-f0-9]+\/(rounds|transcription|voices|buddy\/(import|settings)))$/.test(url.pathname),
+    const large = /^\/api\/(import|boards\/[a-f0-9]+\/(rounds|transcription|voices|buddy\/(import|settings|proposals|decide|export)))$/.test(url.pathname),
       max = large ? 20e6 : 4096,
       chunks = [];
     let size = 0;
@@ -198,7 +250,8 @@ const server = http.createServer((req, res) => {
     });
     return req.on('end', () => {
       const bad = e => {
-        console.error(e);
+        // a parse error quotes what was sent, and that may be a conversation
+        console.error(e instanceof SyntaxError ? 'invalid JSON in ' + url.pathname : e);
         if (!res.headersSent) res.writeHead(400);
         res.end();
       };

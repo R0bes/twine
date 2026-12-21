@@ -45,7 +45,8 @@ const OPTIONS = {
         { id: 'contradictions', level: 5, icon: 'git-compare', name: 'Widersprüche', hint: 'Inkonsistenzen und Spannungen untersuchen' },
         { id: 'dynamics', level: 5, icon: 'activity', name: 'Gesprächsdynamik', hint: 'Wiederkehrende Interaktionsmuster erkennen' },
         { id: 'rephrasing', level: 5, icon: 'message-square', name: 'Alternative Formulierungen', hint: 'Verständlichere Aussagen vorschlagen' },
-        { id: 'solutions', level: 5, icon: 'lightbulb', name: 'Lösungsansätze', hint: 'Gemeinsame Handlungsmöglichkeiten entwickeln' }
+        { id: 'solutions', level: 5, icon: 'lightbulb', name: 'Lösungsansätze', hint: 'Gemeinsame Handlungsmöglichkeiten entwickeln' },
+        { id: 'statistics', level: 5, icon: 'chart-pie', name: 'Gesprächsstatistik', hint: 'Wort- und Redeanteile darstellen' }
       ]
     }
   ],
@@ -59,8 +60,33 @@ const OPTIONS = {
     { id: 'board', icon: 'layout-dashboard', name: 'Board' },
     { id: 'chat', icon: 'messages-square', name: 'Chat' },
     { id: 'both', icon: 'combine', name: 'Board und Chat' }
+  ],
+  // sections of these kinds stay out of an exchange unless they are asked for
+  leaveOut: [
+    { id: 'meta_conversation', icon: 'messages-square', name: 'Metagespräche' },
+    { id: 'transcription_review', icon: 'spell-check', name: 'Transkriptionsreview' },
+    { id: 'technical', icon: 'settings-2', name: 'Technisches' },
+    { id: 'pause', icon: 'pause', name: 'Pausen' }
   ]
 };
+/* What somebody can ask Buddy to do with something on the board: a menu entry in Twine, the text of the task in the
+   exchange. `for` names what it applies to: card, cards (several), section, meta, group, topic. */
+const TASKS = [
+  { id: 'perspectives', icon: 'eye', name: 'Beide Perspektiven verständlich machen', for: ['card', 'cards', 'section', 'topic'],
+    text: 'Mache für diese Stelle verständlich, was jede der beiden Personen gesagt, vermutlich gemeint und beim anderen verstanden haben könnte.' },
+  { id: 'misunderstanding', icon: 'message-circle-question', name: 'Mögliche Missverständnisse erkennen', for: ['card', 'cards', 'section', 'topic'],
+    text: 'Prüfe, ob hier ein Missverständnis vorliegt. Unterscheide es von einer tatsächlichen Meinungsverschiedenheit.' },
+  { id: 'rephrase', icon: 'message-square', name: 'Alternative Formulierungen entwickeln', for: ['card', 'cards', 'meta'],
+    text: 'Entwickle Formulierungen, die dasselbe Anliegen für die andere Person leichter verständlich machen.' },
+  { id: 'mediate', icon: 'handshake', name: 'Mediationsimpuls vorschlagen', for: ['card', 'cards', 'section', 'meta', 'topic'],
+    text: 'Schlage einen kleinen, konkreten nächsten Schritt für das Gespräch darüber vor.' },
+  { id: 'connection', icon: 'network', name: 'Zusammenhang erläutern', for: ['cards', 'meta', 'group'],
+    text: 'Erläutere den Zusammenhang zwischen diesen Stellen, belegt mit ihren Nummern.' },
+  { id: 'guide', icon: 'route', name: 'Durch das Thema führen', for: ['topic', 'group', 'meta'],
+    text: 'Führe uns Schritt für Schritt durch dieses Thema: Zusammenhang, beide Perspektiven, Verständnis, mögliche Lösungen, offene Punkte.' },
+  { id: 'cleanup', icon: 'layers', name: 'Aufräumen vorschlagen', for: ['cards', 'section'],
+    text: 'Schlage vor, was hier zusammengeführt oder ausgeblendet werden kann. Lösche nichts und lass im Zweifel alles sichtbar.' }
+];
 const MAX_TEXT = 4000;
 const DEFAULTS = {
   rev: 0,
@@ -70,6 +96,8 @@ const DEFAULTS = {
   analysis: { strength: 0, on: ['misunderstandings', 'open-points', 'perspectives', 'good-moments'] },
   scope: 'section',
   output: 'both',
+  hidden: false,
+  leaveOut: ['meta_conversation', 'transcription_review', 'technical', 'pause'],
   text: ''
 };
 
@@ -89,6 +117,9 @@ function cleanSettings(raw, base = DEFAULTS) {
   }
   out.scope = OPTIONS.scopes.some(s => s.id === from.scope) ? from.scope : base.scope;
   out.output = OPTIONS.outputs.some(s => s.id === from.output) ? from.output : base.output;
+  out.hidden = typeof from.hidden === 'boolean' ? from.hidden : !!base.hidden;
+  out.leaveOut = Array.isArray(from.leaveOut) ? OPTIONS.leaveOut.map(o => o.id).filter(id => from.leaveOut.includes(id))
+    : [...(base.leaveOut || DEFAULTS.leaveOut)];
   out.text = typeof from.text === 'string' ? from.text.trim().slice(0, MAX_TEXT) : base.text;
   return out;
 }
@@ -119,4 +150,4 @@ function fillPrompt(template, settings) {
   return template.replace(/\{\{(\w+)\}\}/g, (all, key) => parts[key] ?? all);
 }
 
-module.exports = { OPTIONS, DEFAULTS, cleanSettings, fillPrompt };
+module.exports = { OPTIONS, TASKS, DEFAULTS, cleanSettings, fillPrompt };

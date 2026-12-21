@@ -1,5 +1,6 @@
 'use strict';
 const fs = require('node:fs');
+const { Readable } = require('node:stream');
 
 function pcmWavHeader(rate, bytes) {
   const header = Buffer.alloc(44);
@@ -18,42 +19,47 @@ function pcmWavHeader(rate, bytes) {
   return header;
 }
 
-// A WAV view over the original mono PCM16 file. Word intervals are inclusive.
+const { segments } = require('./merge');
+
+// A WAV view over the original mono PCM16 file. Word intervals are inclusive. A joined card may consist of several
+// parts of the recording; they are played one after the other.
 function openClip(buddyFile, store, boardId, cardId) {
   if (!/^[A-Za-z0-9_-]+$/.test(cardId)) return null;
   const card = store.get('items/' + cardId);
-  const source = card?.source;
-  if (card?.type !== 'card' || card.bid !== boardId || !source ||
-      !Number.isSafeInteger(source.wordStart) || source.wordStart < 0 ||
-      !Number.isSafeInteger(source.wordEnd) || source.wordEnd < source.wordStart) return null;
+  const sources = card?.type === 'card' && card.bid === boardId ? segments(card.source) : [];
+  if (!sources.length || !sources.every(s => Number.isSafeInteger(s.wordStart) && s.wordStart >= 0 &&
+      Number.isSafeInteger(s.wordEnd) && s.wordEnd >= s.wordStart)) return null;
   const file = buddyFile.replace(/\.buddy\.json$/, '.transcription.json');
   let fd;
   try {
     const state = JSON.parse(fs.readFileSync(file, 'utf8'));
     const rate = state.sampleRate;
-    if (typeof state.id !== 'string' || state.id !== source.recordingId ||
-        !Number.isInteger(rate) || rate < 8000 || rate > 96000 ||
-        !Array.isArray(state.words) || source.wordEnd >= state.words.length) return null;
-    let first = Infinity, last = -Infinity;
-    for (let i = source.wordStart; i <= source.wordEnd; i++) {
-      const w = state.words[i];
-      if (!Array.isArray(w) || w[0] !== i || !Number.isFinite(w[2]) ||
-          !Number.isFinite(w[3]) || w[2] < 0 || w[3] < w[2]) return null;
-      first = Math.min(first, w[2]);
-      last = Math.max(last, w[3]);
-    }
+    if (typeof state.id !== 'string' || !Number.isInteger(rate) || rate < 8000 || rate > 96000 || !Array.isArray(state.words)) return null;
     fd = fs.openSync(file.replace(/\.json$/, '.pcm'), 'r');
     const stat = fs.fstatSync(fd);
     if (!stat.isFile()) return null;
     // The real file size is authoritative, even if metadata lagged a PCM write.
     const samples = Math.floor(stat.size / 2);
-    if (first >= samples / rate) return null;
-    const start = Math.min(samples, Math.floor(Math.max(0, first - 0.5) * rate)) * 2;
-    const end = Math.min(samples, Math.ceil((last + 0.5) * rate)) * 2;
-    const bytes = end - start;
+    const parts = [];
+    for (const source of sources) {
+      if (source.recordingId !== state.id || source.wordEnd >= state.words.length) return null;
+      let first = Infinity, last = -Infinity;
+      for (let i = source.wordStart; i <= source.wordEnd; i++) {
+        const w = state.words[i];
+        if (!Array.isArray(w) || w[0] !== i || !Number.isFinite(w[2]) ||
+            !Number.isFinite(w[3]) || w[2] < 0 || w[3] < w[2]) return null;
+        first = Math.min(first, w[2]);
+        last = Math.max(last, w[3]);
+      }
+      if (first >= samples / rate) return null;
+      const start = Math.min(samples, Math.floor(Math.max(0, first - 0.5) * rate)) * 2;
+      const end = Math.min(samples, Math.ceil((last + 0.5) * rate)) * 2;
+      if (end > start) parts.push({ start, bytes: end - start });
+    }
+    const bytes = parts.reduce((n, p) => n + p.bytes, 0);
     if (bytes <= 0 || bytes > 0xffffffff - 36) return null;
     const header = pcmWavHeader(rate, bytes);
-    const clip = { fd, header, start, bytes };
+    const clip = { fd, header, start: parts[0].start, bytes, parts };
     fd = undefined; // ownership passes to the HTTP response
     return clip;
   } catch (error) {
@@ -61,6 +67,16 @@ function openClip(buddyFile, store, boardId, cardId) {
     throw error;
   } finally {
     if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+// the bytes from..to of the joined parts, as they lie in the file
+async function* readParts(clip, from, to) {
+  let at = 0;
+  for (const p of clip.parts) {
+    const s = Math.max(from, at), e = Math.min(to, at + p.bytes - 1);
+    if (s <= e) yield* fs.createReadStream(null, { fd: clip.fd, autoClose: false, start: p.start + s - at, end: p.start + e - at });
+    at += p.bytes;
   }
 }
 
@@ -98,11 +114,8 @@ function sendClip(req, res, clip) {
     fs.closeSync(clip.fd);
     return res.end(req.method === 'HEAD' ? undefined : clip.header.subarray(start, end + 1));
   }
-  const stream = fs.createReadStream(null, {
-    fd: clip.fd,
-    start: clip.start + Math.max(0, start - headerSize),
-    end: clip.start + end - headerSize
-  });
+  const stream = Readable.from(readParts(clip, Math.max(0, start - headerSize), end - headerSize), { objectMode: false });
+  stream.on('close', () => fs.close(clip.fd, () => {}));
   res.on('close', () => stream.destroy());
   stream.on('error', () => res.destroy());
   if (start < headerSize) res.write(clip.header.subarray(start));

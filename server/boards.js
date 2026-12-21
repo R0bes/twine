@@ -13,10 +13,12 @@ const { Store } = require('./store');
 const { upgradeItem } = require('./meta-objects');
 const { Hub } = require('./hub');
 const buddy = require('./buddy');
+const answers = require('./buddy-answers');
 
 const MB = 1024 * 1024;
 const MIN = 60e3;
 const HOUR = 3600e3;
+const MAX_GRANTS = 20;
 const KINDS = ['temp', 'keep'];
 // an invite code is one icon from each column of a 5 x 5 grid; icons are numbered row by row
 const INVITE = { columns: 5, rows: 5, ttl: 3 * MIN };
@@ -60,6 +62,7 @@ class Boards {
     this.allFails = new Limiter(300, HOUR);
     // separate and a bit wider: the password field tries to unlock while typing, so every pause is an attempt
     this.adminFails = new Limiter(30, 15 * MIN);
+    this.pairing = new Map(); // code -> { id, exp }, only in memory
     this.live = new Map(); // id -> { store, hub }, only while someone is connected
     this.access = new Map(); // id -> { kind, members:{hash:seat}, invites:[], joined:[] }
     for (const kind of KINDS) {
@@ -181,15 +184,118 @@ class Boards {
     if (!this.seat(id, token) && !this.adminOf(id, token)) return fail(404, 'not_found');
     const { store } = this.open(id);
     try {
-      return run(this.file(this.access.get(id).kind, id, '.buddy.json'), store, buddy);
+      return run(this.file(this.access.get(id).kind, id, '.buddy.json'), store, buddy, answers);
     } finally {
       this.release(id);
     }
   }
 
+  /* The direct Buddy connection of a board, off unless somebody turns it on. It lives with the seats, out of reach of
+     the websocket, of exports and of Buddy itself:
+     buddy: { on, mode:'read'|'propose'|'direct', grants:[{ id, name, kind:'token'|'oauth', hash, write, made, used,
+              exp?, refresh?, prev?, client? }] }
+     The mode is the most that any connection may do; a grant without `write` only reads. */
+  linkOf(id) {
+    return { on: false, mode: 'propose', grants: [], ...this.access.get(id)?.buddy };
+  }
+  linkView(id, token) {
+    if (!this.canAccess(id, token)) return fail(404, 'not_found');
+    const { on, mode, grants } = this.linkOf(id);
+    return { status: 200, on, mode, grants: grants.map(({ id, name, kind, write, made, used }) => ({ id, name, kind, write, made, used })) };
+  }
+  changeLink(id, token, body) {
+    if (!this.canAccess(id, token)) return fail(404, 'not_found');
+    const link = this.linkOf(id), extra = {};
+    link.grants = [...link.grants];
+    if (body.action === 'set') {
+      if (typeof body.on === 'boolean') link.on = body.on;
+      if (['read', 'propose', 'direct'].includes(body.mode)) link.mode = body.mode;
+    } else if (body.action === 'token') {
+      if (!link.on) return fail(409, 'link_off');
+      if (link.grants.length >= MAX_GRANTS) return fail(409, 'too_many');
+      extra.token = 'twb_' + crypto.randomBytes(32).toString('base64url');
+      link.grants.push({ id: rnd(), name: String(body.name || 'Zugang').trim().slice(0, 60) || 'Zugang', kind: 'token', hash: sha(extra.token), write: body.write === true, made: Date.now(), used: 0 });
+    } else if (body.action === 'revoke') link.grants = link.grants.filter(g => g.id !== body.grant);
+    else if (body.action === 'code') {
+      if (!link.on) return fail(409, 'link_off');
+      const code = Array.from({ length: 8 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[crypto.randomInt(32)]).join('');
+      for (const [c, p] of this.pairing) if (p.id === id || p.exp < Date.now()) this.pairing.delete(c);
+      this.pairing.set(code, { id, exp: Date.now() + 10 * MIN });
+      extra.code = code;
+      extra.exp = Date.now() + 10 * MIN;
+    } else return fail(400, 'invalid');
+    this.access.get(id).buddy = link;
+    this.save(id);
+    this.tell(id, { t: 'buddy', link: true });
+    return { ...this.linkView(id, token), ...extra };
+  }
+  anyLink() {
+    return [...this.access.values()].some(a => a.buddy?.on);
+  }
+  // a code from the workspace stands in for the cookie where the browser has none, e.g. behind a tunnel; once only
+  usePairing(code, ip) {
+    if (this.fails.full(ip) || this.allFails.full('all')) return null;
+    const key = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), p = this.pairing.get(key);
+    this.pairing.delete(key);
+    if (p && p.exp > Date.now() && this.access.get(p.id)?.buddy?.on) return p.id;
+    this.fails.hit(ip);
+    this.allFails.hit('all');
+    return null;
+  }
+  addGrants(ids, grant) {
+    for (const id of ids) {
+      const link = this.linkOf(id);
+      if (!link.on) continue;
+      // the oldest expired connection makes room
+      const grants = link.grants.filter(g => g.kind !== 'oauth' || g.exp > Date.now() || g.refresh);
+      this.access.get(id).buddy = { ...link, grants: [...grants, { id: rnd(), made: Date.now(), used: 0, ...grant }].slice(-MAX_GRANTS) };
+      this.save(id);
+      this.tell(id, { t: 'buddy', link: true });
+    }
+  }
+  // the boards a secret opens right now: [{ id, grant, mode }]
+  grantsOf(secret, field = 'hash') {
+    if (!/^tw[br]_[A-Za-z0-9_-]{43}$/.test(secret || '')) return [];
+    const hash = sha(secret), out = [];
+    for (const [id, a] of this.access) {
+      if (!a.buddy?.on) continue;
+      for (const g of a.buddy.grants)
+        if (g[field] === hash && (field !== 'hash' || !g.exp || g.exp > Date.now())) out.push({ id, grant: g, mode: g.write ? a.buddy.mode : 'read' });
+    }
+    return out;
+  }
+  changeGrants(found, change) {
+    for (const { id, grant } of found) {
+      const grants = this.linkOf(id).grants.map(g => (g.id === grant.id ? change && { ...g, ...change } : g)).filter(Boolean);
+      this.access.get(id).buddy = { ...this.linkOf(id), grants };
+      this.save(id);
+    }
+  }
+  touchGrant({ id, grant }) {
+    if (Date.now() - (grant.used || 0) < MIN) return;
+    grant.used = Date.now();
+    this.save(id);
+  }
+  titleOf(id) {
+    const { store } = this.open(id);
+    try { return store.get('boards/' + id)?.title || 'Board'; } finally { this.release(id); }
+  }
+  // the board for a connection that has been checked already
+  buddyFor(id, run) {
+    const { store } = this.open(id);
+    try { return run(this.file(this.access.get(id).kind, id, '.buddy.json'), store, buddy, answers); } finally { this.release(id); }
+  }
+  // a message to every open browser of the board; returns the clients
+  tell(id, message) {
+    const s = this.live.get(id);
+    if (!s) return [];
+    for (const c of s.hub.clients) s.hub.send(c, message);
+    return [...s.hub.clients];
+  }
+
   // an exported board becomes a new board of whoever imports it
   import(token, ip, data) {
-    const types = new Set(['card', 'ref', 'hl', 'cmt', 'meta', 'group', 'post', 'q', 'agr', 'mark', 'sec']);
+    const types = new Set(['card', 'ref', 'hl', 'cmt', 'meta', 'group', 'topic', 'post', 'q', 'agr', 'mark', 'sec']);
     if (!Array.isArray(data.items) || data.items.length > 5000) return fail(400, 'bad_file');
     const items = data.items.filter(x => x && typeof x.id === 'string' && types.has(x.type)),
       map = new Map(items.map(x => [x.id, rnd()])),
@@ -218,6 +324,8 @@ class Boards {
           if (map.has(o.group)) o.group = remap(o.group);
           else delete o.group;
         }
+        if (o.type === 'topic') o.refs = (Array.isArray(o.refs) ? o.refs : []).filter(id => map.has(id)).map(remap);
+        if (Array.isArray(o.merged)) o.merged = o.merged.filter(m => m && typeof m.id === 'string').map(m => ({ ...m, id: rnd() }));
         for (const k of ['src', 'dst']) if (o[k] && typeof o[k] === 'object') o[k] = { id: remap(o[k].id) };
         store.write('set', 'items/' + map.get(id), o);
       }
@@ -434,5 +542,5 @@ class Boards {
   }
 }
 
-module.exports = { Boards };
+module.exports = { Boards, Limiter };
 
