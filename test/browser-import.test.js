@@ -6,7 +6,7 @@ const { setup, skip, sleep } = require('./browser-harness');
 const shot = (page, name) => process.env.TWINE_SHOTS && page.screenshot({ path: `${process.env.TWINE_SHOTS}/${name}.png` });
 
 test('browser: import', { skip }, async t => {
-  const { rawBoard, wave, mock } = await setup(t);
+  const { rawBoard, wave, mock, files } = await setup(t);
   const drop = (frame, names) => frame.$eval('#now-card', (el, bytes, names) => {
     const dt = new DataTransfer();
     for (const name of names) dt.items.add(new File([new Uint8Array(bytes)], name, { type: 'audio/wav' }));
@@ -14,6 +14,8 @@ test('browser: import', { skip }, async t => {
   }, Array.from(wave), names);
   const rows = frame => frame.$$eval('.ai-row', list => list.map(row =>
     row.querySelector('.recording-filename').textContent + ' ' + row.querySelector('[data-ai="time"]').textContent.trim()));
+
+  const states = frame => frame.$$eval('.tc-queue li', list => list.map(li => li.className + ' ' + li.querySelector('.tc-name').textContent));
 
   await t.test('several files are ordered, timed and transcribed one after the other', async () => {
     const { page, frame } = await rawBoard('Several');
@@ -51,21 +53,32 @@ test('browser: import', { skip }, async t => {
     await frame.waitForSelector('[data-tr-action="voices-start"]', { visible: true });
     await sleep(3000); // longer than one poll of the server
     assert.deepEqual(await frame.evaluate(() => [!!tr.capture, tr.queue.length, tr.state]), [false, 3, null]);
-    assert.equal(await frame.$$eval('.tc-queue li', list => list.length), 2, 'the first file is the one being set up');
+    assert.deepEqual(await states(frame), ['waiting Teil 1.wav', 'waiting Teil 2.wav', 'waiting Teil 10.wav']);
 
     let release;
     mock.fileGate = new Promise(resolve => { release = resolve; });
     await frame.click('[data-tr-action="voices-start"]');
-    await frame.waitForSelector('.tc-cancel', { visible: true });
+    // the whole import stays listed: a check mark for what is done, the rotating icon for the running file
+    await frame.waitForSelector('.tc-queue li.running [data-tr-action="cancel"]', { visible: true });
+    assert.deepEqual(await states(frame), ['running Teil 1.wav', 'waiting Teil 2.wav', 'waiting Teil 10.wav']);
+    while (!files.length) await sleep(50); // the first attempt is answered with 503 and repeated
+    release();
+    mock.fileGate = new Promise(resolve => { release = resolve; });
+    await frame.waitForFunction(() => document.querySelector('.tc-queue li:nth-child(2).running'));
+    assert.deepEqual(await states(frame), ['done Teil 1.wav', 'running Teil 2.wav', 'waiting Teil 10.wav']);
+    assert.equal(await frame.$$eval('.tc-spinner, .running .tc-mark', list => list.filter(el => el.offsetWidth).length), 1);
+    await shot(page, 'list');
     release();
     mock.fileGate = null;
     await frame.waitForFunction(() => !tr.capture && !tr.queue.length && tr.state?.inputs?.length === 3 && !tr.state.recording &&
       draftCards().length === 6, { timeout: 25000 });
+    assert.deepEqual(await states(frame), ['done Teil 1.wav', 'done Teil 2.wav', 'done Teil 10.wav']);
     const inputs = await frame.evaluate(() => tr.state.inputs.map(i => [i.fileName, i.audioStart, i.audioEnd,
       new Date(i.recordedAt).toTimeString().slice(0, 8)]));
     assert.deepEqual(inputs, [['Teil 1.wav', 0, 3, '12:00:00'], ['Teil 2.wav', 3, 6, '12:00:03'], ['Teil 10.wav', 6, 9, '12:15:06']]);
     await frame.waitForFunction(() => document.querySelectorAll('.draft-input').length === 3);
     await shot(page, 'imported');
+    await frame.waitForFunction(() => document.querySelector('.tc-queue').hidden); // it goes once everything is done
     // a mix-up in one file is corrected without touching the others
     const speakers = () => frame.evaluate(() => draftCards().sort((a, b) => a.ord - b.ord).map(it => it.by).join(''));
     assert.equal(await speakers(), 'ababab');
@@ -91,6 +104,7 @@ test('browser: import', { skip }, async t => {
     await (await frame.waitForSelector('[data-tr-action="voices-start"]', { visible: true })).click();
     await frame.waitForSelector('[data-tr-action="queue-retry"]', { visible: true });
     assert.match(await frame.$eval('.tc-held', el => el.textContent), /1\.wav.*unreadable/);
+    assert.deepEqual(await states(frame), ['failed 1.wav', 'waiting 2.wav']);
     await shot(page, 'held');
     await sleep(2800);
     assert.deepEqual(await frame.evaluate(() => [tr.queue.length, !!tr.capture, draftCards().length]), [2, false, 0], 'the next file waits');
@@ -99,7 +113,7 @@ test('browser: import', { skip }, async t => {
 
     let release;
     mock.fileGate = new Promise(resolve => { release = resolve; });
-    await (await frame.waitForSelector('.tc-cancel', { visible: true })).click();
+    await (await frame.waitForSelector('.tc-queue li.running:nth-child(2) [data-tr-action="cancel"]', { visible: true })).click();
     await frame.waitForFunction(() => tr.held.includes('abgebrochen') && !tr.capture && tr.queue.length === 1);
     release();
     mock.fileGate = null;

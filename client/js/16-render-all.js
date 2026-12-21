@@ -407,12 +407,14 @@ let histOpen = null,
   whenOpen = {},
   cmOpen = false;
 function render() {
+  const settle = holdInput();
   lookups = new Map();
   try {
     renderNow();
   } finally {
     lookups = null;
   }
+  settle();
 }
 function renderNow() {
   pending = false;
@@ -561,7 +563,9 @@ document.addEventListener('pointerover', e => {
 });
 function relayout() {
   if (!cur) return;
+  const settle = holdInput();
   world.querySelectorAll('#flow .it').forEach(el => el.classList.toggle('short', el.offsetHeight < 100));
+  settle();
   placeHlDot();
   renderRail();
   renderLines(linkFrom && lastPt ? { from: linkFrom, ...lastPt } : null);

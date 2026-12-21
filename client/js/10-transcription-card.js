@@ -14,6 +14,7 @@ function syncTranscriptionCard() {
     if (trPoll) clearInterval(trPoll);
     const v = tr = { board: cur, state: null, capture: null, loaded: false, fetching: false,
       notice: '', last: null,
+      list: [], // the recordings of this import, finished ones included, until all of them are done
       queue: [], held: '', // recordings waiting for their turn; held: why the first one waits for a person
       voices: null, voiceSetup: false, sampling: null, durations: {}, timings: {} };
     void refreshTranscription(v);
@@ -108,17 +109,19 @@ function renderTranscriptionCard() {
     mic.setAttribute('aria-label', label);
     mic.dataset.tip = label;
   }
-  const fileBusy = recording && !isLive;
+  // Between two files of an import the controls stay away as well.
+  const between = !recording && !tr.held && !tr.voiceSetup && !!tr.queue[0]?.file;
+  const fileBusy = (recording && !isLive) || between;
   host.querySelectorAll('.spkb, #comp, .comp-send, [data-act="mic"]').forEach(el => { el.hidden = fileBusy; });
   const fileButton = host.querySelector('[data-act="audiofile"]');
-  if (fileButton) fileButton.hidden = recording;
+  if (fileButton) fileButton.hidden = recording || between;
   const icon = host.querySelector('.tc-source-icon');
   if (icon.dataset.source !== (source || '')) {
     icon.dataset.source = source || '';
     icon.innerHTML = source ? ic(isLive ? 'mic' : 'audiofile') : ic('transcript');
   }
   host.querySelector('.tc-title').textContent = 'Eingabe';
-  host.querySelector('.tc-filename').textContent = c?.fileName || s?.fileName || '';
+  host.querySelector('.tc-filename').textContent = tr.list.length > 1 ? '' : c?.fileName || s?.fileName || '';
   const status = host.querySelector('.tc-state');
   status.textContent = recording && isLive ? 'Live' : '';
   const progress = host.querySelector('.tc-progress');
@@ -126,10 +129,11 @@ function renderTranscriptionCard() {
   const working = c ? !!c.working : recording && !isLive;
   const progressText = !recording ? '' : c?.status || (isLive ? 'Aufnahme läuft' : 'Wird transkribiert');
   const progressLabel = progress.querySelector('.tc-progress-text');
-  const statusChanged = progress.hidden === recording || progressLabel.textContent !== progressText;
+  const statusChanged = progress.hidden === fileBusy || progressLabel.textContent !== progressText;
   progress.hidden = !fileBusy;
   host.querySelector('.tc-input-controls').append(progress);
   progress.classList.toggle('working', fileBusy);
+  progress.classList.toggle('listed', tr.list.length > 1); // the list shows which file is running
   progress.classList.toggle('live', recording && isLive && !working);
   progressLabel.textContent = progressText;
   const stop = host.querySelector('.tc-stop');
@@ -138,7 +142,7 @@ function renderTranscriptionCard() {
   stop.disabled = !!c?.stopping;
   host.querySelector('.tc-voices-open').hidden = !me || recording || !tr.voices || tr.voiceSetup;
   const cancel = host.querySelector('.tc-cancel');
-  cancel.hidden = !(fileBusy && c);
+  cancel.hidden = !(fileBusy && c) || tr.list.length > 1;
   cancel.disabled = !!c?.cancelled;
   const queueChanged = renderInputQueue(host.querySelector('.tc-queue'));
   let textChanged = false;
@@ -169,13 +173,23 @@ function renderTranscriptionCard() {
   return changed || voicesChanged || queueChanged || textChanged || statusChanged || noticeChanged || rawVisibilityChanged;
 }
 
-// Files and recordings that wait for their turn. A failed file holds the queue, so the order of the conversation stays.
+/* All recordings of an import, from the first to the last, each with its state. A failed file holds the queue, so the
+   order of the conversation stays. A single recording needs no list: the card itself shows its state. */
+function inputState(item) {
+  if (tr.capture?.input === item) return 'running';
+  if (!tr.queue.includes(item)) return 'done';
+  return tr.held && tr.queue[0] === item ? 'failed' : 'waiting';
+}
+const INPUT_STATES = { running: ['spinner', 'Wird transkribiert'], done: ['check', 'Fertig'], failed: ['broken', 'Angehalten'], waiting: ['', 'Wartet'] };
 function renderInputQueue(el) {
-  const waiting = tr.voiceSetup === 'start' && !tr.held ? tr.queue.slice(1) : tr.queue;
+  const single = tr.list.length < 2 && !(tr.queue.length && (tr.held || tr.voiceSetup !== 'start'));
+  const rows = single ? [] : tr.list;
   const html = (tr.held ? `<div class="tc-held">${ic('broken')}<span>${esc(tr.held)}</span><button class="mini" data-tr-action="queue-retry">Erneut versuchen</button><button class="mini" data-tr-action="queue-skip">Überspringen</button></div>` : '') +
-    (waiting.length ? `<ol>${waiting.map(item => {
-      const start = inputStart(item);
-      return `<li><span>${esc(item.file ? item.file.name : 'Mikrofonaufnahme')}</span>${start != null ? `<span class="dim">${esc(dayLbl(new Date(start)))} ${clockText(start)}</span>` : ''}<button class="mini" data-tr-action="queue-remove" data-id="${esc(item.id)}" title="Aus der Warteschlange nehmen" aria-label="Aus der Warteschlange nehmen">${ic('x')}</button></li>`;
+    (rows.length ? `<ol>${rows.map(item => {
+      const start = inputStart(item), state = inputState(item), [icon, label] = INPUT_STATES[state];
+      const remove = state === 'waiting' ? ['queue-remove', 'Aus der Warteschlange nehmen']
+        : state === 'running' && item.file ? ['cancel', 'Transkription abbrechen'] : null;
+      return `<li class="${state}"${state === 'running' ? ' aria-current="true"' : ''}><i class="tc-mark" role="img" title="${label}" aria-label="${label}">${icon ? ic(icon) : ''}</i><span class="tc-name">${esc(item.file ? item.file.name : 'Mikrofonaufnahme')}</span>${start != null ? `<span class="dim">${esc(dayLbl(new Date(start)))} ${clockText(start)}</span>` : ''}${remove ? `<button class="mini" data-tr-action="${remove[0]}" data-id="${esc(item.id)}" title="${remove[1]}" aria-label="${remove[1]}">${ic('x')}</button>` : ''}</li>`;
     }).join('')}</ol>` : '');
   if (el.dataset.view === html) return false;
   el.dataset.view = html;
@@ -191,16 +205,35 @@ function startNextInput(v) {
   while (!v.capture && !v.state?.recording && v.state?.inputs?.some(input => input.id === v.queue[0]?.id)) {
     v.queue.shift();
     v.held = '';
+    finishList(v);
   }
   if (tr !== v || !v.loaded || v.capture || v.sampling || v.voiceSetup || v.held || v.state?.recording || !v.queue.length) return;
-  void startRawTranscription(v.queue.shift());
+  const item = v.queue.shift();
+  void startRawTranscription(item);
+  if (v.capture?.input !== item) dropInput(v, item); // it could not even begin
+  else clearTimeout(v.listTimer);
+}
+const dropInput = (v, item) => { v.list = v.list.filter(other => other !== item); };
+// The last check mark stays for a moment, then the card is free again.
+function finishList(v) {
+  if (v.queue.length || v.capture) return;
+  clearTimeout(v.listTimer);
+  v.listTimer = setTimeout(() => {
+    if (v.queue.length || v.capture) return;
+    v.list = [];
+    if (tr === v) paintTranscription();
+  }, 4000);
 }
 function queueAction(action, id) {
-  if (action === 'queue-remove') tr.queue = tr.queue.filter(item => item.id !== id);
-  if (action === 'queue-skip') tr.queue.shift();
+  const gone = action === 'queue-remove' ? tr.queue.find(item => item.id === id) : action === 'queue-skip' ? tr.queue[0] : null;
+  if (gone) {
+    tr.queue = tr.queue.filter(item => item !== gone);
+    dropInput(tr, gone);
+  }
   if (action !== 'queue-remove' || !tr.queue.length) tr.held = '';
   tr.notice = '';
   startNextInput(tr);
+  finishList(tr);
   paintTranscription();
 }
 
@@ -318,14 +351,17 @@ async function voiceAction(button) {
     const starting = v.voiceSetup === 'start';
     if (action === 'voices-close') v.sampling?.cancel();
     v.voiceSetup = action === 'voices' ? 'manage' : false;
-    if (action === 'voices-close' && starting) v.queue = [];
+    if (action === 'voices-close' && starting) { v.queue = []; v.list = []; }
     startNextInput(v);
   }
   if (tr === v) paintTranscription();
 }
 
 function paintTranscription() {
-  if (renderTranscriptionCard() && !rendering) {
+  const settle = rendering ? null : holdInput();
+  const changed = renderTranscriptionCard();
+  settle?.();
+  if (changed && !rendering) {
     renderRail();
     drawMini();
   }
@@ -377,7 +413,9 @@ function enqueueInputs(inputs) {
   if (!tr || !me) return;
   if (!tr.loaded) return toast('Bitte warten, bis das Board geladen ist.', 2000, true);
   const idle = !tr.capture && !tr.state?.recording && !tr.queue.length;
+  if (idle) tr.list = [];
   tr.queue.push(...inputs);
+  tr.list = [...tr.list, ...inputs];
   // The first recording of a board asks who is who. Nothing starts before that is settled.
   if (idle && !tr.state && tr.voices && (!(tr.voices.a && tr.voices.b) || ['a', 'b'].some(p => personLabel(p) === DEFAULT_PEOPLE[p].n)))
     tr.voiceSetup = 'start';
@@ -409,7 +447,7 @@ async function startRawTranscription(input = { id: uid(), file: null }) {
   if (file && (!file.size || file.size > AUDIO_QUOTA)) return toast('Audiodatei ist leer oder zu groß.', 4000, true);
   if (!file && !confirm('Lokale Audioaufnahme starten? Beide Gesprächsteilnehmer müssen einverstanden sein.')) return;
   const v = tr;
-  const capture = { source: file ? 'file' : 'microphone', fileName: file?.name,
+  const capture = { input, source: file ? 'file' : 'microphone', fileName: file?.name,
     status: file ? 'Audiodatei wird vorbereitet …' : 'Mikrofon wird vorbereitet …',
     partial: '', pending: [], count: v.state?.total ?? 0, stopping: false, working: !!file };
   v.capture = capture;
@@ -444,7 +482,11 @@ async function startRawTranscription(input = { id: uid(), file: null }) {
       v.held = capture.cancelled ? `„${file.name}“ wurde abgebrochen.` : `„${file.name}“: ${message}`;
       v.notice = '';
       v.last = null;
-    } else if (failed && !ready && !v.state) toast(message, 6000, true);
+    } else {
+      if (failed || !ready) dropInput(v, input);
+      if (failed && !ready && !v.state) toast(message, 6000, true);
+    }
+    finishList(v);
     update();
     if (tr === v) void refreshTranscription(v);
     window.removeEventListener('pagehide', onLeave);

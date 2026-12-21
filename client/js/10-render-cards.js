@@ -465,8 +465,6 @@ function cardHTML(it) {
 }
 /* sections: a Zeitabschnitt holds the cards after it up to endOrd; without endOrd it is empty */
 function renderFlow() {
-  const previousInput = $('#now-card')?.getBoundingClientRect();
-  const followInput = previousInput && previousInput.top >= 0 && previousInput.bottom <= window.innerHeight + 24 && !down && !drag;
   const all = flowItems();
   const drafts = all.filter(it => it.draft);
   const f = all.filter(it => !it.draft);
@@ -531,13 +529,6 @@ function renderFlow() {
   h += nowCard;
   morph($('#flow'), h);
   syncTranscriptionCard();
-  if (followInput) {
-    const nextInput = $('#now-card')?.getBoundingClientRect();
-    if (nextInput && Math.abs(nextInput.bottom - previousInput.bottom) > 1) {
-      view.y -= nextInput.bottom - previousInput.bottom;
-      apply();
-    }
-  }
   morph($('#free'), freeItems().map(cardHTML).join(''));
 }
 /* Like innerHTML, but elements that would come out exactly the same stay where they are: the browser then only lays

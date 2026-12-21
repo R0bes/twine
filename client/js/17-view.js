@@ -53,6 +53,24 @@ function apply() {
     if (cur) lsS('tw-v2-' + cur, JSON.stringify({ ...view, widthLayout: true }));
   }, 400);
 }
+/* Whoever looks at the input card keeps it in place while the board changes: call this before a change and the
+   returned function after it. The upper edge stays put; a card that was fully in view and grows stays fully in view.
+   Somebody reading further up is left alone. */
+function holdInput() {
+  const card = () => (cur && !down && !drag ? $('#now-card')?.getBoundingClientRect() : null);
+  const before = card(), bottom = vp.getBoundingClientRect().bottom;
+  if (!before?.height || Math.min(before.bottom, bottom) - Math.max(before.top, BAR) < Math.min(before.height, 60)) return () => {};
+  return () => {
+    const after = card();
+    if (!after?.height) return;
+    let by = after.top - before.top;
+    if (before.bottom <= bottom) by += clamp(after.bottom - by - bottom + 12, 0, Math.max(0, before.top - BAR - 12));
+    // a card that shrank may now end above where the board can be scrolled to: settle at once, not with the next change
+    if (Math.abs(by) < 0.5 && after.height >= before.height) return;
+    view.y -= by;
+    apply();
+  };
+}
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 function zoomAt(cx, cy, f) {
   const r = vp.getBoundingClientRect(),

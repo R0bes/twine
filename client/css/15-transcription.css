@@ -245,7 +245,15 @@ body.shared #now-card { outline: 2px solid var(--acc); outline-offset: 3px; bord
 @media (pointer: coarse) { .ai-chip, .ai-act, .ai-gap button { min-height: 38px; min-width: 38px; } }
 .tc-queue ol { list-style: none; margin: 0; padding: 0; }
 .tc-queue li, .tc-held { display: flex; align-items: center; gap: 6px; }
-.tc-queue li > span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-queue li { min-height: 26px; }
+.tc-queue li.running { color: var(--ink); font-weight: 600; }
+.tc-mark { flex: 0 0 16px; height: 16px; display: grid; place-items: center; color: var(--acc); }
+.tc-mark .i { width: 15px; height: 15px; }
+.running > .tc-mark .i { animation: tc-spin 0.9s linear infinite; }
+.waiting > .tc-mark::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--line); }
+.failed > .tc-mark { color: light-dark(#b42318, #ff8a7a); }
+.tc-progress.listed .tc-spinner { display: none; }
+.tc-queue li > .tc-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tc-held { flex-wrap: wrap; color: var(--ink); }
 .tc-held > span { flex: 1 1 160px; }
 .tc-held > .i { width: 15px; height: 15px; color: light-dark(#b42318, #ff8a7a); }
