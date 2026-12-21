@@ -2,7 +2,7 @@
 .PHONY: help share start buddy tunnel-start tunnel-stop tunnel-status tunnel-logs tunnel-install test format backup
 
 # Node loads .env itself. These targets also need settings before Node starts.
-ifneq ($(filter share backup,$(MAKECMDGOALS)),)
+ifneq ($(filter backup,$(MAKECMDGOALS)),)
 -include .env
 export $(filter PORT HOST TWINE_DATA,$(.VARIABLES))
 endif
@@ -15,11 +15,11 @@ node_modules: package.json package-lock.json
 	npm ci
 	@touch node_modules
 
-share: node_modules ## Server + Cloudflare tunnel, prints the public address, Ctrl+C stops both
-	@bash scripts/share.sh
+start: node_modules ## Twine on this machine, Ctrl+C stops it. MCP=1 adds the OpenAI tunnel, WEB=1 a public address (Cloudflare)
+	@node scripts/start.js
 
-start: node_modules ## Server on this machine, Ctrl+C stops it
-	npm start
+share: node_modules ## The same as make start WEB=1
+	@WEB=1 node scripts/start.js
 
 buddy: node_modules ## Chat with Buddy in this console, connected to the open board (AGENT=codex, BOARD=<address>)
 	@node scripts/buddy.js

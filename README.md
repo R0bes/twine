@@ -12,7 +12,8 @@ Voraussetzung: Node.js ≥ 18.
 make start      # http://127.0.0.1:8787/, beenden mit Strg+C
 make buddy      # Chat mit Claude oder Codex in der Konsole, verbunden mit dem offenen Board
 make tunnel-start  # Twine und der OpenAI-Tunnel, damit ChatGPT das offene Board erreicht
-make share      # dasselbe, öffentlich über einen Cloudflare-Tunnel (braucht cloudflared)
+make start WEB=1        # Twine mit öffentlicher Adresse über Cloudflare (braucht cloudflared), auch: make share
+make start MCP=1 WEB=1  # Twine mit beiden Tunneln in einer Konsole, Strg+C beendet alles
 ```
 
 Port und andere Einstellungen kommen aus einer lokalen `.env` (Vorlage: [`.env.example`](.env.example)), z. B. `PORT=8790`, falls 8787 belegt ist. Einmalig geht auch `make start PORT=8790`.

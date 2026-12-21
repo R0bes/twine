@@ -5,7 +5,7 @@
   "description": "Gemeinsam rekonstruieren, was passiert ist – ein Zeitstrahl-Whiteboard für zwei.",
   "scripts": {
     "start": "node server/index.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test --test-concurrency=8 test/*.test.js"
   },
   "engines": {
     "node": ">=18"

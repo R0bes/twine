@@ -168,6 +168,7 @@ const version = () => { try { return (/\d+\.\d+\.\d+/.exec(execFileSync(BIN, ['-
 async function status() {
   const s = readState(), up = await twine.find(), runs = tunnelRuns(s), h = runs ? health(s) : {};
   console.log(`Twine   ${up ? `läuft: ${twine.url}${serverRuns(s) ? ' (mit dem Tunnel gestartet)' : ''}` : 'läuft nicht'}`);
+  console.log(`Daten   ${DATA}`); // a tunnel belongs to its data directory: from another checkout it is not seen
   const tools = up && s?.token ? await mcpAnswers(s.token) : 0;
   if (runs || s?.token) console.log(`MCP     ${tools ? `antwortet mit ${tools} Werkzeugen` : 'antwortet dem Tunnel nicht'}`);
   console.log(`Tunnel  ${!runs ? 'läuft nicht' : h.ready ? `verbunden seit ${new Date(s.since).toLocaleString('de')}` : `läuft, ist aber nicht bereit${h.error ? ': ' + redact(String(h.error)) : ''} (make tunnel-logs)`}`);

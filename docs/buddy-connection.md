@@ -69,7 +69,7 @@ Ohne Schlüssel meldet `codex mcp login twine` sich über den Browser an.
 
 ## Von außen erreichbar
 
-`make share` startet Twine mit einem Cloudflare-Tunnel; die Adresse für den Client ist `https://….trycloudflare.com/mcp`. Sie ändert sich bei jedem Start. Bei einer festen eigenen Domain setze `TWINE_URL=https://twine.example.org`, damit Links und Anmeldung diese Adresse nennen.
+`make start WEB=1` (oder `make share`) startet Twine mit einem Cloudflare-Tunnel, mit `MCP=1` dazu den [OpenAI-Tunnel](chatgpt-tunnel.md); die Adresse für den Client ist `https://….trycloudflare.com/mcp`. Sie ändert sich bei jedem Start. Bei einer festen eigenen Domain setze `TWINE_URL=https://twine.example.org`, damit Links und Anmeldung diese Adresse nennen.
 
 Auch mit Tunnel gilt:
 

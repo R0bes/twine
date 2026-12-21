@@ -23,6 +23,8 @@ ChatGPT erreicht das `/mcp` des laufenden Twine über einen [OpenAI Secure MCP T
 | `make tunnel-stop` | stoppt den Tunnel und widerruft den Zugang. Twine stoppt nur, wenn der Tunnel es gestartet hat |
 | `make tunnel-install` | installiert oder aktualisiert den Client; `TUNNEL_CLIENT_VERSION=v0.0.23` wählt eine Version |
 
+`make start MCP=1` startet Twine und diesen Tunnel zusammen in einer Konsole, `make start MCP=1 WEB=1` dazu eine öffentliche Adresse für Browser über Cloudflare. Strg+C beendet alles und widerruft den Zugang von ChatGPT. Beides lässt sich in der `.env` dauerhaft einschalten (`MCP=1`, `WEB=1`), `make start WEB=0` übergeht das einmalig. Die beiden Tunnel sind unabhängig: Fällt einer aus, laufen Twine und der andere weiter.
+
 `make start` und `make buddy` brauchen den Tunnel nicht. Startet Twine neu, läuft der Tunnel weiter und der Zugang gilt weiter. Hat sich dabei der Port geändert, einmal `make tunnel-start`.
 
 „Verbunden“ heißt: Der Client läuft, erreicht `/mcp` und hat mindestens einmal erfolgreich bei OpenAI nachgefragt.
