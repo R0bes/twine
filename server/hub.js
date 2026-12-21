@@ -7,6 +7,7 @@
      { t:'unsub', id }
      { t:'write', id, op:'set'|'update'|'delete', path, data }
      { t:'presence', data:{…} }
+     { t:'shown', act, state }                 what became of something Buddy wanted to show
    server -> client
      { t:'hello', id }                         connection accepted
      { t:'snap',  id, path, data }             current state of a subscribed document (data null = missing)
@@ -22,6 +23,7 @@ class Hub {
     this.writable = writable;
     this.store = store;
     this.clients = new Set();
+    this.waiting = new Map(); // act -> (client, state)
     store.on('change', p => this.changed(p));
   }
 
@@ -74,11 +76,31 @@ class Hub {
         this.store.write(m.op, m.path, m.data);
         this.send(c, { t: 'ack', id: m.id, ok: true });
         break;
+      case 'shown':
+        this.waiting.get(m.act)?.(c, m.state);
+        break;
       case 'presence':
         c.presence = m.data && typeof m.data === 'object' ? m.data : {};
         this.broadcastPeers();
         break;
     }
+  }
+
+  /* Sends `message` to every browser and waits a moment for each to say what it did with it: 'shown', 'partial' (some
+     targets are not there), 'offered' (it does not follow, so there is only a hint) or 'failed'. No answer: 'unknown'. */
+  ask(message, ms) {
+    const act = crypto.randomBytes(6).toString('hex'), clients = [...this.clients], said = new Map();
+    return new Promise(resolve => {
+      const done = () => { clearTimeout(timer); this.waiting.delete(act); resolve(clients.map(c => ({ follows: c.presence?.followBuddy === true, state: said.get(c) || 'unknown' }))); };
+      const timer = setTimeout(done, ms);
+      this.waiting.set(act, (c, state) => {
+        if (!clients.includes(c) || said.has(c) || !['shown', 'partial', 'offered', 'failed'].includes(state)) return;
+        said.set(c, state);
+        if (said.size === clients.length) done();
+      });
+      for (const c of clients) this.send(c, { ...message, act });
+      if (!clients.length) done();
+    });
   }
 
   // send the current state of one subscription

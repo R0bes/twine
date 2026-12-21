@@ -366,7 +366,7 @@ function cardHTML(it) {
   if (me && typeof it.source?.recordingId === 'string') badges += sourceAudioButton(id);
   const notes = notesOn(id);
   if (!it.draft && (me || notes.length)) badges += `<button class="mini card-comment-button" data-act="cmopen" data-id="${esc(id)}" title="Kommentieren" aria-label="Kommentieren${notes.length ? ', ' + notes.length + ' vorhanden' : ''}">${ic('msg')}${notes.length ? `<b class="cnt">${notes.length}</b>` : ''}</button>`;
-  if (own && noLabel(it)) badges += `<button class="mini no" data-act="copyNo" data-id="${esc(id)}" title="Nummer kopieren">${noLabel(it)}</button>`;
+  if (noLabel(it)) badges += `<button class="mini no" data-act="copyNo" data-id="${esc(id)}" title="Nummer kopieren">${noLabel(it)}</button>`;
   if (!it.draft) badges += `<button class="mini card-link-button" data-act="copyCardLink" data-id="${esc(id)}" title="${noLabel(it) ? noLabel(it) + ' · ' : ''}Direktlink kopieren" aria-label="Direktlink kopieren">${ic('link')}</button>`;
   if (own && me && !it.draft) badges += `<button class="mini" data-act="ctx" data-id="${esc(id)}" title="Mehr" aria-label="Mehr">${ic('l:ellipsis')}</button>`;
   // a proposed entry can only be taken or left

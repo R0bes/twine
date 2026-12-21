@@ -77,7 +77,7 @@ test('off until somebody turns it on; read, propose, direct; revoked at once', a
   assert.equal((await now.call('preview_changes', { changes })).entries.length, 2);
   heard.length = 0;
   const sent = await now.call('submit_changes', { changes });
-  assert.deepEqual([sent.pending.length, sent.applied, sent.state, sent.shown], [2, [], 'open', { shownTo: 1, following: 0 }]);
+  assert.deepEqual([sent.pending.length, sent.applied, sent.state, sent.shown], [2, [], 'open', { shownTo: 1, following: 0, clients: [{ follows: false, state: 'unknown' }] }]);
   await sleep(50);
   assert.ok(heard.some(m => m.t === 'buddy' && m.proposals) && heard.some(m => m.t === 'buddy' && m.actions?.[0].ids[0] === 'c1'), 'open browsers hear of it');
   assert.equal((await now.call('submit_changes', { changes })).repeated, true);
@@ -96,22 +96,24 @@ test('off until somebody turns it on; read, propose, direct; revoked at once', a
   heard.length = 0;
   const direct = { ...changes, exchangeId: ex2.exchangeId, add: { notes: [{ id: 'n1', text: 'zweite', refs: ['K3'] }] }, update: { cards: [{ id: 'K1', text: 'überschrieben' }, { id: 'K3', text: 'Drei.' }] }, visibility: [{ refs: ['K3'], hidden: 'off_topic' }], actions: undefined };
   const done = await now.call('apply_changes', { changes: direct });
-  assert.deepEqual([done.applied.sort(), done.conflicts.map(c => [c.id, c.reason]), done.numbers.n1], [['K3', 'n1'], [['K1', 'changed']], 'M2']);
-  assert.deepEqual(done.pending, [{ id: 'K3', type: 'visibility', action: 'hide', needsPerson: true }], 'judging what somebody said stays a question');
+  assert.deepEqual([done.applied, done.conflicts.map(c => [c.id, c.reason]), done.numbers.n1], [['n1'], [['K1', 'changed']], 'M2']);
+  assert.deepEqual(done.pending, [{ id: 'K3', type: 'card', action: 'update', needsPerson: true }, { id: 'K3', type: 'visibility', action: 'hide', needsPerson: true }], 'what somebody said is only changed by people');
+  assert.equal((await items()).c3.text, 'drei');
   await sleep(50);
-  assert.ok(heard.some(m => m.t === 'snap' && m.changed?.some(c => c.data.text === 'Drei.')), 'without reloading');
+  assert.ok(heard.some(m => m.t === 'snap' && m.changed?.some(c => c.data.text === 'zweite')), 'without reloading');
   const count = Object.keys(await items()).length;
   assert.equal((await now.call('apply_changes', { changes: direct })).repeated, true);
   assert.deepEqual([Object.keys(await items()).length, (await items()).c1.text], [count, 'von Hand']);
   assert.equal((await now.call('undo_changes', { historyId: done.historyId })).kept, 0);
-  assert.equal((await items()).c3.text, 'drei');
+  assert.equal(Object.values(await items()).some(x => x.text === 'zweite'), false);
   assert.equal((await now.call('apply_changes', { changes: { ...direct, exchangeId: 'x-0' } })).error, 'unknown_exchange');
 
   // --- the rest
   ws.send(JSON.stringify({ t: 'presence', data: { followBuddy: true } }));
+  ws.on('message', m => { m = JSON.parse(m); if (m.act) ws.send(JSON.stringify({ t: 'shown', act: m.act, state: 'shown' })); });
   await sleep(50);
   const before = JSON.stringify(await items());
-  assert.deepEqual(await now.call('execute_actions', { actions: [{ do: 'focus', refs: ['K1-K3', 'M9'] }] }), { accepted: 1, rejected: [{ do: 'focus', reason: 'no_target', refs: ['M9'] }], shownTo: 1, following: 1, isError: false });
+  assert.deepEqual(await now.call('execute_actions', { actions: [{ do: 'focus', refs: ['K1-K3', 'M9'] }] }), { accepted: 1, rejected: [{ do: 'focus', reason: 'no_target', refs: ['M9'] }], shownTo: 1, following: 1, clients: [{ follows: true, state: 'shown' }], isError: false });
   assert.equal(JSON.stringify(await items()), before);
   assert.equal((await now.call('execute_actions', { actions: [{ do: 'run', refs: ['K1'] }] })).error, 'invalid_arguments');
   assert.deepEqual((await now.call('get_objects', { refs: ['K2'], exchangeId: ex2.exchangeId })).cards[0].text, 'geheime Störung', 'asked for by its number');

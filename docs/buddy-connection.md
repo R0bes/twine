@@ -30,7 +30,7 @@ Für andere Clients:
 |---|---|
 | Nur lesen | Board, Einträge und Statistik lesen, etwas auf dem Board zeigen |
 | Vorschlagen (Vorgabe) | zusätzlich Änderungen vorschlagen. Ihr entscheidet einzeln |
-| Direkt eintragen | zusätzlich selbst übernehmen. Unsichere Ausblendungen bleiben Vorschläge, jeder Schritt lässt sich zurücknehmen |
+| Direkt eintragen | eigene Metaobjekte, Themen, Verknüpfungen und Markierungen gelten sofort. Was Beiträge oder Einträge von Menschen ändert, ausblendet, zusammenführt oder löscht, bleibt ein Vorschlag. Jeder Schritt lässt sich zurücknehmen |
 
 4. Einen Zugang anlegen:
    - **Kopplungscode** für Clients, die sich im Browser anmelden (OAuth). Er gilt zehn Minuten und einmal. Ist derselbe Browser schon mit dem Board verbunden, ist er nicht nötig.
@@ -89,19 +89,19 @@ Im selben Reiter neben dem Zugang auf **×**: Er gilt ab sofort nicht mehr. Die 
 | `get_board_info` | lesen | Boards, Modus, Größe, Linkvorlage |
 | `get_board_exchange` | lesen | aktueller Stand, ganz oder nur `refs`; lange Boards in Teilen zu 120 Karten |
 | `get_objects` | lesen | einzelne Einträge nachladen |
-| `get_buddy_settings` | lesen | Einstellungen, mit `guide` der ganze Leitfaden |
+| `get_buddy_settings` | lesen | Einstellungen, mit `guide` Arbeitsweise und Aufbau der Änderungen |
 | `get_board_statistics` | lesen | gezählte Wörter und Redezeiten |
 | `preview_changes` | lesen | Änderungen prüfen, ohne zu schreiben |
 | `get_pending_changes` | lesen | Stand der eigenen Vorschläge mit vergebenen Nummern |
 | `execute_actions` | lesen | etwas auf dem Board zeigen |
 | `submit_changes` | vorschlagen | Vorschläge einreichen |
-| `apply_changes` | direkt | sofort übernehmen |
+| `apply_changes` | direkt | eigene Ergänzungen sofort übernehmen, den Rest als Vorschlag anlegen |
 | `undo_changes` | direkt | eigene Übernahme zurücknehmen |
 | `update_buddy_settings` | direkt | Buddy-Einstellungen ändern (nicht Modus und Rechte) |
 
 Das Format der Änderungen ist dasselbe wie beim Einfügen, siehe [buddy-exchange.md](buddy-exchange.md). Die Antwort trennt `applied`, `pending`, `conflicts` (jemand war schneller), `skipped` (nicht Teil des Exports) und `rejected` (nicht möglich). Dieselbe Einreichung noch einmal erzeugt nichts doppelt; nach einem Abbruch darf der Client sie also wiederholen.
 
-**Wer sieht, was Buddy zeigt?** `execute_actions` geht an alle offenen Fenster des Boards. Die Ansicht bewegt sich nur dort, wo **Auf diesem Gerät mitgehen** eingeschaltet ist; alle anderen bekommen einen Hinweis mit **Ansehen**. Die Antwort nennt `shownTo` und `following`.
+**Wer sieht, was Buddy zeigt?** `execute_actions` geht an alle offenen Fenster des Boards. Die Ansicht bewegt sich nur dort, wo **Auf diesem Gerät mitgehen** eingeschaltet ist; alle anderen bekommen einen Hinweis mit **Ansehen**. Die Antwort nennt `shownTo` und `following` und je Fenster unter `clients`, was geschah: `shown`, `partial` (ein Ziel fehlt dort), `offered` (nur der Hinweis), `failed` oder `unknown` (keine Antwort innerhalb von 1,5 Sekunden).
 
 ## Beispiel: ein vollständiger Durchgang
 

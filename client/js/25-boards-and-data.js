@@ -96,7 +96,7 @@ function presenceSoon(p) {
     renderSeat();
     safeRender();
   });
-  net.onBuddy(buddyNews);
+  net.onBuddy(m => buddyNews(m, net.shown));
   db.doc('meta/people').onSnapshot(
     s => {
       const d = (s.exists && s.data()) || {};

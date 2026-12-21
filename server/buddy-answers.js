@@ -80,7 +80,7 @@ function decide(file, store, id, pid, { accept = [], reject = [], close = false,
   if (now.status !== 200) return now;
   const by = new Map(now.entries.map(e => [e.key, e]));
   const no = new Set(keysOf(close ? 'all' : reject, now.entries).filter(k => by.has(k)));
-  let yes = keysOf(accept, now.entries).filter(k => by.has(k) && !(certain && by.get(k).unsure));
+  let yes = keysOf(accept, now.entries).filter(k => by.has(k) && !(certain && (by.get(k).unsure || by.get(k).asks)));
   if (Array.isArray(accept)) for (const k of accept) no.delete(k);
   else if (accept === 'all') for (const k of yes) no.delete(k);
   // whoever refuses a new entry refuses what points to it

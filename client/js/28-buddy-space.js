@@ -276,6 +276,7 @@ function linkHTML() {
 
 /* ---- what Buddy wants to show ---- */
 /* It only concerns this device and leaves nothing behind (see server/buddy-refs.js for what is allowed). */
+// returns whether everything that was asked for is there
 function runBuddyActions(list) {
   const known = (Array.isArray(list) ? list : []).filter(a => isObj(a) && Array.isArray(a.ids));
   let marked = null;
@@ -305,12 +306,13 @@ function runBuddyActions(list) {
     navSticky = true;
     drawHits();
   }
+  return known.every(a => a.do === 'clear' || a.ids.every(id => items.has(id)));
 }
 let offered = null, offerT = 0;
-function offerActions(actions, name) {
+function offerActions(actions) {
   offered = actions;
   const el = $('#buddy-hint');
-  el.innerHTML = `${ic('bot')}<span>${esc(name || 'Buddy')} möchte etwas zeigen</span><button data-space="look">${ic('go')}Ansehen</button>${sbtn('lookNot', 'x', 'Schließen')}`;
+  el.innerHTML = `${ic('bot')}<span>Buddy möchte etwas zeigen</span><button data-space="look">${ic('go')}Ansehen</button>${sbtn('lookNot', 'x', 'Schließen')}`;
   el.hidden = false;
   clearTimeout(offerT);
   offerT = setTimeout(() => { el.hidden = true; }, 30000);

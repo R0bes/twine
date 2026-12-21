@@ -219,10 +219,14 @@ function settingsNews() {
 }
 /* What the server says about Buddy: new or decided proposals, other settings, something to look at. */
 let newsT = 0;
-function buddyNews(m) {
+function buddyNews(m, shown) {
   if (m.actions) {
-    if (followBuddy()) runBuddyActions(m.actions);
-    else offerActions(m.actions, m.name);
+    let state = 'offered';
+    try {
+      if (followBuddy()) state = runBuddyActions(m.actions) ? 'shown' : 'partial';
+      else offerActions(m.actions);
+    } catch (e) { state = 'failed'; }
+    if (m.act) shown?.(m.act, state);
   }
   if (m.settings) void settingsNews();
   if (m.link) spaceLink = null;

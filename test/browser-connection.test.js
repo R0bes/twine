@@ -81,24 +81,30 @@ test('browser: a connected Buddy', { skip }, async t => {
     ex = await call('get_board_exchange');
     await other.evaluate(() => patch('c1', { text: 'Inzwischen von Hand geändert' }));
     await until(frame, () => items.get('c1').text.startsWith('Inzwischen'));
-    const args = answer(ex, { update: { cards: [{ id: 'K1', text: 'Von Buddy' }, { id: 'K2', text: 'Erfundener Beitrag zwei' }] } });
+    const args = answer(ex, { add: { notes: [{ id: 'n1', text: 'Direkt notiert', refs: ['K5-K6'] }] }, update: { cards: [{ id: 'K1', text: 'Von Buddy' }, { id: 'K2', text: 'Erfundener Beitrag zwei' }] }, actions: [{ do: 'focus', refs: ['n1'] }] });
+    await frame.evaluate(() => { lsS('tw-buddy-follow', '1'); publishEditorProfile(); });
     const done = await call('apply_changes', args);
     assert.equal(done.isError, false, JSON.stringify(done));
-    await until(other, () => items.get('c2').text.endsWith('zwei'));
+    await until(other, () => byType('meta').some(m => m.text === 'Direkt notiert'));
+    assert.deepEqual([done.pending.map(p => [p.id, p.needsPerson]), done.numbers.n1, done.shown.clients.map(c => c.state).sort()],
+      [[['K2', true]], await other.evaluate(() => noLabel(byType('meta').find(m => m.text === 'Direkt notiert'))), ['shown', 'shown']], 'a new note is there at once and shown (both windows share one profile), words of people wait');
+    assert.equal(await frame.evaluate(() => items.get(sel)?.text), 'Direkt notiert');
+    assert.equal(await other.evaluate(() => items.get('c2').text), 'Erfundener Beitrag 2');
+    await frame.evaluate(() => { lsS('tw-buddy-follow', ''); publishEditorProfile(); openSpace('link'); });
     assert.equal(await other.evaluate(() => items.get('c1').text), 'Inzwischen von Hand geändert');
     const n = await frame.evaluate(() => items.size);
     await call('apply_changes', args);
     assert.equal(await frame.evaluate(() => items.size), n);
-    await until(frame, () => buddySteps[0]?.applied && buddySteps[0].summary.update === 1 && !buddySteps[0].summary.add && document.querySelector('#buddy-space .steps li [data-id="' + buddySteps[0].id + '"]'));
+    await until(frame, () => buddySteps[0]?.applied && buddySteps[0].summary.add === 1 && !buddySteps[0].summary.update && document.querySelector('#buddy-space .steps li [data-id="' + buddySteps[0].id + '"]'));
     await press(frame, '#buddy-space .steps [data-space="step"][data-v="undo"]');
-    await until(other, () => items.get('c2').text === 'Erfundener Beitrag 2');
+    await until(other, () => !byType('meta').some(m => m.text === 'Direkt notiert'));
   });
 
   await t.test('what Buddy wants to show moves only those who follow', async () => {
     const before = await other.evaluate(() => JSON.stringify([...items]));
     await press(frame, '[data-space="follow"]');
     await new Promise(r => setTimeout(r, 200));
-    await other.evaluate(() => { lsS('tw-buddy-follow', ''); });
+    await other.evaluate(() => { lsS('tw-buddy-follow', ''); clearHits(); });
     const shown = await call('execute_actions', { actions: [{ do: 'focus', refs: ['K5'] }, { do: 'highlight', refs: ['K5-K6'] }] });
     assert.equal(shown.following, 1, JSON.stringify(shown));
     await other.waitForSelector('#buddy-hint:not([hidden])');

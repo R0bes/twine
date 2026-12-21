@@ -113,7 +113,21 @@ const FREE = { meta: ['status'], topic: ['status', 'ord'] };
 const VERSIONED = ['title', 'text', 'when', 'role', 'label', 'by', 'flags'];
 
 // The initial prompt has exactly one source, buddy-prompt.md; the settings of the board are filled in.
+// A connected chat gets a part of it (mcpGuide): no interface, no copying.
 const PROMPT = fs.readFileSync(path.join(__dirname, 'buddy-prompt.md'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '').trim();
+const MCP_PARTS = ['Haltung', 'Regeln', 'Wiederholte Analysen', 'Karten', 'Verknüpfungen', 'Metaobjekte', 'Gesprächsthemen', 'Sichtbarkeit und Zusammenführen', 'Aktionen', 'Änderungen'];
+const PARTS = new Map(PROMPT.split(/^(?=#{2,3} )/m).map(p => [/^#+ (?:\d+\. )?(.*)/.exec(p)?.[1], p.trim()]));
+const mcpGuide = () => `# Twine über Werkzeuge
+
+\`changes\` für preview_changes, submit_changes und apply_changes. Alles, was leer ist, weglassen; \`settings\` nur, wenn die Menschen eine Einstellung ändern wollen:
+
+{"format":"twine-buddy-changes","version":3,"exchangeId":"<aus get_board_exchange>","boardId":"<board.id>","analysis":{"title":"<Name des Auftrags>"},"add":{"notes":[{"id":"n1","kind":"beobachtung","text":"…","refs":["K3-K5","K9"]}]},"update":{"cards":[]},"delete":[],"visibility":[],"merge":[],"actions":[{"do":"focus","refs":["n1"]}]}
+
+Mit apply_changes gelten eigene Metaobjekte, Themen, Verknüpfungen und Markierungen sofort. Was Beiträge oder Einträge von Menschen ändert, bleibt als Vorschlag offen (\`needsPerson\`).
+
+Bereiche wie "K3-K5" gelten in allen \`refs\`, nicht in \`src\` und \`dst\`.
+
+${MCP_PARTS.map(n => PARTS.get(n)).join('\n\n')}`.replace(/^- (`integratedRounds`|Fordere für|Integriere keine).*\n/gm, '').replace(/\n+Der Copy-Button muss.*/g, '');
 
 /* ---------- highlights as ⟨…⟩ in the text ---------- */
 // marks may lie inside one another, they may not cross; a bracket without a partner stays in the text
@@ -587,6 +601,18 @@ function expand(exchange, current, changes) {
     const id = known(a) || fresh.get(a) || (typeof a === 'string' && byNo.get(a.toUpperCase())) || a;
     return current.has(id) ? id : taken.get(id) || id;
   };
+  /* "K3-K7" and "K3, K7" mean the same here as everywhere else. A range covers what the conversation says between its
+     ends: neither section headings nor hidden cards that Buddy was not shown. What cannot be resolved stays as it is
+     and is then reported as a missing target. */
+  const targetsOf = a => {
+    if (typeof a !== 'string') return [''];
+    const single = real(a);
+    if (current.has(single) || fresh.has(a) || !/[-–—,;.\s]/.test(a.trim())) return [single];
+    const { ids, missing } = resolveRefs(a, real, current);
+    if (missing.length) return [a];
+    const said = new Set(a.toUpperCase().match(/K?\d+/g).map(n => real(n.startsWith('K') ? n : 'K' + n)));
+    return ids.filter(id => said.has(id) || !(['abschnitt', 'zeitpunkt'].includes(current.get(id).role) || (current.get(id).hidden && exchange.omitted?.[id])));
+  };
   const out = { add: [], update: [], delete: del.map(own) },
     names = {},
     about = {},
@@ -600,7 +626,7 @@ function expand(exchange, current, changes) {
     if (type === 'card' && 'section' in x) x.sect = x.section;
     if (type === 'topic' && 'order' in x) x.ord = x.order;
     if (hasRefs(type)) {
-      if (Array.isArray(x.refs)) x.refs = [...new Set(x.refs.map(a => (typeof a === 'string' ? real(a) : '')))];
+      if (Array.isArray(x.refs)) x.refs = [...new Set(x.refs.flatMap(targetsOf))];
       if ('priority' in x) x.prio = x.priority;
       if (typeof x.analysis === 'string') x.group = real(x.analysis);
     }
@@ -690,8 +716,8 @@ function plan(exchange, current, changes, boardId) {
     conflicted = new Set(),
     added = [];
   let unchanged = 0;
-  const skip = (id, reason, field) => {
-    skipped.push({ id: String(id).slice(0, 64), reason, ...(field ? { field } : {}) });
+  const skip = (id, reason, field, refs) => {
+    skipped.push({ id: String(id).slice(0, 64), reason, ...(field ? { field } : {}), ...(refs?.length ? { refs: refs.slice(0, 10) } : {}) });
     conflicted.add(id);
   };
   const touched = id => !exchange.hashes[id] || hashOf(current.get(id)) !== exchange.hashes[id];
@@ -776,7 +802,7 @@ function plan(exchange, current, changes, boardId) {
     if (type === 'meta') {
       const reason = noteProblem(exchange, current, next, fields.refs || []);
       if (reason) {
-        skip(id, reason);
+        skip(id, reason, ...(reason === 'no_target' ? ['refs', (fields.refs || []).filter(t => !next.has(t) || next.get(t).draft)] : []));
         continue;
       }
       // the same observation once more, from a later analysis
@@ -791,7 +817,7 @@ function plan(exchange, current, changes, boardId) {
       continue;
     }
     if (type === 'topic') {
-      if ((fields.refs || []).some(t => !next.has(t) || next.get(t).draft)) { skip(id, 'no_target'); continue; }
+      if ((fields.refs || []).some(t => !next.has(t) || next.get(t).draft)) { skip(id, 'no_target', 'refs', fields.refs.filter(t => !next.has(t) || next.get(t).draft)); continue; }
       const all = [...next.values()].filter(t => t.type === 'topic');
       if (all.some(t => t.title.trim() === fields.title.trim())) { unchanged++; continue; }
       next.set(id, { type, bid: boardId, origin: 'buddy', note: '', ord: Math.max(0, ...all.map(t => t.ord || 0)) + 1, ts: Date.now(),
@@ -891,6 +917,10 @@ function groupNotes(plan, changes, current, boardId, real) {
   for (const o of notes) if (current.get(o.after.group)?.type !== 'group') o.after.group = id;
 }
 
+/* What people said or wrote themselves. Buddy may add to it, but changing it is always a question to them, also when
+   it may write directly (`asks`). Origin is only about that, nobody owns an entry. */
+const human = it => !!it && (it.type === 'card' || (hasRefs(it.type) || it.type === 'group' ? it.origin !== 'buddy' : it.ai !== true));
+
 /* Every entry a person can decide on. Highlights are decided with their card, and whatever disappears along with a
    deleted entry is decided with that one; `needs` are new entries that this one points to. */
 function entriesOf(p, current, names) {
@@ -909,6 +939,7 @@ function entriesOf(p, current, names) {
     const key = (o.owner = owner(o));
     if (!entries.has(key)) entries.set(key, { key, needs: new Set(), changes: [] });
     const e = entries.get(key), id = o.path.slice(6);
+    if (human(o.before) || o.after?.type === 'card') e.asks = true;
     if (id === key) {
       Object.assign(e, { type: it.type, action: !o.before ? 'add' : o.after ? 'update' : 'delete' });
       if (o.after) e.item = o.after;
@@ -1088,10 +1119,9 @@ function drawing(p, seen, final) {
 
 /* apply: write it, otherwise it is a preview. only: the keys of the entries that were accepted. While somebody goes
    through the proposals one by one, the rest of the answer (rounds, state) waits for the last decision: finish.
-   certain: leave out what should not happen without a person looking at it.
    decided: which keys of the answer are settled; the preview then also says how the board would look with the rest
    (`draw`). */
-function importChanges(file, store, id, changes, apply, { only = null, finish = !only, certain = false, from = '', decided = null } = {}) {
+function importChanges(file, store, id, changes, apply, { only = null, finish = !only, from = '', decided = null } = {}) {
   if (!isObj(changes) || changes.format !== 'twine-buddy-changes' || ![2, 3].includes(changes.version))
     return fail(400, 'bad_file');
   if (changes.boardId !== id) return fail(409, 'other_board');
@@ -1133,9 +1163,9 @@ function importChanges(file, store, id, changes, apply, { only = null, finish = 
   joins.entries = joins.entries.filter(m => !failedKeys.has(m.key));
   const isOpen = new Set(plain.filter(e => e.action === 'update').map(e => e.key));
   const special = [
-    ...seen.entries.map(v => ({ ...v, id: rangesOf(v.ids, current).map(r => rangeName(r.ids, i => label(current.get(i)))).join(', '), refs: v.ids.slice(0, 200), count: v.ids.length,
+    ...seen.entries.map(v => ({ ...v, asks: true, id: rangesOf(v.ids, current).map(r => rangeName(r.ids, i => label(current.get(i)))).join(', '), refs: v.ids.slice(0, 200), count: v.ids.length,
       about: v.note || v.ids.slice(0, 3).map(i => current.get(i).title || current.get(i).text || '').join(' · ').slice(0, 300), changes: [], needs: [], ids: undefined, note: undefined })),
-    ...joins.entries.map(m => ({ key: m.key, type: 'merge', action: 'merge', unsure: m.unsure, id: m.ids.map(i => label(current.get(i))).join(' + '), by: current.get(m.ids[0]).by,
+    ...joins.entries.map(m => ({ key: m.key, type: 'merge', action: 'merge', asks: true, unsure: m.unsure, id: m.ids.map(i => label(current.get(i))).join(' + '), by: current.get(m.ids[0]).by,
       refs: m.ids, about: '', needs: [], takes: m.ids.filter(i => isOpen.has(i)),
       changes: [{ field: 'text', before: m.ids.map(i => current.get(i).text).join('\n¶ '), after: all.done.get(m.key).changes.get(all.done.get(m.key).into).text }] }))
   ];
@@ -1144,7 +1174,6 @@ function importChanges(file, store, id, changes, apply, { only = null, finish = 
 
   let wanted = Array.isArray(only) ? [...only] : null;
   if (decided) wanted = entries.map(e => e.key).filter(k => !decided(k));
-  if (certain) wanted = (wanted || entries.map(e => e.key)).filter(k => !entries.find(e => e.key === k)?.unsure);
   if (wanted) {
     for (const e of special) if (e.takes?.length && wanted.includes(e.key)) wanted.push(...e.takes);
     choose(p, plain, wanted);
@@ -1171,6 +1200,7 @@ function importChanges(file, store, id, changes, apply, { only = null, finish = 
           id: x.names[s.id] || s.id,
           reason: s.reason,
           ...(s.field ? { field: { sect: 'section', prio: 'priority' }[s.field] || s.field } : {}),
+          ...(s.refs ? { refs: s.refs } : {}),
           about: String(it.title || it.text || it.label || x.about[s.id] || '').slice(0, 40)
         };
       }).concat(legacy.skipped, addedInsights.skipped, seen.skipped.map(s => ({ ...s, id: label(current.get(s.id)) || s.id })), joins.skipped,
@@ -1305,7 +1335,7 @@ function undo(file, store) {
   return { status: 200, restored: restore.length, kept };
 }
 
-module.exports = {
+module.exports = { mcpGuide,
   parseMarks,
   writeMarks,
   changeSettings,

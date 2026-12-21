@@ -40,8 +40,7 @@ test('hiding: ranges and whole sections as one decision, undo, and nobody is ove
   const p = b.load(ex, rest, {}, false);
   assert.deepEqual(p.entries.map(e => [e.key, e.action, e.id, e.count, e.unsure]), [['visibility-1', 'hide', 'K6-K7', 2, false], ['visibility-2', 'hide', 'K1-K5', 5, true]]);
   assert.deepEqual(reasons(p), { 'visibility-3': 'invalid' });
-  // without a person only the certain part
-  const sure = b.load(ex, rest, { certain: true });
+  const sure = b.load(ex, rest, { only: ['visibility-1'] });
   assert.deepEqual([b.get('c6').hidden, b.get('c2').hidden, sure.summary.visibility], ['technical', undefined, 2]);
   // hiding does not get in the way of an analysis or a correction of the same card
   const both = b.load(ex, { update: { cards: [{ id: 'K6', text: 'Sechs' }] }, add: { notes: [{ id: 'n1', text: 'x', refs: ['K7'] }] } });
@@ -172,4 +171,25 @@ test('open answers: decided one by one, repeated without doubling, closed at the
   // taken back and pasted again: a new decision
   for (const s of answers.steps(b.file).steps) buddy.historyStep(b.file, b.store, s.id, 'undo');
   assert.equal(answers.submit(b.file, b.store, ID, changes).proposal.preview.entries.length, 4);
+});
+
+test('ranges and lists in the refs of notes and topics, and what is missing is named', t => {
+  const docs = Object.fromEntries([1, 2, 3, 4, 5, 6].map(n => ['c' + n, card(n % 2 ? 'a' : 'b', 'Satz ' + n, n)]));
+  docs.c3.hidden = 'technical';
+  docs.c5.role = 'abschnitt';
+  const b = board(t, docs), ex = b.exportBoard(), no = Object.fromEntries(Object.entries(b.items()).map(([id, it]) => [id, 'K' + it.no]));
+  const note = (id, refs) => ({ id, text: 'Notiz ' + id, refs });
+  const out = b.load(ex, { add: { notes: [
+    note('n1', [`${no.c1}-${no.c6}`]), note('n2', [`${no.c4}–${no.c2}`.toLowerCase(), no.c6]), note('n3', [`${no.c1}, ${no.c4}`]),
+    note('n4', [`${no.c1}-K99`]), note('n5', [no.c3]), note('n6', ['K99']) ], topics: [{ id: 't1', title: 'Thema', refs: [`${no.c1}-${no.c2}`] }] } });
+  const refs = id => Object.entries(b.items()).find(([k]) => k.endsWith('-' + id))?.[1].refs;
+  assert.deepEqual(refs('n1'), ['c1', 'c2', 'c4', 'c6'], 'neither the hidden card nor the heading');
+  assert.deepEqual([refs('n2'), refs('n3'), refs('t1')], [['c2', 'c4', 'c6'], ['c1', 'c4'], ['c1', 'c2']]);
+  assert.deepEqual(out.skipped.map(s => [s.id, s.reason, s.refs]), [['n4', 'no_target', [`${no.c1}-K99`]], ['n5', 'not_exported', undefined], ['n6', 'no_target', ['K99']]]);
+  // the numbers of cards that were joined lead to the card they are in now, also at the end of a range
+  const joined = board(t, { c1: card('a', 'eins', 1), c2: card('a', 'zwei', 2), c3: card('b', 'drei', 3) }), before = joined.exportBoard();
+  buddy.mergeCards(joined.file, joined.store, ['c1', 'c2']);
+  const now = joined.exportBoard();
+  joined.load(now, { add: { notes: [note('n1', [`${before.cards[1].id}-${before.cards[2].id}`])] } });
+  assert.deepEqual(Object.values(joined.items()).find(x => x.type === 'meta').refs, ['c1', 'c3']);
 });

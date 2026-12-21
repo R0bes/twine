@@ -153,6 +153,8 @@
       const api = {
         db,
         room,
+        // what this browser did with something Buddy wanted to show
+        shown: (act, state) => send({ t: 'shown', act, state }),
         // what concerns Buddy: proposals, actions, settings, the connection
         onBuddy: cb => {
           buddyCb = cb;

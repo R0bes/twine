@@ -330,6 +330,12 @@ class Boards {
     return [...s.hub.clients];
   }
 
+  // the same for something to look at: resolves to what became of it in each browser
+  async show(id, actions) {
+    const s = this.live.get(id);
+    return s ? s.hub.ask({ t: 'buddy', actions }, 1500) : [];
+  }
+
   // an exported board becomes a new board of whoever imports it
   import(token, ip, data) {
     const types = new Set(['card', 'ref', 'hl', 'cmt', 'meta', 'group', 'topic', 'post', 'q', 'agr', 'mark', 'sec']);

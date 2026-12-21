@@ -10,6 +10,7 @@
 const { OPTIONS } = require('./buddy-settings');
 const { ACTIONS, readActions } = require('./buddy-refs');
 const { label } = require('./meta-objects');
+const { mcpGuide } = require('./buddy');
 const { statistics } = require('./statistics');
 
 const MODERN = '2026-07-28';
@@ -35,7 +36,7 @@ const TOOLS = [
     inputSchema: obj({ board, refs: { ...refs, description: refs.description + ' Ohne refs kommt das ganze Board.' }, context: { type: 'integer', minimum: 0, maximum: 20, description: 'Karten vor und nach den genannten, Vorgabe 3.' },
       includeHidden: { type: 'boolean', description: 'Auch ausgeblendete Karten. Nur wenn die Menschen darum bitten.' }, cursor: str('nextCursor der vorigen Antwort, für die nächsten Karten desselben Exchange.') }),
     description: 'Exchange in Version 3 mit neuer exchangeId. Lange Boards kommen in mehreren Teilen (nextCursor). `omitted` nennt, was existiert, aber nicht enthalten ist.' },
-  { name: 'get_buddy_settings', title: 'Einstellungen und Regeln', annotations: READ, inputSchema: obj({ board, guide: { type: 'boolean', description: 'true liefert auch den vollständigen Leitfaden mit dem Protokoll.' } }),
+  { name: 'get_buddy_settings', title: 'Einstellungen und Regeln', annotations: READ, inputSchema: obj({ board, guide: { type: 'boolean', description: 'true liefert auch Arbeitsweise, Felder und Aufbau von changes.' } }),
     description: 'Buddy-Einstellungen des Boards. Mit guide = true auch Arbeitsweise und Austauschprotokoll.' },
   { name: 'get_objects', title: 'Einzelne Einträge nachladen', annotations: READ, inputSchema: obj({ board, refs, exchangeId: str('Ein vorhandener Exchange. Die geladenen Karten gehören danach zu ihm und dürfen in Änderungen vorkommen.') }, ['refs']),
     description: 'Aktueller Inhalt einzelner Karten, Metaobjekte, Analysen, Verknüpfungen oder Themen.' },
@@ -46,13 +47,13 @@ const TOOLS = [
   { name: 'get_pending_changes', title: 'Stand der Vorschläge', annotations: READ, inputSchema: obj({ board, proposal: str('ID eines eingereichten Vorschlags') }),
     description: 'Was offen ist, was angenommen, abgelehnt oder ausgelassen wurde, mit den dauerhaften Nummern neuer Einträge.' },
   { name: 'execute_actions', title: 'Auf dem Board zeigen', annotations: WRITE, inputSchema: obj({ board, actions: actionList }, ['actions']),
-    description: 'Zeigt den Menschen etwas auf dem Board: focus, highlight, open, compare, clear. Ändert nichts und wird nicht gespeichert. Wer Buddy nicht folgt, bekommt nur einen Hinweis.' },
+    description: 'Zeigt den Menschen etwas auf dem Board: focus, highlight, open, compare, clear. Ändert nichts und wird nicht gespeichert. Wer Buddy nicht folgt, bekommt nur einen Hinweis. `clients` sagt je Browser, was geschah: shown, partial (ein Ziel fehlt dort), offered (nur Hinweis), failed, unknown (keine Antwort).' },
   { name: 'submit_changes', title: 'Änderungen vorschlagen', write: 'propose', annotations: WRITE, inputSchema: obj({ board, changes }, ['changes']),
     description: 'Legt Änderungen als offene Vorschläge an. Die Menschen entscheiden in Twine. Dieselbe Einreichung noch einmal erzeugt nichts doppelt.' },
   { name: 'update_buddy_settings', title: 'Einstellungen ändern', write: 'direct', annotations: WRITE, inputSchema: obj({ board, settings: { type: 'object' }, rev: { type: 'integer', description: 'rev aus get_buddy_settings.' } }, ['settings', 'rev']),
     description: 'Ändert Buddy-Einstellungen, solange sie seit rev niemand geändert hat. Rechte und Schreibmodus gehören nicht dazu.' },
   { name: 'apply_changes', title: 'Änderungen übernehmen', write: 'direct', annotations: { ...WRITE, destructiveHint: true }, inputSchema: obj({ board, changes, proposal: str('Statt changes: ID eines eigenen offenen Vorschlags') }),
-    description: 'Übernimmt Änderungen sofort. Unsichere Ausblendungen bleiben als Vorschlag offen. Alles lässt sich zurücknehmen.' },
+    description: 'Übernimmt eigene Metaobjekte, Themen, Verknüpfungen und Markierungen sofort, auf Wunsch mit actions gleich gezeigt. Was Beiträge oder Einträge von Menschen ändert, bleibt als Vorschlag offen (needsPerson). Alles lässt sich zurücknehmen.' },
   { name: 'undo_changes', title: 'Eigene Übernahme zurücknehmen', write: 'direct', annotations: WRITE, inputSchema: obj({ board, historyId: str('historyId aus apply_changes') }, ['historyId']),
     description: 'Nimmt eine Übernahme zurück. Was Menschen seitdem bearbeitet haben, bleibt.' }
 ];
@@ -76,7 +77,7 @@ const MESSAGES = {
   nothing_to_undo: 'Dieser Schritt ist schon zurückgenommen oder unbekannt.'
 };
 const ok = out => { if (out.status !== 200) throw new ToolError(out.error, MESSAGES[out.error] || out.error, out.missing && { missing: out.missing }); return out; };
-const brief = e => ({ id: e.id, type: e.type, action: e.action, ...(e.unsure ? { needsPerson: true } : {}) });
+const brief = e => ({ id: e.id, type: e.type, action: e.action, ...(e.unsure || e.asks ? { needsPerson: true } : {}) });
 
 function run(ctx, name, args, access) {
   const { boards, origin } = ctx, { id, grant, mode } = access;
@@ -89,11 +90,14 @@ function run(ctx, name, args, access) {
   const report = (r, p = r.proposal) => ({ proposal: p.id, state: p.closed ? 'closed' : 'open', repeated: r.repeated || undefined,
     applied: p.applied, declined: p.rejected, numbers: p.numbers,
     pending: (p.preview?.entries || []).map(brief), ...sorted(r.skipped || p.preview?.skipped || p.skipped), unchanged: r.unchanged ?? p.preview?.unchanged });
-  const send = actions => {
+  // `following` counts who goes along by themselves; `clients` says what really happened there
+  const send = async actions => {
     if (!actions?.length) return undefined;
-    const clients = boards.tell(id, { t: 'buddy', actions, name: grant.name });
-    return { shownTo: clients.length, following: clients.filter(c => c.presence?.followBuddy === true).length };
+    const clients = await boards.show(id, actions);
+    return { shownTo: clients.length, following: clients.filter(c => c.follows).length, clients };
   };
+  // the board is let go before anybody waits for a browser
+  const shown = async (out, actions) => ({ ...out, shown: await send(actions) });
   switch (name) {
     case 'get_board_exchange': return asBoard((file, store, b) => {
       if (args.cursor) {
@@ -110,7 +114,7 @@ function run(ctx, name, args, access) {
     });
     case 'get_buddy_settings': return asBoard((file, store, b) => {
       const s = b.status(file);
-      return { settings: s.settings, mode, functions: OPTIONS.areas.map(a => ({ id: a.id, name: a.name, functions: a.functions.map(({ id, level, name }) => ({ id, level, name })) })), ...(args.guide ? { guide: s.instructions } : {}) };
+      return { settings: s.settings, mode, functions: OPTIONS.areas.map(a => ({ id: a.id, name: a.name, functions: a.functions.map(({ id, level, name }) => ({ id, level, name })) })), ...(args.guide ? { guide: mcpGuide() } : {}) };
     });
     case 'get_objects': return asBoard((file, store, b) => ok(b.objects(file, store, { refs: args.refs, exchangeId: args.exchangeId })));
     case 'get_board_statistics': return asBoard((file, store, b) => {
@@ -124,20 +128,20 @@ function run(ctx, name, args, access) {
     case 'submit_changes': return asBoard((file, store, b, a) => {
       const r = ok(a.submit(file, store, id, withoutRights(args.changes), { from: 'mcp', name: grant.name }));
       if (!r.repeated && !r.proposal.closed) changed();
-      return { ...report(r), shown: r.repeated ? undefined : send(r.actions), ...(r.rejectedActions?.length ? { rejectedActions: r.rejectedActions } : {}) };
+      return shown({ ...report(r), ...(r.rejectedActions?.length ? { rejectedActions: r.rejectedActions } : {}) }, r.repeated ? null : r.actions);
     });
     case 'apply_changes': return asBoard((file, store, b, a) => {
       let pid = args.proposal, first = null;
       if (!pid) {
         first = ok(a.submit(file, store, id, withoutRights(args.changes), { from: 'mcp', name: grant.name }));
-        if (first.proposal.closed) return { ...report(first), shown: first.repeated ? undefined : send(first.actions) };
+        if (first.proposal.closed) return shown(report(first), first.repeated ? null : first.actions);
         pid = first.proposal.id;
       } else if (!a.list(file, store, id).proposals.some(p => p.id === pid && p.from === 'mcp')) throw new ToolError('not_found', MESSAGES.not_found);
       const r = ok(a.decide(file, store, id, pid, { accept: 'all', certain: true }));
       changed();
       const s = args.changes?.settings;
       if (s && Number.isInteger(s.rev)) b.changeSettings(file, s, s.rev);
-      return { ...report(r), repeated: first?.repeated || undefined, summary: r.summary, historyId: r.historyId, shown: first && !first.repeated ? send(first.actions) : undefined };
+      return shown({ ...report(r), repeated: first?.repeated || undefined, summary: r.summary, historyId: r.historyId }, first && !first.repeated ? first.actions : null);
     });
     case 'undo_changes': return asBoard((file, store, b) => {
       if (!b.load(file).history[args.historyId]?.exchangeId) throw new ToolError('not_found', MESSAGES.not_found);
@@ -153,7 +157,7 @@ function run(ctx, name, args, access) {
     case 'execute_actions': return asBoard((file, store, b) => {
       const items = b.withoutDrafts(b.itemsOf(store)), nos = new Map([...items].filter(([, it]) => label(it)).map(([i, it]) => [label(it), i]));
       const { actions, rejected } = readActions(args.actions, r => nos.get(String(r).toUpperCase()), items);
-      return { accepted: actions.length, rejected, ...send(actions) };
+      return send(actions).then(r => ({ accepted: actions.length, rejected, ...r }));
     });
     case 'update_buddy_settings': return asBoard((file, store, b) => {
       const r = ok(b.changeSettings(file, args.settings, Number.isInteger(args.rev) ? args.rev : -1));
@@ -249,7 +253,7 @@ function createMcp({ boards, originOf, clientIp, Limiter }) {
       if (!access) throw new ToolError('unknown_board', args.board ? 'Dieser Zugang gilt nicht für das genannte Board.' : 'Der Zugang gilt für mehrere Boards. Nenne board.');
       if (RIGHTS[access.mode] < RIGHTS[tool.write || 'read'])
         throw new ToolError('not_allowed', tool.write === 'direct' ? 'Dieser Zugang darf nicht direkt schreiben. Das lässt sich nur in Twine ändern. Vorschläge gehen mit submit_changes, sofern Schreiben erlaubt ist.' : 'Dieser Zugang darf nur lesen. Das lässt sich nur in Twine ändern.', { mode: access.mode });
-      return give(run({ boards, origin, pages }, tool.name, args, access));
+      return give(await run({ boards, origin, pages }, tool.name, args, access));
     } catch (e) {
       if (e instanceof ToolError) return give(e.info, true);
       console.error('mcp', tool.name, e.code || e.name);
