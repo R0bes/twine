@@ -55,3 +55,22 @@
 .bs .bs-key:not(.on):hover, .bs .bs-row:hover .bs-key:not(.on) { background: color-mix(in srgb, var(--buddy-green) 26%, transparent); }
 .bs-text { display: flex; align-items: flex-start; padding: 0 2px 4px 10px; } .bs-text > .i { flex: none; margin-top: 17px; width: 17px; height: 17px; color: var(--buddy-green); }
 @media (pointer: coarse) { .menu .bs .bs-key { width: 38px; height: 38px; } .menu .bs .bs-small { width: 36px; height: 36px; } }
+
+/* one inbox for the drafts of the transcription (orange) and the proposals of Buddy (green) */
+.src-twine, .be.draft, footer.own { --src: light-dark(#c2570c, #ff9d4d); }
+.src-buddy { --src: var(--buddy-green); }
+#buddy-review .sources { display: flex; align-items: center; gap: 4px; padding: 5px 6px; border-bottom: 1px solid var(--line); flex: none; }
+#buddy-review .sources button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 8px; border: 1px solid transparent; border-radius: 9px; white-space: nowrap; font-size: 12.5px; }
+#buddy-review .sources button.on { border-color: var(--src, var(--line)); background: color-mix(in srgb, var(--src, var(--ink)) 10%, transparent); }
+#buddy-review .sources button .i { color: var(--src, inherit); } #buddy-review .sources b { font-variant-numeric: tabular-nums; }
+#buddy-review .sources button:last-child { margin-left: auto; }
+#buddy-review ul { min-height: 64px; } #buddy-review footer, #buddy-review header { flex: none; }
+#buddy-review footer.own { background: color-mix(in srgb, var(--src) 10%, var(--card)); } #buddy-review footer.own button { color: var(--src); } .tx.diff del + ins, .be del + ins, .prop-what del + ins { margin-left: .2em; } #buddy-review .none { padding: 10px 12px; }
+.be.draft { border-color: color-mix(in srgb, var(--src) 45%, var(--line)); border-left-color: var(--src); }
+.be.draft:hover { background: color-mix(in srgb, var(--src) 6%, transparent); }
+.be.draft .beh > .i { color: var(--src); } .be.draft [data-buddy='takeDraft'] { color: var(--src); }
+#ctl2 button.inbox { display: inline-flex; align-items: center; gap: 7px; width: auto; min-width: max-content; padding: 0 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+#ctl2 .inbox span { display: inline-flex; align-items: center; gap: 3px; color: var(--src); font-weight: 600; } #ctl2 .inbox .i { width: 15px; height: 15px; }
+.tx.diff del, .prop-what del { color: light-dark(#c92a2a, #ff8a7a); }
+.tx.diff ins, .prop-what ins { color: light-dark(#2b7a0b, #87ed26); text-decoration: none; background: color-mix(in srgb, var(--buddy-green) 14%, transparent); border-radius: 3px; }
+.prop-what { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 2px 62px 5px 12px; font-size: 12px; color: var(--mute); }

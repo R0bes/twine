@@ -379,7 +379,9 @@ function cardHTML(it) {
         ? `<span class="ttl">${esc(it.title)}</span>`
         : '<span class="ttl"></span>';
   const showTx = (it.text || '').trim() || (!it.title && !timeRole) || (own && me);
-  const body = draftSplit?.id === id ? draftSplitHTML(it) : own && me && !fixed
+  // a changed wording shows what goes and what comes, the rest of the text stays readable
+  const rewritten = prop?.was && prop.what.includes('text') && prop.was.text !== it.text;
+  const body = rewritten ? `<div class="tx diff" data-tx="${esc(id)}">${wordDiff(prop.was.text || '', it.text || '', true)}</div>` : draftSplit?.id === id ? draftSplitHTML(it) : own && me && !fixed
         ? `<div class="tx ce" data-tx="${esc(id)}" data-key="ce:${esc(id)}" contenteditable="${CE}" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Inhalt">${textHTML(id, it)}</div>`
         : showTx
           ? `<div class="tx" data-tx="${esc(id)}">${textHTML(id, it)}</div>`
@@ -467,12 +469,18 @@ function cardHTML(it) {
     ? `<span class="lkb" data-tip="${esc(pname(lk))} bearbeitet gerade">${esc(initials(pname(lk)))}</span>`
     : '';
   const header = conversationCardHeader({ badge: icon, title: sym + ttl, between: when, controls: cat + badges });
-  return `<div class="${cls.join(' ')}" data-id="${esc(id)}" data-ord="${num(it.ord)}" style="${style}">${lkb}${tabs ? `<span class="ftabs">${tabs}</span>` : ''}${header}${side}${x}${body}${after}${it.draft ? `<div class="draft-footer">${draftAcceptHTML(id)}</div>` : prop ? `<div class="draft-footer">${proposalButtons(prop)}</div>` : ''}</div>`;
+  return `<div class="${cls.join(' ')}" data-id="${esc(id)}" data-ord="${num(it.ord)}" style="${style}">${lkb}${tabs ? `<span class="ftabs">${tabs}</span>` : ''}${header}${side}${x}${body}${after}${it.draft ? `<div class="draft-footer">${draftAcceptHTML(id)}</div>` : prop ? `${changedFields(prop, it)}<div class="draft-footer">${proposalButtons(prop)}</div>` : ''}</div>`;
 }
 /* ---- what Buddy proposes, shown as if it were there already ---- */
 /* Only while drawing: `items` stays what the board really holds, so nothing that reads or writes it can mistake a
    proposal for a fact. */
 let propOf = new Map(); // id -> { pid, keys, isNew, del, text, what:[fields], tip }
+// what else a proposal changes on a card, former value and new one side by side
+function changedFields(prop, it) {
+  if (!prop.was || prop.del) return '';
+  const rows = ['title', 'by', 'role'].filter(k => prop.what.includes(k) && (prop.was[k] || '') !== (it[k] || ''));
+  return rows.length ? `<div class="prop-what">${rows.map(k => `<span>${FIELD_NAMES[k]}: <del>${esc(fieldText(k, prop.was[k]) || '–')}</del> <ins>${esc(fieldText(k, it[k]) || '–')}</ins></span>`).join('')}</div>` : '';
+}
 let proposedDrawings = () => []; // [{ pid, entries, draw }], see 27-buddy.js
 let drawingProposals = false;
 function withProposals(draw) {
@@ -489,11 +497,11 @@ function withProposals(draw) {
     else if (gone) out.delete(id);
     else if (set) out.set(id, { ...now, ...set });
     const what = set ? Object.keys(set) : [], mine = entries.filter(e => keys.includes(e.key));
-    propOf.set(id, { pid, keys, isNew: !!item, del: !!del, what, text: del || what.some(k => ['text', 'title'].includes(k)), tip: mine.map(proposalText).filter(Boolean).join(' · ').slice(0, 300) });
+    propOf.set(id, { pid, keys, isNew: !!item, del: !!del, was: now, what, text: del || what.some(k => ['text', 'title'].includes(k)), tip: mine.map(proposalText).filter(Boolean).join(' · ').slice(0, 300) });
   }
   if (laid) for (const [id, item] of laid) {
     out.set(id, item);
-    propOf.set(id, { pid: '', keys: [], isNew: true, del: false, what: [], text: true, tip: '' });
+    propOf.set(id, { pid: '', keys: [], isNew: true, del: false, was: null, what: [], text: true, tip: '' });
   }
   items = out;
   lookups = was && (was.get('with proposals') || was.set('with proposals', new Map()).get('with proposals'));

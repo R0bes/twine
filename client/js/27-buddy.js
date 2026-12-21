@@ -141,7 +141,11 @@ async function takeSettings(changes) {
    reload and are the same on every device; what can be done with them is worked out against the board as it is now. */
 let review = null; // { board, id, title, from, name, entries, skipped, rounds, stateChanged }: the one being looked at
 let openAnswers = [], buddySteps = [];
+// 'all' or 'twine' while the inbox is open, which also lists the drafts of Twine's own transcription; true shows Buddy's
 let reviewOpen = false, reviewBusy = false;
+const draftsShown = () => reviewOpen === 'all' || reviewOpen === 'twine';
+const reviewDone = () => { if (!draftsShown() || !draftCards().length) reviewOpen = false; };
+const proposedCount = () => openAnswers.board === cur ? openAnswers.reduce((sum, p) => sum + (p.preview.entries.length || 1), 0) : 0;
 const proposalFor = id => (review?.board === cur ? review.entries.find(e => (e.key === id && e.action !== 'add') || (['visibility', 'merge'].includes(e.type) && e.refs.includes(id))) : null);
 const asReview = (board, p) => ({ board, id: p.id, title: p.title || '', from: p.from, name: p.name, ...(p.preview || { entries: [], skipped: [], rounds: 0, stateChanged: false }) });
 
@@ -154,7 +158,7 @@ async function loadProposals(want) {
   buddySteps = steps;
   const p = openAnswers.find(x => x.id === (want || review?.id)) || openAnswers[0];
   review = p ? asReview(board, p) : null;
-  if (!review) reviewOpen = false;
+  if (!review) reviewDone();
 }
 // after an undo, or when somebody else has changed the board
 async function refreshReview() {
@@ -192,7 +196,8 @@ async function decide(keys, accept) {
     if (accept && p.closed && p.skipped?.length > before.skipped.length) toast('Ein Teil wurde inzwischen bearbeitet und bleibt unverändert.', 5000, true);
     review = p.closed ? null : asReview(board, p);
     await loadProposals();
-    if (p.closed) reviewOpen = false;
+    if (p.closed && !openAnswers.length) reviewDone();
+    else if (p.closed && !draftsShown()) reviewOpen = false;
   } finally {
     reviewBusy = false;
     render();
@@ -258,7 +263,7 @@ const ENTRY_TYPES = { card: 'Karte', ref: 'Referenz', meta: 'Metaobjekt', topic:
 const FIELD_NAMES = { title: 'Titel', role: 'Art', kind: 'Art', flags: 'Markierungen', by: 'Sprecher', tags: 'Tags', prio: 'Priorität', refs: 'Bezüge', group: 'Analyse',
   label: 'Beschriftung', when: 'Zeit', ord: 'Reihenfolge', endOrd: 'Ende', color: 'Farbe', c: 'Farbe', src: 'Von', dst: 'Zu', mark: 'Textmarke', bi: 'Beidseitig', status: 'Stand', note: 'Notiz', sect: 'Abschnittsart' };
 // Words that were taken out and put in; long texts only show the changed part.
-function wordDiff(before, after) {
+function wordDiff(before, after, whole = false) {
   const a = String(before).split(/(\s+)/), b = String(after).split(/(\s+)/);
   let s = 0, e = 0;
   while (s < a.length && s < b.length && a[s] === b[s]) s++;
@@ -280,6 +285,7 @@ function wordDiff(before, after) {
     }
   }
   const head = a.slice(0, s).join(''), tail = e ? a.slice(-e).join('') : '';
+  if (whole) return esc(head) + mid + esc(tail);
   return (head.length > 60 ? '…' + esc(head.slice(-50)) : esc(head)) + mid + (tail.length > 60 ? esc(tail.slice(0, 50)) + '…' : esc(tail));
 }
 function entryName(key) {
@@ -322,15 +328,29 @@ function renderDock() {
   badge.textContent = n > 99 ? '99+' : n;
   dock.querySelector('[data-buddy="toggle"]').setAttribute('aria-expanded', String(!$('#buddy-actions').hidden));
 }
+// A draft of the transcription: what was heard, not yet part of the conversation.
+const draftHTML = it => `<li class="be draft" data-buddy="gotoDraft" data-key="${esc(it.id)}"><div class="beh">${ic('mic')}<b>${esc(pname(ab(it.by)))}</b><i class="pdot" style="--pc:${pc(ab(it.by))}"></i>${
+  it.role && ROLES[it.role] ? `<span class="dim">${esc(ROLES[it.role])}</span>` : ''}<span class="sp"></span>${
+  bicon('dropDraft', 'x', 'Verwerfen', `data-key="${esc(it.id)}"`)}${bicon('takeDraft', 'check', 'Übernehmen', `data-key="${esc(it.id)}"`)}</div><p>${esc((it.text || it.title || '').slice(0, 600))}</p></li>`;
+// Both sources in one place: Twine's drafts and Buddy's proposals, each recognisable by icon, name and colour.
+function inboxHTML(drafts, buddy) {
+  const tab = (key, icon, name, n) => bb('source', `${ic(icon)}<span>${name}</span><b>${n}</b>`, `data-v="${key}" class="src-${key}${reviewOpen === key || (key === 'buddy' && reviewOpen === true) ? ' on' : ''}" aria-pressed="${reviewOpen === key || (key === 'buddy' && reviewOpen === true)}"`);
+  return `<div class="sources" role="group" aria-label="Quelle der Vorschläge">${tab('all', 'l:layers', 'Alle', drafts + buddy)}${tab('twine', 'mic', 'Twine', drafts)}${tab('buddy', 'bot', 'Buddy', buddy)}${bicon('close', 'x', 'Schließen')}</div>`;
+}
 function renderReview() {
   renderDock();
-  const el = $('#buddy-review'), show = reviewOpen && review?.board === cur && !!me;
+  const el = $('#buddy-review'), drafts = draftCards(), buddy = review?.board === cur;
+  const show = !!reviewOpen && !!me && (buddy || (draftsShown() && !!drafts.length));
   el.hidden = !show;
   if (!show) return;
+  const tabs = drafts.length || reviewOpen !== true ? inboxHTML(drafts.length, proposedCount()) : '';
+  const own = draftsShown() && drafts.length ? `<ul class="own">${drafts.slice(0, 200).map(draftHTML).join('')}${drafts.length > 200 ? `<li class="dim">… und ${drafts.length - 200} weitere</li>` : ''}</ul>
+    <footer class="own"><span class="sp"></span>${bb('takeDrafts', `${ic('doublecheck')} Alle ${drafts.length} aus Twine übernehmen`)}</footer>` : '';
+  if (!buddy || reviewOpen === 'twine') return setMarkup(el, tabs + (own || '<p class="dim none">Keine Entwürfe aus der Aufnahme.</p>'));
   const { entries, skipped, rounds, stateChanged } = review, MAX = 200, at = openAnswers.findIndex(p => p.id === review.id);
   const count = a => entries.filter(e => e.action === a).length;
   const nothing = !entries.length && !rounds && !stateChanged;
-  setMarkup(el, `<header>${ic('bot')}<b>${esc(review.title || 'Vorschläge')}</b><span class="dim">${
+  setMarkup(el, tabs + own + `<header>${ic('bot')}<b>${esc(review.title || 'Vorschläge')}</b><span class="dim">${
     [['add', 'neu'], ['update', 'geändert'], ['delete', 'gelöscht'], ['hide', 'ausblenden'], ['show', 'einblenden'], ['merge', 'zusammenführen']].map(([a, t]) => count(a) && `${count(a)} ${t}`).filter(Boolean).join(' · ')}</span><span class="sp"></span>${openAnswers.length > 1 ? `<span class="dim">${at + 1}/${openAnswers.length}</span>${bicon('nextAnswer', 'cr', 'Nächste Antwort')}` : ''}${bicon('close', 'x', 'Später entscheiden')}</header>
     <ul>${entries.slice(0, MAX).map(entryHTML).join('')}${entries.length > MAX ? `<li class="dim">… und ${entries.length - MAX} weitere</li>` : ''}${nothing ? '<li class="dim">Nichts zu übernehmen.</li>' : ''}</ul>
     ${skipped.length ? `<details><summary>${skipped.length} ausgelassen</summary>${skipped.slice(0, 50).map(s => `<p><b>${esc(s.id)}</b> ${esc(s.about || '')} <span class="dim">${SKIPPED[s.reason] || esc(s.reason)}${s.field ? ` (${esc(s.field)})` : ''}</span></p>`).join('')}</details>` : ''}
@@ -440,6 +460,24 @@ const buddyActions = {
     review = asReview(cur, openAnswers[(at + 1) % openAnswers.length]);
     render();
   },
+  inbox: () => {
+    reviewOpen = reviewOpen ? false : 'all';
+    if (reviewOpen) closeSpace();
+    if (reviewOpen) $('#pop').hidden = true;
+    renderReview();
+  },
+  source: b => {
+    reviewOpen = b.dataset.v === 'buddy' && review ? true : b.dataset.v === 'buddy' ? 'all' : b.dataset.v;
+    renderReview();
+  },
+  takeDraft: b => acceptDrafts([b.dataset.key]),
+  takeDrafts: () => acceptDrafts(draftCards().map(it => it.id)),
+  dropDraft: b => {
+    if (!needMe() || !items.get(b.dataset.key)?.draft) return;
+    deleteBoardItem(b.dataset.key);
+    render();
+  },
+  gotoDraft: b => goTo([b.dataset.key]),
   close: () => {
     reviewOpen = false;
     renderReview();

@@ -151,6 +151,9 @@ test('browser: files', { skip }, async t => {
       return shown;
     }), ['New', 'New']);
     // Kind, person and text are changed exactly as on every other card, without a version nobody has agreed to.
+    // the writes above are answered one by one, and each answer may draw the card anew
+    await frame.waitForFunction(() => draftCards().every(it => stored.get(it.id)?.title === ''));
+    await frame.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
     await frame.click('.it.draft .tx');
     await frame.waitForSelector('.it.sel [data-act="roles"]');
     await frame.$eval('.it.sel [data-act="roles"]', button => button.click()); // selecting may still be redrawing the card
