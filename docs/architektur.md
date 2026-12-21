@@ -15,6 +15,7 @@ Browser B ─┘   HTTP: client/*, /api/*         └─ data/boards/<kind>/<id>
 | `store.js` | Dokumentspeicher eines Boards: Pfad → JSON-Objekt, verzögertes atomares Schreiben |
 | `hub.js` | Protokoll eines Boards: Abonnements, Schreibvorgänge, Präsenz |
 | `meta-objects.js` | Modell der Metaobjekte und Analysen, Umstellung alter Kommentare, dauerhafte Nummern |
+| `buddy-settings.js` | Definition der Buddy-Einstellungen für Menü und Prompt |
 | `buddy.js`, `buddy-prompt.md` | Buddy-Austausch und der Initialprompt (einzige Quelle), siehe [buddy-exchange.md](buddy-exchange.md) |
 | `live-recording.js` | Aufnahme und Datei-Transkription eines Boards, Abbruch ohne Rest |
 | `voices.js`, `transcription-*.js`, `audio-playback.js` | Stimmen, Vorschlagskarten, Wiedergabe des Originalausschnitts |
@@ -119,7 +120,7 @@ Statische Dateien, kein Build-Schritt. Unter `/` liegt immer `start.html`: die S
 | `20…24-events-*` | Klicks, Zeichenfläche, Ziehen, Textauswahl, Eingaben |
 | `25-boards-and-data` | Board laden, Start |
 | `26-seats` | Einladen, Bestätigen, Platzwahl für Admins |
-| `27-buddy` | Buddy-Dock, Auftrag, Vorschläge einzeln entscheiden, Nummern finden |
+| `27-buddy` | Buddy-Dock, Einstellungen, Vorschläge einzeln entscheiden, Nummern finden |
 
 CSS liegt in `client/css/` in Kaskadenreihenfolge (Basis → Leisten → Karten → Zustände).
 

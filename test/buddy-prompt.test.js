@@ -29,11 +29,12 @@ test('reusable prompt does not allocate an exchange and every board copy has a c
   assert.equal(first.cards[0].text, 'Hi');
   // one source, and it names what the importer accepts
   const { KINDS, PRIOS } = require('../server/meta-objects');
-  for (const word of [...KINDS, ...PRIOS.filter(Boolean), 'exchangeId', 'boardId', 'analysis', 'integratedRounds', 'buddyState', 'request'])
+  for (const word of [...KINDS, ...PRIOS.filter(Boolean), 'exchangeId', 'boardId', 'analysis', 'integratedRounds', 'buddyState', 'settings'])
     assert.ok(prompt.includes(`"${word}"`), word);
   for (const word of ['wichtig', 'schluessel', 'merken', 'klaeren', 'lastCard']) assert.ok(prompt.includes(word), word);
   // the reply shown in the prompt is valid and is accepted as it stands
   const example = JSON.parse(prompt.match(/```json\n([\s\S]*?)```/)[1]);
+  assert.doesNotMatch(prompt, /\{\{/, 'all placeholders are filled in');
   assert.equal(example.version, 3);
   const res = buddy.importChanges(file, store, 'board', { ...example, boardId: 'board', exchangeId: second.exchangeId }, false);
   assert.equal(res.status, 200);
@@ -153,4 +154,37 @@ test('Buddy cannot change source-derived date, time or conversation order', t =>
   assert.equal(docs.get('items/c').ord, 1);
   assert.equal(docs.get('items/c').ts, 1000);
   assert.deepEqual(docs.get('items/c').when, {d: '', tm: ''});
+});
+
+test('settings are defined once, fill the prompt, travel with the export and come back with the answer', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twine-buddy-settings-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'board.buddy.json');
+  const store = { query: () => [], get: () => ({}) };
+  const { OPTIONS, DEFAULTS } = require('../server/buddy-settings');
+  const { settings, options, instructions } = buddy.status(file);
+  assert.deepEqual(settings, DEFAULTS);
+  assert.equal(options, OPTIONS);
+  for (const f of OPTIONS.areas.flatMap(a => a.functions)) assert.ok(instructions.includes(`${f.name} – ${f.hint}`) && instructions.includes(`\`${f.id}\``), f.id);
+  assert.match(instructions, /- KI-Level: 4\n- Bearbeitung: gering, ausgewählt: Textkorrektur, Klassifizierung\n/);
+
+  const set = buddy.changeSettings(file, { level: 5, analysis: { strength: 2, on: ['solutions', 'invented', 'dynamics'] }, scope: 'nowhere', text: ' Achte auf {{ids}} und $& ' });
+  assert.equal(set.settings.rev, 1);
+  assert.deepEqual(set.settings.analysis, { strength: 2, on: ['dynamics', 'solutions'] }, 'known functions in their own order');
+  assert.equal(set.settings.scope, 'section', 'an unknown value changes nothing');
+  assert.deepEqual(set.settings.editing, DEFAULTS.editing);
+  assert.equal(buddy.changeSettings(file, { level: 5 }).changed, false, 'the same value is no change');
+  const ex = buddy.exportBoard(file, store, 'board');
+  assert.deepEqual(ex.settings, set.settings);
+  assert.ok(ex.instructions.includes(JSON.stringify(set.settings)));
+  assert.match(ex.instructions, /Individueller Auftrag: "Achte auf \{\{ids\}\} und \$&"/);
+
+  // the chat changed something: accepted once, and never over a later change in Twine
+  const answer = { ...ex.settings, level: 3, output: 'board' };
+  assert.deepEqual([buddy.changeSettings(file, answer, answer.rev).changed, buddy.status(file).settings.level, buddy.status(file).settings.rev], [true, 3, 2]);
+  buddy.changeSettings(file, { level: 1 });
+  assert.equal(buddy.changeSettings(file, answer, answer.rev).changed, false);
+  assert.equal(buddy.status(file).settings.level, 1);
+  buddy.changeSettings(file, {}, 3);
+  assert.equal(buddy.status(file).settings.output, 'board', 'an answer without values leaves everything as it is');
 });

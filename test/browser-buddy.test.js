@@ -23,10 +23,12 @@ test('browser: buddy', { skip }, async t => {
     await frame.waitForFunction(n => window.copied.length > n, {}, n);
     return JSON.parse(await copied());
   };
+  await page.browserContext().overridePermissions(new URL(page.url()).origin, ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']);
+  await frame.evaluate(() => window.focus());
+  const clipboard = text => frame.evaluate(v => navigator.clipboard.writeText(v), text);
   const paste = async answer => {
-    await press('[data-buddy="paste"]');
-    await frame.$eval('#buddy-paste', (el, v) => { el.value = v; }, 'Gerne:\n```json\n' + JSON.stringify(answer) + '\n```\nMelde dich!');
-    await press('[data-buddy="previewPaste"]');
+    await clipboard('Gerne:\n```json\n' + JSON.stringify(answer) + '\n```\nMelde dich!');
+    await press('[data-buddy="paste"]'); // one click, straight from the clipboard
     await frame.waitForSelector('#buddy-review:not([hidden]) .be');
   };
   const entries = () => frame.$$eval('#buddy-review .be', l => l.map(el => el.innerText.replace(/\s+/g, ' ').trim()));
@@ -36,20 +38,56 @@ test('browser: buddy', { skip }, async t => {
   const left = n => frame.waitForFunction(n => !reviewBusy && (review?.entries.length ?? 0) === n, {}, n);
   let ex;
 
-  await t.test('an individual order goes along with the export', async () => {
+  await t.test('settings belong to the board and go along with the prompt and every export', async () => {
     await press('[data-buddy="toggle"]');
-    await press('[data-buddy="order"]');
+    await press('[data-buddy="settings"]');
+    await frame.waitForSelector('.bs');
+    assert.equal(await frame.$$eval('.bs [data-area="analysis"]', l => l.length), 0, 'the analysis needs level 5');
     await press('[data-buddy="level"][data-v="5"]');
-    await frame.type('#buddy-order', 'Achte auf offene Fragen.');
-    await shot(page, 'buddy-order');
-    await press('[data-buddy="order"]');
+    await press('[data-buddy="strength"][data-area="analysis"][data-v="2"]');
+    await press('[data-buddy="function"][data-v="solutions"]');
+    await press('[data-buddy="choose"][data-v="board"][data-key="scope"]');
+    await frame.type('#buddy-text', 'Achte auf offene Fragen.');
+    await new Promise(r => setTimeout(r, 900)); await shot(page, 'buddy-settings');
+    // it fits a phone as well, and its own look wins over the general menu
+    await page.setViewport({ width: 390, height: 780 });
+    await frame.waitForFunction(() => innerWidth === 390 && document.querySelector('#pop').getBoundingClientRect().right <= 390);
+    const box = await frame.$eval('#pop .menu', el => { const r = el.getBoundingClientRect(); return [r.left >= 0 && r.right <= innerWidth, r.top >= 0 && r.bottom <= innerHeight, el.scrollWidth <= el.clientWidth + 1]; });
+    assert.deepEqual(box, [true, true, true]);
+    await shot(page, 'buddy-settings-phone');
+    await page.setViewport({ width: 1400, height: 900 });
     ex = await exportBoard();
     assert.equal(ex.version, 3);
     assert.equal(ex.instructions, undefined, 'the prompt is copied on its own');
-    assert.deepEqual(ex.request, { level: 5, text: 'Achte auf offene Fragen.' });
+    assert.deepEqual([ex.settings.level, ex.settings.analysis.strength, ex.settings.analysis.on.includes('solutions'), ex.settings.scope, ex.settings.text],
+      [5, 2, true, 'board', 'Achte auf offene Fragen.']);
+    await press('[data-buddy="settings"]');
+    await frame.waitForFunction(() => document.querySelector('#pop').hidden);
     assert.deepEqual([ex.cards[2].id, ex.notes[0].id, ex.notes[0].refs], ['K3', 'M1', ['K1']]);
     await press('[data-buddy="prompt"]');
     await frame.waitForFunction(() => window.copied.at(-1).startsWith('# Twine Buddy'));
+    assert.ok((await copied()).includes(JSON.stringify(ex.settings)), 'the prompt starts with the same settings');
+  });
+
+  await t.test('only an answer is taken from the clipboard, and it brings the settings back', async () => {
+    const toastSays = text => frame.waitForFunction(text => document.querySelector('#toast')?.textContent.includes(text), {}, text);
+    await clipboard('Einkaufsliste');
+    await press('[data-buddy="paste"]');
+    await toastSays('keine Antwort von Buddy');
+    await clipboard(JSON.stringify(ex));
+    await press('[data-buddy="paste"]');
+    await toastSays('noch der Board-Export');
+    await clipboard(JSON.stringify({ format: 'twine-buddy-changes', version: 3, exchangeId: ex.exchangeId, boardId: ex.board.id, settings: { ...ex.settings, level: 3, output: 'board' } }));
+    await press('[data-buddy="paste"]');
+    await toastSays('Einstellungen aus dem Chat');
+    assert.equal(await frame.$eval('#buddy-review', el => el.hidden), true, 'nothing to decide');
+    const next = await exportBoard();
+    assert.deepEqual([next.settings.level, next.settings.output, next.settings.text], [3, 'board', ex.settings.text]);
+    // without access to the clipboard a field is offered
+    await frame.evaluate(() => { window.realRead = navigator.clipboard.readText; navigator.clipboard.readText = () => Promise.reject(new Error('denied')); });
+    await press('[data-buddy="paste"]');
+    await frame.waitForSelector('#buddy-paste');
+    await frame.evaluate(() => { navigator.clipboard.readText = window.realRead; document.querySelector('#pop').hidden = true; });
   });
 
   await t.test('proposals are decided one by one, survive a reload and can be undone', async () => {

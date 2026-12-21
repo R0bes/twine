@@ -124,6 +124,8 @@ async function api(req, res, url, body) {
       : voiceSample(file, m, body, { exists: () => !!boards.seat(id, token) || boards.adminOf(id, token) }));
   else if (what === 'boards' && sub === 'buddy' && !iid && m === 'GET')
     out = boards.buddy(id, token, (file, store, b) => b.status(file));
+  else if (what === 'boards' && sub === 'buddy' && iid === 'settings' && m === 'POST')
+    out = boards.buddy(id, token, (file, store, b) => b.changeSettings(file, body.settings, 'answered' in body ? body.answered : null));
   else if (what === 'boards' && sub === 'buddy' && iid === 'export' && m === 'GET')
     out = boards.buddy(id, token, (file, store, b) => b.exportBoard(file, store, id));
   else if (what === 'boards' && sub === 'buddy' && iid === 'import' && m === 'POST')
@@ -186,7 +188,7 @@ const server = http.createServer((req, res) => {
       res.writeHead(403);
       return res.end();
     }
-    const large = /^\/api\/(import|boards\/[a-f0-9]+\/(rounds|transcription|voices|buddy\/import))$/.test(url.pathname),
+    const large = /^\/api\/(import|boards\/[a-f0-9]+\/(rounds|transcription|voices|buddy\/(import|settings)))$/.test(url.pathname),
       max = large ? 20e6 : 4096,
       chunks = [];
     let size = 0;

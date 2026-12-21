@@ -4,14 +4,12 @@
 #buddy-dock button { position: relative; display: grid; min-width: 34px; min-height: 34px; width: 34px; height: 34px; }
 #buddy-dock button:hover, #buddy-dock button[aria-expanded='true'] { background: color-mix(in srgb, currentColor 18%, transparent); }
 #buddy-dock [data-buddy='copy'], #buddy-dock [data-buddy='paste'] { color: var(--acc); }
-#buddy-dock [data-buddy='order'].set::after { content: ''; position: absolute; right: 6px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); }
 #buddy-dock .bcount[hidden] { display: none; }
 #buddy-dock .bcount { position: absolute; right: -7px; top: -7px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--acc); color: #fff; font-size: 11px; line-height: 17px; text-align: center; }
 #buddy-actions { display: grid; gap: 2px; margin-top: 2px; }
 .bmenu2 { width: min(300px, calc(100vw - 72px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
 .bmenu2 textarea, .bmenu2 input { box-sizing: border-box; display: block; width: calc(100% - 16px); margin: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; resize: vertical; }
 .bmenu2 #buddy-paste { font: 12px/1.35 monospace; }
-.bmenu2 .border { display: flex; align-items: flex-start; padding-left: 8px; } .border > .i { flex: none; margin-top: 18px; width: 16px; height: 16px; color: var(--buddy-green); }
 .bmenu2 > button { color: var(--acc); }
 .bmenu2 .pl { margin: 0; padding: 0 8px 6px; } .bmenu2 .pl b { flex: none; color: var(--buddy-green); }
 #buddy-review { right: 62px; top: 72px; width: min(360px, calc(100vw - 78px)); max-height: calc(100dvh - 150px); padding: 0; display: flex; flex-direction: column; background: var(--card); border: 1.5px solid var(--acc); overflow: hidden; font-size: 13px; }
@@ -33,3 +31,27 @@
 .be.delete p:first-of-type { text-decoration: line-through; color: var(--mute); }
 .it.bprop, #cmts .cb.bprop { outline: 2px dashed var(--buddy-green); outline-offset: 1px; }
 @media (max-width: 700px) { #buddy-review { left: 8px; right: 8px; top: auto; bottom: 74px; width: auto; max-height: 55dvh; } #buddy-review button { min-width: 38px; min-height: 38px; } }
+
+/* The settings look like the interface in the chat: dark green keys with bright icons for what is on. */
+.menu.bmenu2:has(> .bs) { padding: 0; max-height: calc(100dvh - 72px); background: var(--buddy-bg); border: 1.5px solid var(--acc); }
+.bs { --key: light-dark(#30482d, #39ff14); --key-ink: light-dark(#39ff14, #16240f); --rest: color-mix(in srgb, var(--buddy-green) 12%, transparent); font-size: 13px; }
+.menu .bs button { min-width: 0; min-height: 0; margin: 0; box-shadow: none; justify-content: center; }
+.bs-levels { display: flex; align-items: center; padding: 9px 10px; border-bottom: 1.5px solid var(--acc); }
+.bs-levels > i { flex: 1; height: 1.5px; background: color-mix(in srgb, var(--buddy-green) 35%, transparent); }
+.menu .bs .bs-key { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 8px; color: color-mix(in srgb, var(--ink) 55%, transparent); background: var(--rest); }
+.bs .bs-key .i { width: 18px; height: 18px; margin: 0; }
+.menu .bs .bs-key.on { background: var(--key); color: var(--key-ink); }
+.menu .bs .bs-key.max { box-shadow: 0 0 0 2px var(--buddy-bg), 0 0 0 3.5px var(--key-ink); }
+@media (prefers-color-scheme: dark) { .menu .bs .bs-key.max { box-shadow: 0 0 0 2px var(--buddy-bg), 0 0 0 3.5px var(--key); } }
+.menu .bs .bs-small { width: 28px; height: 28px; }
+.bs .bars path { stroke-width: 3.5; opacity: .3; } .bs .bars path.full { opacity: 1; }
+.bs section { padding: 5px 10px; border-bottom: 1px solid color-mix(in srgb, var(--buddy-green) 25%, transparent); }
+.bs section:last-of-type { border: 0; border-top: 1.5px solid var(--acc); margin-top: -1px; }
+.bs-head { display: flex; align-items: center; gap: 4px; padding: 3px 0; }
+.menu .bs .bs-name { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 4px 0; background: none; color: var(--ink); }
+.bs .bs-name .i { flex: none; width: 17px; height: 17px; margin: 0; color: var(--buddy-green); }
+.menu .bs .bs-row { display: flex; align-items: center; justify-content: flex-start; gap: 9px; width: 100%; height: auto; padding: 3px 0; border-radius: 8px; background: none; color: var(--ink); text-align: left; }
+.bs .bs-row small { display: block; color: var(--mute); font-size: 11.5px; line-height: 1.25; }
+.bs .bs-key:not(.on):hover, .bs .bs-row:hover .bs-key:not(.on) { background: color-mix(in srgb, var(--buddy-green) 26%, transparent); }
+.bs-text { display: flex; align-items: flex-start; padding: 0 2px 4px 10px; } .bs-text > .i { flex: none; margin-top: 17px; width: 17px; height: 17px; color: var(--buddy-green); }
+@media (pointer: coarse) { .menu .bs .bs-key { width: 38px; height: 38px; } .menu .bs .bs-small { width: 36px; height: 36px; } }

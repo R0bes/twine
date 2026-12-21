@@ -42,8 +42,8 @@ Karten, Referenzen, Metaobjekte und Analysen tragen dauerhafte Nummern: K12, R3,
 Buddy ist eine externe KI-Konversation; Twine sendet nichts von selbst. Das grüne Dock im Board hilft beim Austausch über die Zwischenablage:
 
 1. **Initialprompt kopieren** und einmal in den Chat einfügen. Buddy zeigt dort eine Oberfläche für Level, Funktionen, Umfang und Ausgabe.
-2. **Board kopieren** und in das Feld dieser Oberfläche einfügen. Ohne die Oberfläche lässt sich der **Auftrag** (Stufe und eigener Text) auch in Twine angeben.
-3. Buddys Antwort über **Einfügen** ansehen. Jeder Vorschlag lässt sich einzeln übernehmen oder ablehnen, Änderungen werden im Text gezeigt, jeder Schritt lässt sich zurücknehmen.
+2. **Board kopieren** und in das Feld dieser Oberfläche einfügen. Die **Buddy-Einstellungen** sind in Twine und im Chat dieselben: Sie reisen mit jedem Export mit und kommen mit Buddys Antwort zurück.
+3. Buddys Antwort kopieren und in Twine auf **Einfügen** klicken; sie wird direkt aus der Zwischenablage gelesen. Jeder Vorschlag lässt sich einzeln übernehmen oder ablehnen, Änderungen werden im Text gezeigt, jeder Schritt lässt sich zurücknehmen.
 
 Für jeden weiteren Durchgang braucht Buddy einen frischen Export. Seit dem Export bearbeitete Einträge und Kommentare von Menschen werden nie überschrieben. Nummern aus dem Chat findet die Lupe im Dock. Der Initialprompt steht in [`server/buddy-prompt.md`](server/buddy-prompt.md), das Format beschreibt [`docs/buddy-exchange.md`](docs/buddy-exchange.md).
 

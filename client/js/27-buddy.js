@@ -27,31 +27,98 @@ function buddyShow(html) {
   pop.innerHTML = `<div class="menu bmenu2">${html}</div>`;
   pop.dataset.kind = 'buddy';
   pop.hidden = false;
-  const r = $('#buddy-dock').getBoundingClientRect();
-  pop.style.left = Math.max(8, r.left - pop.offsetWidth - 8) + 'px';
-  pop.style.top = Math.max(8, Math.min(r.top, innerHeight - pop.offsetHeight - 8)) + 'px';
+  placeBuddyPop();
 }
+function placeBuddyPop() {
+  const pop = $('#pop'), r = $('#buddy-dock').getBoundingClientRect();
+  if (pop.hidden || pop.dataset.kind !== 'buddy') return;
+  pop.style.left = Math.max(8, r.left - pop.offsetWidth - 8) + 'px';
+  pop.style.top = Math.max(60, Math.min(r.top, innerHeight - pop.offsetHeight - 8)) + 'px'; // below the profile
+}
+addEventListener('resize', placeBuddyPop); // turned phone, on-screen keyboard
 const bb = (act, label, extra = '') => `<button data-buddy="${act}" ${extra}>${label}</button>`;
 const bicon = (act, icon, label, extra = '') => bb(act, ic(icon), `title="${label}" aria-label="${label}" ${extra}`);
 
 const dock = $('#buddy-dock');
 dock.innerHTML = `<button data-buddy="toggle" aria-label="Twine Buddy" title="Twine Buddy" aria-expanded="false">${ic('bot')}<b class="bcount" hidden></b></button>
-  <div id="buddy-actions" hidden>${[['prompt', 'promptcopy', 'Initialprompt kopieren'], ['order', 'msg', 'Auftrag für den nächsten Export'], ['copy', 'boardcopy', 'Board kopieren'],
+  <div id="buddy-actions" hidden>${[['prompt', 'promptcopy', 'Initialprompt kopieren'], ['settings', 'l:sliders-horizontal', 'Buddy-Einstellungen'], ['copy', 'boardcopy', 'Board kopieren'],
     ['paste', 'paste', 'Buddy-Antwort einfügen'], ['find', 'search', 'Nummer aus dem Chat finden']].map(x => bicon(...x)).join('')}</div>`;
 
-/* ---- the order that goes along with the next export; kept per board on this device ---- */
-const BUDDY_LEVELS = ['Korrektur', 'Struktur', 'Semantik', 'Kontext', 'Reflexion'];
-function buddyOrder() {
-  try { return { level: 0, text: '', ...JSON.parse(lsG('tw-buddy-order-' + cur) || '{}') }; } catch (e) { return { level: 0, text: '' }; }
+/* ---- settings: kept with the board, shared with the interface in the chat ---- */
+/* What can be set comes from the server (buddy-settings.js), which describes the same choices to the chat. The values
+   travel with every copied board and come back with the answer. */
+let buddySet = null; // { board, options, settings, saving }
+const buddyOpen = new Set(['editing']);
+
+async function loadBuddySettings() {
+  const board = cur, { options, settings } = await api('GET', buddyPath('buddy'));
+  if (cur === board) buddySet = { board, options, settings, saving: null };
 }
-function showOrder() {
-  const o = buddyOrder();
-  buddyShow(`<div class="fchips">${BUDDY_LEVELS.map((t, i) => bb('level', `${i + 1} ${t}`, `class="fchip" data-v="${i + 1}" aria-pressed="${o.level === i + 1}"`)).join('')}</div>
-    <label class="border">${ic('msg')}<textarea id="buddy-order" rows="3" maxlength="4000" aria-label="Individueller Auftrag" placeholder="Individueller Auftrag …">${esc(o.text)}</textarea></label>`);
+// One write after the other; what is copied next waits for the last one.
+function saveBuddySettings(change) {
+  const set = buddySet, path = buddyPath('buddy/settings');
+  set.settings = { ...set.settings, ...change };
+  const sent = Promise.resolve(set.saving).then(() => api('POST', path, { settings: change }));
+  set.saving = sent.catch(e => {
+    if (buddySet === set) buddySet = null;
+    buddyFail(e);
+  });
 }
-function saveOrder(change) {
-  lsS('tw-buddy-order-' + cur, JSON.stringify({ ...buddyOrder(), ...change }));
-  renderDock();
+let buddyTyping = 0;
+function buddyTyped(text) {
+  buddySet.settings.text = text;
+  clearTimeout(buddyTyping);
+  buddyTyping = setTimeout(() => void buddySaved(), 500);
+}
+// everything that was set is stored on the server
+async function buddySaved() {
+  if (buddyTyping) {
+    clearTimeout(buddyTyping);
+    buddyTyping = 0;
+    if (buddySet?.board === cur) saveBuddySettings({ text: buddySet.settings.text });
+  }
+  await buddySet?.saving;
+}
+function settingsHTML() {
+  const { options: o, settings: s } = buddySet;
+  const one = (act, value, icon, name, on, extra = '') =>
+    bicon(act, icon, name, `data-v="${value}" class="bs-key${on ? ' on' : ''}" aria-pressed="${on}" ${extra}`);
+  const bars = n => `<svg class="i bars" viewBox="0 0 24 24" aria-hidden="true">${[1, 2, 3].map(k => `<path class="${k <= n ? 'full' : ''}" d="M${6 * k} 19v-${5 * k - 1}"/>`).join('')}</svg>`;
+  const area = a => {
+    if (s.level < (a.level || 1)) return '';
+    const { strength, on } = s[a.id], open = strength && buddyOpen.has(a.id);
+    return `<section><div class="bs-head">${bb('area', `${ic('l:' + a.icon)}<b>${esc(a.name)}</b>`, `data-v="${a.id}" class="bs-name" aria-expanded="${!!open}"`)}${o.strengths.map((name, n) =>
+      bb('strength', bars(n), `data-v="${n}" data-area="${a.id}" class="bs-key bs-small${n === strength ? ' on' : ''}" aria-pressed="${n === strength}" title="${name}" aria-label="${esc(a.name)}: ${name}"`)).join('')}</div>${
+      !open ? '' : a.functions.filter(f => f.level <= s.level).map(f =>
+        bb('function', `<i class="bs-key${on.includes(f.id) ? ' on' : ''}">${ic('l:' + f.icon)}</i><span>${esc(f.name)}<small>${esc(f.hint)}</small></span>`,
+          `data-v="${f.id}" data-area="${a.id}" class="bs-row" aria-pressed="${on.includes(f.id)}"`)).join('')}</section>`;
+  };
+  const choice = (key, icon, name, list) => `<div class="bs-head"><span class="bs-name">${ic('l:' + icon)}<b>${name}</b></span>${list.map(x =>
+    one('choose', x.id, 'l:' + x.icon, x.name, s[key] === x.id, `data-key="${key}"`)).join('')}</div>`;
+  return `<div class="bs"><div class="bs-levels" role="group" aria-label="KI-Level">${o.levels.map((l, i) =>
+    bicon('level', 'l:' + l.icon, `${i + 1} ${l.name}`, `data-v="${i + 1}" class="bs-key${i < s.level ? ' on' : ''}${i + 1 === s.level ? ' max' : ''}" aria-pressed="${i + 1 === s.level}"`)).join('<i></i>')}</div>
+    ${o.areas.map(area).join('')}
+    <section>${choice('scope', 'scan', 'Umfang', o.scopes)}${choice('output', 'arrow-right-left', 'Ausgabe', o.outputs)}</section>
+    <label class="bs-text">${ic('l:message-square')}<textarea id="buddy-text" rows="2" maxlength="4000" aria-label="Individueller Auftrag" placeholder="Individueller Auftrag …">${esc(s.text)}</textarea></label></div>`;
+}
+function showSettings() {
+  // the keyboard stays on the button that was just used
+  const at = document.activeElement?.closest?.('.bs [data-buddy]')?.dataset;
+  buddyShow(settingsHTML());
+  if (at) [...document.querySelectorAll('.bs [data-buddy]')].find(b =>
+    ['buddy', 'v', 'area', 'key'].every(k => b.dataset[k] === at[k]))?.focus({ preventScroll: true });
+}
+function changeBuddySetting(change) {
+  saveBuddySettings(change);
+  showSettings();
+}
+// The answer brings back what was set in the chat, unless something was changed in Twine since that export.
+async function takeSettings(changes) {
+  if (!isObj(changes.settings)) return false;
+  await buddySaved();
+  const board = cur, { settings, changed } = await api('POST', buddyPath('buddy/settings'), { settings: changes.settings, answered: changes.settings.rev ?? -1 });
+  if (cur === board && buddySet) buddySet.settings = settings;
+  return changed;
 }
 
 /* ---- the proposals of an answer, decided one by one ---- */
@@ -180,10 +247,9 @@ function entryHTML(e) {
     bicon('reject', 'x', 'Ablehnen', `data-key="${esc(e.key)}"`)}${bicon('accept', 'check', 'Übernehmen', `data-key="${esc(e.key)}"`)}</div>${body}${refs}</li>`;
 }
 function renderDock() {
-  const n = review?.board === cur ? review.entries.length : 0, badge = dock.querySelector('.bcount'), o = buddyOrder();
+  const n = review?.board === cur ? review.entries.length : 0, badge = dock.querySelector('.bcount');
   badge.hidden = !n;
   badge.textContent = n > 99 ? '99+' : n;
-  dock.querySelector('[data-buddy="order"]').classList.toggle('set', !!(o.level || o.text.trim()));
   dock.querySelector('[data-buddy="toggle"]').setAttribute('aria-expanded', String(!$('#buddy-actions').hidden));
 }
 function renderReview() {
@@ -201,6 +267,28 @@ function renderReview() {
     <footer>${bb('rejectAll', nothing ? 'Schließen' : 'Alle ablehnen')}<span class="sp"></span>${nothing ? '' : bb('acceptAll', `${ic('doublecheck')} ${entries.length ? 'Alle übernehmen' : 'Übernehmen'}`)}</footer>`);
 }
 
+async function readAnswer(text) {
+  let changes;
+  // the answer may stand in a code block or between a few sentences
+  try { changes = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch (e) {}
+  if (changes?.format === 'twine-buddy-exchange') return toast('In der Zwischenablage liegt noch der Board-Export, nicht Buddys Antwort.', 5000, true);
+  if (changes?.format !== 'twine-buddy-changes') return toast('In der Zwischenablage liegt keine Antwort von Buddy.', 5000, true);
+  const open = review?.board === cur ? review : null, same = open && JSON.stringify(open.changes) === JSON.stringify(changes);
+  if (!same) {
+    if (open?.entries.length && !confirm(`${open.entries.length} Vorschläge sind noch offen. Durch die neue Antwort ersetzen?`)) return;
+    await loadReview(changes);
+    if (!review) return;
+    const updated = await takeSettings(changes);
+    const { entries, skipped, rounds, stateChanged } = review;
+    if (updated) toast('Buddy-Einstellungen aus dem Chat übernommen');
+    if (updated && !entries.length && !skipped.length && !rounds && !stateChanged) review = null; // nothing else in it
+    keepReview();
+  }
+  reviewOpen = !!review;
+  $('#pop').hidden = true;
+  render();
+}
+
 const buddyActions = {
   toggle: () => {
     const actions = $('#buddy-actions'), waiting = review?.board === cur;
@@ -212,45 +300,47 @@ const buddyActions = {
     renderReview();
   },
   prompt: async () => {
+    await buddySaved();
     const d = await api('GET', buddyPath('buddy'));
     await copyText(d.instructions || '', 'Buddy-Initialprompt kopiert');
   },
-  order: () => {
-    if (!$('#pop').hidden && $('#buddy-order')) $('#pop').hidden = true;
-    else {
-      showOrder();
-      $('#buddy-order').focus();
-    }
+  settings: async () => {
+    if (!$('#pop').hidden && $('#pop .bs')) return void ($('#pop').hidden = true);
+    await buddySaved();
+    await loadBuddySettings(); // somebody else may have changed them
+    if (buddySet) showSettings();
   },
-  level: b => {
-    const v = Number(b.dataset.v);
-    saveOrder({ level: buddyOrder().level === v ? 0 : v, text: $('#buddy-order').value });
-    showOrder();
+  level: b => changeBuddySetting({ level: Number(b.dataset.v) }),
+  area: b => {
+    const id = b.dataset.v;
+    if (!buddyOpen.delete(id)) buddyOpen.add(id);
+    showSettings();
   },
+  strength: b => {
+    const id = b.dataset.area, strength = Number(b.dataset.v);
+    if (strength && !buddySet.settings[id].strength) buddyOpen.add(id);
+    changeBuddySetting({ [id]: { ...buddySet.settings[id], strength } });
+  },
+  function: b => {
+    const { area, v } = b.dataset, { strength, on } = buddySet.settings[area];
+    changeBuddySetting({ [area]: { strength, on: on.includes(v) ? on.filter(f => f !== v) : [...on, v] } });
+  },
+  choose: b => changeBuddySetting({ [b.dataset.key]: b.dataset.v }),
   copy: async () => {
+    await buddySaved();
     const { instructions, ...data } = await api('GET', buddyPath('buddy/export'));
-    const { level, text } = buddyOrder();
-    if (level || text.trim()) data.request = { ...(level ? { level } : {}), ...(text.trim() ? { text: text.trim() } : {}) };
-    await copyText(JSON.stringify(data), data.request ? 'Board-JSON mit Auftrag kopiert' : 'Board-JSON kopiert');
+    await copyText(JSON.stringify(data), 'Board-JSON kopiert');
   },
-  paste: () => {
-    buddyShow('<textarea id="buddy-paste" rows="8" aria-label="Buddy-JSON" placeholder="JSON-Antwort hier einfügen"></textarea>' + bb('previewPaste', `${ic('check')} Vorschläge ansehen`));
-    $('#buddy-paste').focus();
+  paste: async () => {
+    let text;
+    try { text = await navigator.clipboard.readText(); } catch (e) {
+      // the browser does not let the page read the clipboard: paste by hand
+      buddyShow('<textarea id="buddy-paste" rows="8" aria-label="Buddy-JSON" placeholder="Zwischenablage nicht lesbar. Antwort hier einfügen."></textarea>' + bb('previewPaste', `${ic('check')} Vorschläge ansehen`));
+      return $('#buddy-paste').focus();
+    }
+    return readAnswer(text);
   },
-  previewPaste: async () => {
-    let changes;
-    try {
-      // the answer may stand in a code block or between a few sentences
-      const text = $('#buddy-paste').value;
-      changes = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
-    } catch (e) { return buddyFail('bad_file'); }
-    await loadReview(changes);
-    if (!review) return;
-    keepReview();
-    reviewOpen = true;
-    $('#pop').hidden = true;
-    render();
-  },
+  previewPaste: () => readAnswer($('#buddy-paste').value),
   accept: b => decide([b.dataset.key], true),
   reject: b => decide([b.dataset.key], false),
   acceptAll: () => decide(review.entries.map(e => e.key), true),
@@ -285,7 +375,7 @@ function foundHTML(text) {
   }).join('');
 }
 document.addEventListener('input', e => {
-  if (e.target.id === 'buddy-order') saveOrder({ text: e.target.value });
+  if (e.target.id === 'buddy-text' && buddySet?.board === cur) buddyTyped(e.target.value);
   if (e.target.id === 'buddy-find') $('#buddy-found').innerHTML = foundHTML(e.target.value);
 });
 document.addEventListener('keydown', e => {

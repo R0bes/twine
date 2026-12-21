@@ -10,11 +10,12 @@
    characters; the few that something points to are called H1, H2, … within one exchange.
 
    Everything here is kept in <board>.buddy.json, next to the board and out of reach of the websocket:
-   { rounds, exchanges: { id: { hashes, added, own, alias, inline } }, state, undo, history } */
+   { rounds, exchanges: { id: { hashes, added, own, alias, inline } }, state, settings, undo, history } */
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { cardTimes, free } = require('./times');
+const { OPTIONS, DEFAULTS, cleanSettings, fillPrompt } = require('./buddy-settings');
 const { PREFIX, KINDS, PRIOS, label, upgradeItem } = require('./meta-objects');
 
 const MAX_FILE_BYTES = 30 * 1024 * 1024;
@@ -82,8 +83,8 @@ const FIELDS = {
 // Changes to these fields create a new revision.
 const VERSIONED = ['title', 'text', 'when', 'role', 'label', 'by', 'flags'];
 
-// The initial prompt has exactly one source, buddy-prompt.md: this is what the browser copies and the export contains.
-const INSTRUCTIONS = fs.readFileSync(path.join(__dirname, 'buddy-prompt.md'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '').trim();
+// The initial prompt has exactly one source, buddy-prompt.md; the settings of the board are filled in.
+const PROMPT = fs.readFileSync(path.join(__dirname, 'buddy-prompt.md'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '').trim();
 
 /* ---------- highlights as ⟨…⟩ in the text ---------- */
 // marks may lie inside one another, they may not cross; a bracket without a partner stays in the text
@@ -189,9 +190,25 @@ function stampCards(d, store) {
 const localTime = v =>
   typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) && !isNaN(Date.parse(v + 'Z'));
 
+const settingsOf = d => cleanSettings(d.settings, { ...DEFAULTS, rev: d.settings?.rev || 0 });
+
 function status(file) {
-  const d = load(file);
-  return { status: 200, rounds: d.rounds.map(info), canUndo: !!d.undo, instructions: INSTRUCTIONS };
+  const d = load(file), settings = settingsOf(d);
+  return { status: 200, rounds: d.rounds.map(info), canUndo: !!d.undo, instructions: fillPrompt(PROMPT, settings), settings, options: OPTIONS };
+}
+
+/* `raw` may be a part of the settings. With `answered`, the rev an answer was made for, they come from Buddy: they
+   only count while nobody has changed the settings in Twine since that export. */
+function changeSettings(file, raw, answered = null) {
+  const d = load(file), before = settingsOf(d);
+  if (answered !== null && answered !== before.rev) return { status: 200, settings: before, changed: false };
+  const next = cleanSettings(raw, before), changed = stable(next) !== stable(before);
+  if (changed) {
+    next.rev++;
+    d.settings = next;
+    if (!save(file, d)) return fail(413, 'too_large');
+  }
+  return { status: 200, settings: next, changed };
 }
 
 function addRound(file, body) {
@@ -347,6 +364,7 @@ function compact(items) {
 
 function exportBoard(file, store, id) {
   const d = load(file),
+    settings = settingsOf(d),
     { title = '', date = '' } = store.get('boards/' + id) || {},
     items = withoutDrafts(itemsOf(store)),
     { alias, inline, ...content } = compact(items);
@@ -366,7 +384,8 @@ function exportBoard(file, store, id) {
     version: 3,
     exchangeId,
     exportedAt: new Date().toISOString(),
-    instructions: INSTRUCTIONS,
+    instructions: fillPrompt(PROMPT, settings),
+    settings,
     board: { id, title, date },
     people: Object.fromEntries(Object.entries(store.get('meta/people') || {}).map(([k, p]) => [k, { n: p.n, c: p.c }])),
     ...content,
@@ -932,6 +951,7 @@ function undo(file, store) {
 module.exports = {
   parseMarks,
   writeMarks,
+  changeSettings,
   status,
   addRound,
   changeRound,
