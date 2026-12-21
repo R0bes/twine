@@ -71,7 +71,7 @@ Branch `feature/overnight-interaction`, ausgehend von `feature/buddy-workspace`.
 | 006 | Neues sofort zeigen | fertig |
 | 007 | Lesbare Verbindungen, drei Gewichte, Pfeile | fertig, endgültige Gestaltung offen |
 | 008 | Analysen verständlich machen | teilweise: Rundgang und Übersicht führen durch, der Rahmen auf dem Board ist geblieben |
-| 009 | Verbindungen als Bezugspunkt | fertig für Metaobjekte und Szenen; Verbindungen zwischen Verbindungen nicht begonnen |
+| 009 | Verbindungen als Bezugspunkt | fertig; Verbindungen lassen sich benennen, zeigen und selbst verbinden |
 | 010 | Stationen für Menschen und Buddy | fertig |
 | 011 | Buddy ordnet Notizen an | teilweise: neben der Karte ohne Überdeckung, keine freie Lage |
 | 012 | Oberfläche um Buddy | teilweise: ein Eingang für alle Vorschläge, Zähler in der Leiste; Person und Gerät sind weiter doppelt zu sehen |
