@@ -76,7 +76,10 @@ test('boards, seats and invites over http and websocket', async t => {
   assert.equal((await owner.api('POST', `boards/${id}/invites/${inv.id}`, { accept: true })).http, 200);
   assert.equal((await guest.api('GET', 'join?b=' + id)).state, 'in');
   assert.equal((await guest.socket(id)).seat, 'b');
-  assert.equal((await guest.api('POST', `boards/${id}/invites`, { seat: 'a' })).http, 403);
+  // everybody on the board may add a device; the invite belongs to whoever started it
+  assert.equal((await guest.api('POST', `boards/${id}/invites`, {})).http, 201);
+  assert.equal((await guest.socket(id)).invites.length, 1);
+  assert.equal((await owner.socket(id)).invites.length, 0);
 
   // the second person leaving does not delete the board
   assert.equal((await guest.api('DELETE', 'boards/' + id)).http, 200);
@@ -98,14 +101,13 @@ test('boards, seats and invites over http and websocket', async t => {
   assert.equal((await admin.api('POST', `boards/${keep}/invites/${inv.id}`, { accept: true })).http, 200);
   assert.equal((await guest.socket(keep)).seat, 'b');
 
-  // on a board without members (migrated), whoever takes a seat first can invite into the empty one
-  const orphan = (await admin.api('POST', 'boards', {})).id;
+  // an unlocked admin gets into every permanent board without taking a seat, and can invite from there
   const other = browser();
   await other.api('GET', 'me');
+  assert.equal((await other.socket(keep)).code, 4001);
   await other.api('POST', 'admin', { password: 'secret' });
-  assert.equal((await other.socket(orphan)).code, 4003);
-  assert.equal((await other.api('POST', `boards/${orphan}/seat`, { seat: 'b' })).http, 200);
-  assert.equal((await other.api('POST', `boards/${orphan}/invites`, { seat: 'a' })).http, 403);
+  assert.equal((await other.socket(keep)).seat, 'admin');
+  assert.equal((await other.api('POST', `boards/${keep}/invites`, {})).http, 201);
 
   // failed attempts are rate limited
   let last;

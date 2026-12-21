@@ -180,9 +180,10 @@ function openParticipants(anchor) {
     for (const p of ['a', 'b']) {
       const n = data.get('name-' + p).trim(), c = okColor(data.get('color-' + p));
       if (!n || !c) return;
-      if (n !== people[p].n || c !== people[p].c) patch[p] = { n, c };
+      if (n !== people[p].n || c !== people[p].c) patch[p] = { n, c, t: Date.now() };
     }
-    if (Object.keys(patch).length) w(db.doc('meta/people').update(patch));
+    // A new board has no document for its participants yet, so an update would be refused.
+    if (Object.keys(patch).length) w(db.doc('meta/people').set({ ...people, ...patch }));
     pop.hidden = true;
   });
   pop.hidden = false;

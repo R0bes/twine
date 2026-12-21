@@ -22,7 +22,7 @@ start: node_modules ## Server on this machine, Ctrl+C stops it
 	npm start
 
 test: node_modules ## Syntax-check all JS, then run the tests
-	@for f in server/*.js client/js/*.js test/*.js; do node --check $$f || exit 1; done
+	@printf "%s\n" server/*.js client/js/*.js test/*.js | xargs -P 8 -n 1 node --check
 	npm test
 
 format: node_modules ## Format JS and CSS with Prettier

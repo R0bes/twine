@@ -115,7 +115,7 @@ function renderTranscriptionCard() {
   host.querySelector('.tc-title').textContent = 'Eingabe';
   host.querySelector('.tc-filename').textContent = c?.fileName || s?.fileName || '';
   const status = host.querySelector('.tc-state');
-  status.textContent = recording ? (isLive ? 'Live' : 'Transcribing') : '';
+  status.textContent = recording && isLive ? 'Live' : '';
   const progress = host.querySelector('.tc-progress');
   // Another device sees only that a recording runs, not how far the upload is.
   const working = c ? !!c.working : recording && !isLive;
