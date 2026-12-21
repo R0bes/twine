@@ -14,6 +14,10 @@ Browser B ─┘   HTTP: client/*, /api/*         └─ data/boards/<kind>/<id>
 | `boards.js` | Boards, Plätze, Einladungen, Admin, Kontingente, Ablauf |
 | `store.js` | Dokumentspeicher eines Boards: Pfad → JSON-Objekt, verzögertes atomares Schreiben |
 | `hub.js` | Protokoll eines Boards: Abonnements, Schreibvorgänge, Präsenz |
+| `meta-objects.js` | Modell der Metaobjekte und Analysen, Umstellung alter Kommentare, dauerhafte Nummern |
+| `buddy.js`, `buddy-prompt.md` | Buddy-Austausch und der Initialprompt (einzige Quelle), siehe [buddy-exchange.md](buddy-exchange.md) |
+| `live-recording.js` | Aufnahme und Datei-Transkription eines Boards, Abbruch ohne Rest |
+| `voices.js`, `transcription-*.js`, `audio-playback.js` | Stimmen, Vorschlagskarten, Wiedergabe des Originalausschnitts |
 | `migrate.js` | einmalige Übernahme von `twine.json` und `sessions/` aus der Zeit vor dem Umbau |
 
 Einzige Abhängigkeit: `ws`. Konfiguration über Umgebungsvariablen; `make` liest sie aus einer lokalen `.env` (Vorlage `.env.example`):
@@ -33,11 +37,34 @@ Einzige Abhängigkeit: `ws`. Konfiguration über Umgebungsvariablen; `make` lies
 
 | Pfad | Inhalt |
 |---|---|
-| `boards/<id>` | `{ title, date, ts, prop? }` – `prop:{title,by}` ist ein Titelvorschlag, den die andere Person noch bestätigen muss |
-| `items/<id>` | Karte, Referenz, Markierung, Kommentar – mit `bid` (Board) |
+| `boards/<id>` | `{ title, date, ts }` |
+| `items/<id>` | Karte (`card`), Referenz (`ref`), Textmarkierung (`hl`), Metaobjekt (`meta`), Analyse (`group`) – mit `bid` (Board) |
 | `meta/people` | `{ a:{n,c,t}, b:{n,c,t} }` – Name, Farbe, Zeitpunkt der letzten Änderung |
 
 Andere Pfade lehnt der Server ab. `update` führt verschachtelte Objekte zusammen (z. B. `acc`), alles andere wird ersetzt.
+
+### Metaobjekte und Nummern
+
+```
+meta   { origin:'human'|'buddy', by?, kind, text, refs:[id], tags:[…], prio:''|'hoch'|'mittel'|'niedrig', group?, ts, px?, py? }
+group  { origin:'buddy', title, ts, px?, py? }
+```
+
+`px`/`py` gibt es nur, wenn jemand das Objekt von Hand platziert hat. Alle anderen Positionen berechnet der Client bei jedem Aufbau (`layoutNotes`), sie werden nie gespeichert.
+
+Der Server vergibt beim Schreiben jedem angenommenen Eintrag eine Nummer (`no`): K Karte, R Referenz, M Metaobjekt, A Analyse. Sie lässt sich von außen nicht ändern und wird nie neu vergeben; der höchste Stand liegt als `seq` in der Boarddatei. Vorschläge aus Aufnahmen bekommen sie erst mit der Annahme.
+
+**Umstellung:** Beim ersten Öffnen werden `cmt` (`on`) und ältere Buddy-Notizen (`cardIds`) zu `meta` mit `refs`. ID, Text, Person, Zeit und eine von Hand gewählte Position bleiben. Die Datei von vorher liegt unverändert in `data/pre-meta/<id>.json.v2`. Boarddateien haben danach `version: 3`; ein älterer Twine-Server kennt sie nicht.
+
+### Aufnahmen aus mehreren Dateien
+
+Ein Board hat einen fortlaufenden Mitschnitt. `inputs[]` in `<id>.transcription.json` beschreibt, woraus er besteht:
+
+```
+{ id, source:'file'|'mic', fileName, recordedAt, audioStart, audioEnd, wordStart, speakers:'recognized'|'assumed' }
+```
+
+`recordedAt` ist die Uhrzeit im Gespräch, `audioStart` die Stelle im Mitschnitt. Beides ist unabhängig, deshalb spielt jede Karte ihren Originalausschnitt, auch wenn zwischen den Dateien Pausen liegen. `speakers: 'assumed'` heißt, dass die Stimmen der Datei den bekannten Personen nicht sicher zugeordnet werden konnten; der Client weist darauf hin.
 
 ### Protokoll
 
@@ -76,31 +103,32 @@ Statische Dateien, kein Build-Schritt. Unter `/` liegt immer `start.html`: die S
 | `04-local-fallback-store` | Speicher im Browser, wenn kein Server erreichbar ist (Vorschau) |
 | `05-data-model` | Normalisierung geladener Daten |
 | `06-writes-undo-redo` | Schreiben, Transaktionen, Undo/Redo, kaskadierendes Löschen |
-| `07-agreement` | Zustimmung, Ablehnung, Löschanträge, Yin-Yang |
+| `07-agreement` | Lesen alter Zustimmungsdaten (ohne Wirkung) |
 | `08-time-resolution` | Zeitauflösung aus Angaben und Reihenfolge, Konflikte |
 | `09-derived` | Abgeleitetes (Fluss, Zeiträume, Antworten) |
-| `10-render-cards` | Karten, Art-/Farbmenü |
+| `10-render-cards` | Karten, Menüs für Art, Farbe und Markierungen |
+| `10-audio-import` | mehrere Audiodateien ordnen und zeitlich planen |
+| `10-transcription-card`, `10-drafts`, `10-recorder`, `10-audio-playback` | Eingabe und Warteschlange, Vorschläge, Smartphone-Ansicht, Wiedergabe |
 | `11-render-time-rail` | Zeitleiste |
-| `12-render-comments` | Kommentare neben Karten |
+| `12-meta-objects` | Metaobjekte: Anordnung, Darstellung, Filter, Nummern |
 | `13-render-lines` | Referenzen: Routing, Pillen, Bearbeitungspunkte |
-| `14-render-chrome` / `15-render-panel` | Kopfleisten, Personen, Seitenpanel |
+| `14-render-chrome` / `15-render-panel` | Kopfleisten, Referenzliste der Karte |
 | `16-render-all` | Gesamtaufbau, Datums- und Uhrzeit-Picker |
 | `17-view` | Zoom, Verschieben, Sichtbereich |
 | `18-actions` | Anlegen, Live-Einträge, Antworten |
 | `20…24-events-*` | Klicks, Zeichenfläche, Ziehen, Textauswahl, Eingaben |
 | `25-boards-and-data` | Board laden, Start |
 | `26-seats` | Einladen, Bestätigen, Platzwahl für Admins |
-| `28-shared` | gemeinsamer Modus: Freigabe durch beide, Umschalten des Geräts |
+| `27-buddy` | Buddy-Dock, Auftrag, Vorschläge einzeln entscheiden, Nummern finden |
 
 CSS liegt in `client/css/` in Kaskadenreihenfolge (Basis → Leisten → Karten → Zustände).
 
 ## Zugang
 
-Jeder Browser bekommt ein langes Zufallstoken als `HttpOnly`-Cookie; der Server speichert nur Hashes. Ein Board hat zwei Plätze (`a` = hat es angelegt, `b`), ein Platz kann mehrere Browser haben. Neue Browser kommen über eine einmalige Icon-Einladung dazu: 5 Icons, je eines aus jeder Spalte eines 5×5-Rasters, 3 Minuten gültig, die einladende Person bestätigt. Das Prüfen eines Codes dauert serverseitig 2 Sekunden, Versuche laufen nacheinander. Die Freigabe für den gemeinsamen Modus und die Geräte, die gerade darauf stehen, liegen ebenfalls in der Zugangsdatei des Boards (`shared`). Entsperrte Admins sehen alle dauerhaften Boards und können dort einen Platz einnehmen.
+Jeder Browser bekommt ein langes Zufallstoken als `HttpOnly`-Cookie; der Server speichert nur Hashes. Ein Board hat zwei Plätze (`a` = hat es angelegt, `b`), ein Platz kann mehrere Browser haben. Neue Browser kommen über eine einmalige Icon-Einladung dazu: 5 Icons, je eines aus jeder Spalte eines 5×5-Rasters, 3 Minuten gültig, die einladende Person bestätigt. Das Prüfen eines Codes dauert serverseitig 2 Sekunden, Versuche laufen nacheinander. Entsperrte Admins sehen alle dauerhaften Boards und können dort einen Platz einnehmen.
 
 ## Nächste Schritte
 
 1. Client in ES-Module mit explizitem Zustandsobjekt überführen (statt gemeinsamem Gültigkeitsbereich).
 2. CSS-Schichten zusammenführen (die späteren Feinschliff-Regeln in ihre Komponenten falten, `!important` abbauen).
 3. Versionierte Schreibvorgänge (optimistisches Sperren) im Protokoll.
-4. Spracheingabe an den lokalen STT-Dienst anbinden.

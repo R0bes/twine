@@ -1,5 +1,7 @@
 # Conversation Board Refactoring Sprint
 
+> Closed on 2026-12-21. AP05b and AP05c are implemented; see [sprint-2026-12-21.md](sprint-2026-12-21.md) for the current state. The toggle between inline comments and side notes was replaced by meta objects.
+
 Baseline: `4b0fa08` on local `main` and `origin/main`. The workspace was clean. The baseline regression suite had 123 passing tests.
 
 The [roadmap](roadmap.md) and [transcription prototype](prototype-live-reconstruction.md) provide the implementation history. This sprint gives shared conversation editing and speech review priority. Keep the existing canvas, data store, audio files, and manual Buddy workflow.

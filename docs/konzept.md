@@ -2,7 +2,9 @@
 
 ## Grundidee
 
-Zwei Personen arbeiten auf einem Board. Alles, was eingetragen wird, gehört einer Person (der **Sprecher:in**) und braucht die **Zustimmung** der anderen. So entsteht Schritt für Schritt eine gemeinsame Sicht auf eine Situation – oder ein gemeinsames Protokoll eines laufenden Gesprächs.
+Zwei Menschen halten ein Gespräch oder eine Situation auf einem Board fest. Das Gespräch ist die chronologische Grundlage; Karten enthalten nur, was wirklich gesagt wurde. Was *über* das Gespräch gesagt wird, steht als Metaobjekt daneben.
+
+Bearbeitet wird im Vertrauen: Wer Zugang zum Board hat, darf alles ändern. Karten gehören niemandem und brauchen keine Zustimmung. Wer auf einer Karte als Sprecher:in steht, ist unabhängig davon, wer am Gerät sitzt. Einen Vorschlag anzunehmen heißt nur, dass er richtig festgehalten ist.
 
 ## Board
 
@@ -20,17 +22,17 @@ Zwei Personen arbeiten auf einem Board. Alles, was eingetragen wird, gehört ein
 | Antwort | entsteht automatisch, wenn eine Karte als Antwort auf eine Frage angelegt oder verknüpft wird (nicht von Hand wählbar) |
 | Bitte | wartet auf eine Reaktion; Ring gestrichelt, bis beantwortet |
 | Reaktion | Gegenstück zur Bitte, ebenfalls automatisch |
-| Vereinbarung | gilt erst, wenn beide zugestimmt haben (Rand gestrichelt → durchgezogen) |
-| Zeit | ein Zeitpunkt; über Karten gezogen wird er zum Zeitraum, zurückgezogen wieder zum Zeitpunkt |
+| Vereinbarung | eine Abmachung aus dem Gespräch |
+| Zeit | ein Zeitpunkt oder Zeitabschnitt; hat keine Sprecher:in |
 
-**Markierungen** kommen zu jeder Art dazu: *Wichtig*, *Schlüsselmoment*, *Merken*. Sie hängen als kleine Bänder von der Oberkante der Karte.
+**Markierungen** kommen zu jeder Art dazu: *Wichtig*, *Schlüsselmoment*, *Merken*, *Noch klären*. Sie haben ein eigenes Menü an der Karte und hängen als kleine Bänder von der Oberkante der Karte.
 
 Farben: nur Zeitpunkte und Zeiträume bekommen eine Hintergrundfarbe (zum Strukturieren, nie Personenfarben). Karten tragen die Farbe ihrer Sprecher:in am linken Rand und die Farbe ihrer Art im Art-Symbol.
 
 ## Live
 
 - Einträge über das „jetzt“-Feld haben eine feste Zeit und sind nicht verschiebbar. Der erste Live-Eintrag einer Sitzung öffnet automatisch einen Zeitraum „Twine Session“.
-- Über den Punkt links im Feld kann man **für die andere Person mitschreiben**: Die Karte gehört dann ihr, ihre Zustimmung ist offen; wer getippt hat, steht als „erfasst von“ in der History.
+- Am Buchstaben in der Eingabe wählt man, für wen man mitschreibt.
 
 ## Bezüge
 
@@ -39,28 +41,22 @@ Farben: nur Zeitpunkte und Zeiträume bekommen eine Hintergrundfarbe (zum Strukt
 - Klick auf eine Linie öffnet die Pille; ein zweiter Klick schaltet in die Pfeil-Bearbeitung (Stützpunkte, Tangenten; Doppelklick entfernt einen Stützpunkt).
 - Referenzzähler im Kartenkopf: Drüberfahren hebt die Linien hervor, Klick zeigt nur die Referenzen dieser Karte.
 
-## Zustimmung
+## Metaobjekte
 
-- Jedes Element hat eine Version; jede Person hat einer Version zugestimmt, sie **abgelehnt** oder noch nichts gesagt. Ein Klick auf das Yin-Yang schaltet weiter: offen → zugestimmt → abgelehnt → offen.
-- Offene Änderungen werden im Text gezeigt; wer geändert hat, kann zurücknehmen, die andere Person zustimmen.
-- Löschen von etwas, an dem die andere Person beteiligt ist, wird zum **Löschantrag**.
-- Beidseitig zugestimmt: Yin-Yang leuchtet leicht in beiden Personenfarben. Abgelehnt: schwarzer Schimmer an Symbol und Karte.
-
-## Gemeinsam an einem Gerät
-
-- Ein Gerät (großer Bildschirm, Smartphone als Aufnahmegerät) kann auf **Gemeinsam** stehen. Es steht dann für keine der beiden Personen.
-- Beide geben das einmal je Board frei, auf dem eigenen oder direkt am gemeinsamen Gerät. Danach schaltet jedes Gerät für sich zwischen **Gemeinsam** und **Nur ich** um. Jede Person kann die Freigabe zurückziehen.
-- Ein Klick gilt dort für beide: Vorschläge annehmen, Karten anlegen, bearbeiten und löschen. Wem eine neue Karte gehört, bestimmt der Punkt links im Eingabefeld.
-- **Zustimmen** bleibt persönlich und geht dort nicht. Eine Änderung an einer Karte, der schon jemand zugestimmt hat, ist wie sonst eine neue Version, die beide noch bestätigen. Solche Karten lassen sich dort auch nicht löschen; Löschanträge, Board-Titel und „Gesehen“ bei Kommentaren bleiben ebenfalls persönlich.
+- Kommentare von Menschen und Analysen von Buddy sind dieselbe Sache mit unterschiedlicher Herkunft. Grün heißt immer Buddy; bei Menschen gilt die Farbe der Person.
+- Vier unabhängige Angaben: **Art** (was es ist), **Tags** (worum es geht), **Priorität** (wie wichtig, nicht wie sicher) und **Analyse** (aus welchem Auftrag es stammt).
+- Ein Metaobjekt kann sich auf mehrere Karten, Textstellen, Referenzen oder andere Metaobjekte beziehen, oder auf das ganze Gespräch.
+- Es steht so nah wie möglich an seiner Karte, rechts oder links des Gesprächs. Neue ordnen sich in die Lücken ein und schieben nichts weg. Von Hand Platziertes bleibt, bis man es ausdrücklich neu anordnen lässt.
+- Filter blenden aus oder schwächen ab, sie löschen nie. Sie gelten je Gerät und Board.
+- Verliert ein Kommentar seine letzte Karte, geht er mit ihr; ein Metaobjekt mit weiteren Bezügen verliert nur den einen.
 
 ## Gestaltung
 
 - Icon-first, wenig Text, keine Hilfstexte.
 - Die Akzentfarbe (Standard Orange) ist der App vorbehalten: „jetzt“, aktive Werkzeuge, Hover. Grundton und Akzent sind im Personenmenü einstellbar und gelten für beide.
 - Neutrale Bedienelemente: grau in Ruhe, Akzent beim Drüberfahren, eingeschaltete Schalter bleiben Akzent.
-- Einheitliche Tooltips, Zustandsangaben beider Personen in Personenfarben.
+- Einheitliche Tooltips.
 
-## Später (V2)
+## Später
 
-- **Analyse-Ebene**: nach dem Sortieren Aussagen z. B. nach Schulz von Thun (vier Seiten) oder GFK (Beobachtung, Gefühl, Bedürfnis, Bitte) einordnen – eher an Textstellen als an ganzen Karten.
-- **KI-Unterstützung**: Karten formulieren helfen, nächste Fragen vorschlagen; Vorschläge erscheinen als Karten, denen man zustimmt oder die man ablehnt. Grundlage ist der JSON-Export.
+Das Modell trägt diese Ansichten, sie sind noch nicht gebaut: gespeicherte Filter, eine Übersicht offener Fragen und Vereinbarungen, thematische Ansichten und Perspektiven, Zusammenfassungen, der Vergleich zweier Analysen und Erkenntnisse über mehrere Gespräche.
