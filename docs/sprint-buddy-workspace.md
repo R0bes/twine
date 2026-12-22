@@ -86,9 +86,16 @@ Gemessen mit erfundenen Boards, Median aus fünf bis sieben Läufen auf einem En
 | 500 | 25 ms | 1 ms | 1 ms | 6 ms | 4 ms |
 | 2000 | 91 ms | 2 ms | 2 ms | 21 ms | 8 ms |
 
-Nicht begonnen: Transkription über MCP korrigieren, Diktat, Änderungen an älteren Karten seit einem Stand, gespeicherte Szenen.
+Nicht begonnen: Transkription über MCP korrigieren, Diktat, gespeicherte Szenen.
 
 Offene Entscheidungen: Zuordnung eines Geräts zu einer Person, Gestaltung der Verbindungen, ob der Analyserahmen auf dem Board bleibt.
+
+## Nachtrag: Vorbereitung der nächsten Praxiserprobung (22.12.2026)
+
+- `get_changes_since` vergleicht nummerierte Einträge mit einem Exchange, ohne das Board zu ändern oder ausgelassene Inhalte zu übertragen. Einträge, die der frühere Exchange nicht umfasste, werden nicht als geändert bezeichnet.
+- Kartennummern-Bereiche mit Leerzeichen, `bis` oder Gedankenstrich werden sauber aufgelöst. Inkrementelle Abfragen neuer Kartennummern sind nach Nummer sortiert und blättern mit `nextAfter` weiter; Cursor für lange Exporte werden geprüft und laufen nach 15 Minuten ab.
+- Aufnahme-Entwürfe in `get_pending_changes` lassen sich seitenweise lesen und haben eine interne ID; Änderungen an unbestätigten Entwürfen bleiben den Menschen vorbehalten. Szenen melden ein nicht mehr vorhandenes Zielfenster statt scheinbar erfolgreicher Anzeige.
+- Qualifikation: Syntaxprüfung bestanden, 155 Server-/Integrationstests und 64 Chromium-Browsertests bestanden (Parallelität 8 bzw. 2; Chromium 158, separate Testinstallation). Ein beim ersten Durchlauf instabiler Smartphone-Notizklick wurde mit stabiler Zielposition im Test wiederholt. Echter ChatGPT-Tunnel, echtes Audiopsy und echtes Smartphone bleiben praktisch zu prüfen.
 
 ## Nicht geprüft
 
@@ -113,4 +120,5 @@ Offene Entscheidungen: Zuordnung eines Geräts zu einer Person, Gestaltung der V
 2. **Buddy fragen** an einem Abschnitt, der euch beschäftigt, Antwort einfügen, Vorschläge entscheiden.
 3. Mit der zweiten Person den Rundgang durch die Analyse machen und zwei Themen vormerken.
 4. Ein Thema gemeinsam durchgehen und das Ergebnis festhalten.
-5. Dabei notieren: Was half beim Verstehen? Was war zu viel? Wo habt ihr gesucht?
+5. Eine ältere Karte korrigieren, eine neue Karte eintragen und Buddy nach den Änderungen seit seinem letzten Exchange fragen. Aufnahme-Entwürfe mit `get_pending_changes` seitenweise abrufen.
+6. Dabei notieren: Was half beim Verstehen? Was war zu viel? Wo habt ihr gesucht?

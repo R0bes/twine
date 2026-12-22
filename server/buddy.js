@@ -552,6 +552,35 @@ function exportBoard(file, store, id, { refs = null, task = '', context, hidden,
   };
 }
 
+/* Compare numbered entries with what Buddy already read, without exporting any text or updating the baseline.
+   An item that was omitted from the earlier exchange cannot be classified as changed: it was not read then. */
+function changesSince(file, store, { exchangeId, limit = 100, offset = 0 }) {
+  const d = load(file), ex = Object.hasOwn(d.exchanges, exchangeId) ? d.exchanges[exchangeId] : null;
+  if (!ex) return fail(409, 'unknown_exchange');
+  const items = withoutDrafts(itemsOf(store));
+  const { shown } = choice(items, settingsOf(d));
+  const before = new Map(Object.entries(ex.alias || {}).filter(([name]) => /^[KRMAT]\d+$/.test(name)).map(([name, id]) => [id, name]));
+  const read = id => Object.hasOwn(ex.hashes || {}, id);
+  const changes = [];
+  for (const [id, it] of shown) {
+    const name = label(it);
+    if (!name) continue; // inline highlights have no permanent number
+    const kind = !before.has(id) ? 'added' : !read(id) ? 'notReadBefore' :
+      ex.hashes[id] !== hashOf(it) || (Object.hasOwn(ex.loose || {}, id) && ex.loose[id] !== looseOf(it)) ? 'changed' : '';
+    if (kind) changes.push({ id: name, kind });
+  }
+  for (const [id, name] of before) {
+    if (!read(id) || shown.has(id)) continue;
+    // Do not reveal text or newly hidden changes; only report that a known entry is no longer in scope.
+    changes.push({ id: name, kind: items.has(id) ? 'omitted' : 'removed' });
+  }
+  changes.sort((a, b) => a.id[0].localeCompare(b.id[0]) || Number(a.id.slice(1)) - Number(b.id.slice(1)));
+  const counts = { added: 0, changed: 0, removed: 0, omitted: 0, notReadBefore: 0 };
+  for (const change of changes) counts[change.kind]++;
+  return { status: 200, exchangeId, total: changes.length, counts, changes: changes.slice(offset, offset + limit),
+    ...(offset + limit < changes.length ? { nextOffset: offset + limit } : {}) };
+}
+
 /* Single entries as they are now. With an exchange they become part of it, so that changes may refer to them. */
 function objects(file, store, { refs, exchangeId }) {
   const items = withoutDrafts(itemsOf(store)), byNo = new Map([...items].filter(([, it]) => label(it)).map(([id, it]) => [label(it), id]));
@@ -1351,6 +1380,7 @@ module.exports = { mcpGuide,
   changeRound,
   removeRound,
   exportBoard,
+  changesSince,
   objects,
   importChanges,
   mergeCards,

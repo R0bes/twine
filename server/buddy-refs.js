@@ -13,7 +13,10 @@ const MAX_REFS = 200;
 function resolveRefs(list, resolve, items) {
   const ids = new Set(), missing = [];
   const raw = (Array.isArray(list) ? list : [list]).slice(0, MAX_REFS)
-    .flatMap(r => (typeof r === 'string' ? r.slice(0, 2000).split(/[,;]\s*|\s+(?=[KMRAT]\d)/i) : [r]));
+    .flatMap(r => (typeof r === 'string' ? r.slice(0, 2000)
+      // Normalize a complete range before splitting a whitespace-separated list of references.
+      .replace(/\b(K\d+)\s*(?:-|–|—|\.\.+|bis)\s*(K?\d+)\b/gi, '$1-$2')
+      .split(/[,;]\s*|\s+(?=[KMRATH]\d)/i) : [r]));
   let flow = null;
   for (const r of raw) {
     const name = typeof r === 'string' ? r.trim() : '';

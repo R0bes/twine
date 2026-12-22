@@ -62,7 +62,7 @@ test('off until somebody turns it on; read, propose, direct; revoked at once', a
   const old = await connect(read, 'legacy'), now = await connect(full, 'auto');
   assert.equal(now.c.getNegotiatedProtocolVersion?.() ?? '2026-07-28', '2026-07-28');
   assert.ok(!(await old.c.listTools()).tools.some(x => x.name === 'submit_changes'), 'a reader sees no tools for writing');
-  assert.equal((await now.c.listTools()).tools.length, 16);
+  assert.equal((await now.c.listTools()).tools.length, 17);
   assert.deepEqual((await old.call('get_board_info')).boards.map(b => [b.id, b.mode, b.counts.cards, b.counts.hidden]), [[id, 'read', 3, 1]]);
   const seen = await old.call('get_board_exchange');
   assert.deepEqual([seen.cards.map(c => c.id), seen.omitted[0].cards, seen.instructions], [['K1', 'K3'], 'K2', undefined]);
@@ -139,9 +139,19 @@ test('a long board comes in parts of one exchange', async t => {
   const call = async args => (await (await raw(srv, token, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_board_exchange', arguments: args } })).json()).result.structuredContent;
   const got = [];
   let r = await call({}), first = r.exchangeId;
+  for (const cursor of [first + ':0', first + ':-120', first + ':1', first + ':360', first + ':120:extra', first + ':NaN'])
+    assert.equal((await call({ cursor })).error, 'unknown_cursor');
   for (;;) { got.push(...r.cards); assert.equal(r.exchangeId, first); if (!r.nextCursor) break; r = await call({ cursor: r.nextCursor }); }
   assert.deepEqual([got.length, new Set(got.map(c => c.id)).size], [250, 250]);
   assert.equal((await call({ refs: ['K100'], context: 1 })).cards.length, 3);
+  assert.deepEqual((await call({ refs: ['K100 bis K103 K110 – K111'], context: 0 })).cards.map(c => c.id), ['K100', 'K101', 'K102', 'K103', 'K110', 'K111']);
+  // New numbers can appear anywhere in reading order, e.g. after a late transcription or an insertion.
+  await write('set', 'items/c251', card('b', 'Late addition at the beginning', 0));
+  const overview = async after => (await (await raw(srv, token, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_board_overview', arguments: { after } } })).json()).result.structuredContent.since;
+  const recent = [];
+  let page = await overview('K150');
+  for (;;) { recent.push(...page.cards.map(c => c.id)); if (!page.nextAfter) break; page = await overview(page.nextAfter); }
+  assert.deepEqual(recent, Array.from({ length: 101 }, (_, i) => 'K' + (151 + i)));
 });
 
 test('signing in: registration, consent, PKCE, refresh, pairing code, revocation', async t => {
@@ -250,9 +260,15 @@ test('a scene is checked as a whole; context and search read only what is needed
   const find = async args => { const r = await call('search_cards', args); return [r.total, r.cards.map(c => c.id)]; };
   assert.deepEqual([await find({ text: 'GARTEN' }), await find({ text: 'garten', by: 'b' }), await find({ text: 'garten schön' }), await find({ role: 'frage', flag: 'wichtig' })], [[2, ['K2', 'K3']], [1, ['K2']], [1, ['K3']], [1, ['K3']]]);
   assert.deepEqual([await find({ text: 'garten', includeHidden: true, limit: 1 }), await find({ text: 'angenommen' }), await find({ within: ['K2-K3'], by: 'a' })], [[3, ['K2']], [0, []], [1, ['K3']]]);
-  assert.deepEqual((await call('get_pending_changes', { drafts: true })).drafts, [{ by: 'b', text: 'noch nicht angenommen' }]);
+  assert.deepEqual((await call('get_pending_changes', { drafts: true })).drafts, [{ id: 'd1', by: 'b', text: 'noch nicht angenommen' }]);
+  await write('set', 'items/d2', card('a', 'noch ein Entwurf', 6, { draft: true }));
+  const draftPage = await call('get_pending_changes', { drafts: true, draftLimit: 1 });
+  assert.deepEqual([draftPage.draftTotal, draftPage.drafts[0].id, draftPage.nextDraftOffset], [2, 'd1', 1]);
+  const nextDraft = await call('get_pending_changes', { drafts: true, draftOffset: draftPage.nextDraftOffset });
+  assert.deepEqual([nextDraft.drafts[0].id, nextDraft.nextDraftOffset], ['d2', undefined]);
   assert.equal((await call('execute_actions', { actions: [{ do: 'play', refs: ['K1'] }] })).rejected[0].reason, 'no_audio');
   assert.equal((await call('execute_actions', { actions: [{ do: 'reset' }], client: 'nobody' })).error, 'unknown_client');
+  assert.equal((await call('present_scene', { client: 'nobody', stations: [{ refs: ['K1'] }] })).error, 'unknown_client');
 });
 
 test('an overview instead of the whole board, and nothing of what is to stay out', async t => {
@@ -281,4 +297,43 @@ test('an overview instead of the whole board, and nothing of what is to stay out
   assert.deepEqual([found.total, found.notSearched], [0, { inSectionsLeftOut: 2 }]);
   const technical = JSON.parse(JSON.stringify(await call('search_cards', { text: 'Geheimwort', includeHidden: true }))).total;
   assert.equal(technical, 1, 'only the hidden one was asked for');
+  const hidden = await call('search_cards', { text: 'Geheimwort', within: ['K7'] });
+  assert.deepEqual(hidden.cards.map(c => c.id), ['K7'], 'a specifically named hidden card is searchable, like an explicit export');
+});
+
+
+test('changes since an exchange distinguish changed, new, removed and omitted entries', async t => {
+  const { srv, id, write, card, link, items } = await setup(t);
+  await link({ action: 'set', on: true, mode: 'read' });
+  const { token } = await link({ action: 'token', name: 'Test' });
+  const call = async (name, args = {}) => (await (await raw(srv, token, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })).json()).result.structuredContent;
+  const put = (cid, data) => write('set', 'items/' + cid, data);
+  for (let i = 1; i <= 5; i++) await put('c' + i, card('a', 'Original ' + i, i, i === 4 ? { hidden: 'technical' } : {}));
+  const ex = await call('get_board_exchange');
+  assert.deepEqual((await call('get_changes_since', { exchangeId: ex.exchangeId })).changes, []);
+  await write('update', 'items/c1', { text: 'Korrigiert' });
+  await write('delete', 'items/c2');
+  await write('update', 'items/c3', { text: 'Nicht wiedergeben', hidden: 'off_topic' });
+  await put('c4', card('a', 'Wieder sichtbar', 4));
+  await put('c6', card('b', 'Neue Karte', 0));
+  await put('d1', card('b', 'Unbestätigt', 7, { draft: true }));
+  await put('c7', card('a', 'Geheim', 8, { hidden: 'other' }));
+  await put('m1', { type: 'meta', bid: id, origin: 'human', by: 'a', kind: 'kommentar', text: 'Neue Notiz', refs: ['c1'], ts: 1 });
+  const before = JSON.stringify(await items());
+  const all = await call('get_changes_since', { exchangeId: ex.exchangeId });
+  assert.deepEqual(all.counts, { added: 2, changed: 1, removed: 1, omitted: 1, notReadBefore: 1 });
+  assert.deepEqual(all.changes, [
+    { id: 'K1', kind: 'changed' }, { id: 'K2', kind: 'removed' }, { id: 'K3', kind: 'omitted' },
+    { id: 'K4', kind: 'notReadBefore' }, { id: 'K6', kind: 'added' }, { id: 'M1', kind: 'added' }
+  ]);
+  assert.equal(all.total, 6);
+  assert.ok(!JSON.stringify(all).includes('Nicht wiedergeben'));
+  assert.equal(JSON.stringify(await items()), before, 'checking changes does not write');
+  const first = await call('get_changes_since', { exchangeId: ex.exchangeId, limit: 3 });
+  const second = await call('get_changes_since', { exchangeId: ex.exchangeId, limit: 3, offset: first.nextOffset });
+  assert.deepEqual([...first.changes, ...second.changes], all.changes);
+  assert.equal(second.nextOffset, undefined);
+  assert.equal((await call('get_changes_since', { exchangeId: 'unknown' })).error, 'unknown_exchange');
+  await call('get_objects', { refs: ['K1'], exchangeId: ex.exchangeId });
+  assert.ok(!(await call('get_changes_since', { exchangeId: ex.exchangeId })).changes.some(c => c.id === 'K1'));
 });

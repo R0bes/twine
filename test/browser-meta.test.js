@@ -141,7 +141,8 @@ test('browser: meta objects', { skip }, async t => {
     await frame.waitForSelector('.it[data-id="c0"] .card-notes button');
     await shot(page, 'meta-phone');
     assert.deepEqual(await frame.$$eval('#flow .it', l => l.filter(el => [...el.querySelectorAll('.ih button')].some(b => b.offsetWidth && b.getBoundingClientRect().right > el.getBoundingClientRect().right + 1)).map(el => el.dataset.id)), []);
-    await frame.click('.it[data-id="c0"] .card-notes button');
+    // Resizing the board triggers a layout pass. Click only once the target has a stable box.
+    await frame.locator('.it[data-id="c0"] .card-notes button').click();
     await frame.waitForFunction(() => {
       const r = document.querySelector('#cmts .cb.csel')?.getBoundingClientRect();
       return sel === 'm1' && r && r.left >= 0 && r.right <= innerWidth;
